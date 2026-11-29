@@ -51,11 +51,28 @@ Two rules keep a tap from doing something big by accident (PM-35):
 - Changing the active program is never one tap. It's only offered as **Use this program**, in a program's
   menu or on its page, and it asks first (a native alert). Afterwards a toast offers Undo.
 
+## Share a routine or program
+
+Choose **Share** from a program's menu or a routine's menu on the program page. The routine editor's
+share button includes your current draft, including any number pad entry, so you can send a routine
+before saving it.
+
+- **Scan the QR code** with the other phone's camera to open the import preview in LiftLog.
+- **Copy link** to send in a message. If the messaging app shows the link as text, the recipient can copy
+  the message and tap **Paste share link** under **Routines → Import a plan**.
+- **Send file** to share a [`.liftlogplan` file](./PlanFileFormat.md). Use a link or file when the plan
+  is too large for a QR code. Very large plans can still be shared as files.
+
+QR codes and links contain the routine or program itself and work offline. The recipient reviews it
+before saving, and LiftLog matches the exercises to their library by name. A routine opens with the
+active program selected when one exists. **Change destination** lets the recipient choose another
+program or save it as a new one. Adding to an existing program offers **Undo**.
+
 ## The program page
 
 `components/smart/program-editor.tsx`, at `routines/manage-workouts/[programId]`: the program's name (saved
 as you type), Use this program or a note that it's the one in use, and its routines in order, each with its colour, with
-move up and down, Duplicate, Copy to another program and Remove (with Undo). **New routine** at the end opens the routine
+move up and down, Duplicate, Copy to another program, Share and Remove (with Undo). **New routine** at the end opens the routine
 editor on a new routine. If the program is removed while its page is open, the page goes back (`useBackWhenGone`).
 
 ## The routine editor

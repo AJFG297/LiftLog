@@ -232,7 +232,9 @@ Each numbered step is one Linear issue (child of PM-16) and roughly one PR.
 15. **PM-27.** Progress tab: charts per exercise, PR history, estimated one-rep max.
 16. **PM-33.** AI routine builder: the Describe / Import (including screenshot and photo) / Program flows, all
     landing in the routine editor. This builds on `settings/ai/planner.tsx` and the `AiPlan` schema.
-17. **PM-28.** Sharing routines between two people's phones.
+17. **PM-28.** Phone-to-phone sharing for routines and programs with offline QR codes, deep links, and
+    `.liftlogplan` files. Routines can be added to an existing program or saved as a new one. The import
+    screen also accepts links pasted from a message. See [Routines.md](../Routines.md#share-a-routine-or-program).
 
 Dependencies: 2 → 3 → 4 → (7, 11, 12, 14). Step 5 and step 6 → 8. Step 7 → 8 → 9 → 10. Step 12 → 13.
 
