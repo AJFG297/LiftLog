@@ -64,9 +64,11 @@ before saving it.
   is too large for a QR code. Very large plans can still be shared as files.
 
 QR codes and links contain the routine or program itself and work offline. The recipient reviews it
-before saving, and LiftLog matches the exercises to their library by name. A routine opens with the
-active program selected when one exists. **Change destination** lets the recipient choose another
-program or save it as a new one. Adding to an existing program offers **Undo**.
+before saving, and LiftLog matches the exercises to their library by name. A shared routine link opens
+with the active program selected when one exists, and **Change destination** lets the recipient choose
+another program or save it as a new one. A single-routine `.liftlogplan` file opens to save as a new
+program, with a secondary action to add it to the active program when one exists. Adding to an existing
+program offers **Undo**.
 
 ## The program page
 

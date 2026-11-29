@@ -29,6 +29,7 @@ import {
 } from '@/models/home/history-range';
 import { routineColorOf } from '@/models/home/routine-colors';
 import { ProgramBlueprint } from '@/models/blueprint-models';
+import { routineDayIndexOf } from '@/models/home/up-next';
 import { Session } from '@/models/session-models';
 import { Weight } from '@/models/weight';
 import { useAppSelector } from '@/store';
@@ -329,7 +330,7 @@ function FreeformButton({ label, onPress }: { label: string; onPress: () => void
 }
 
 function upNextEyebrow(t: TranslateFn, plan: ProgramBlueprint | undefined, session: Session) {
-  const index = plan?.sessions.findIndex((x) => x.equals(session.blueprint)) ?? -1;
+  const index = routineDayIndexOf(plan, session.blueprint);
   if (!plan || index < 0) {
     return plan ? t('home.up_next.eyebrow_plan', { plan: plan.name }) : t('home.up_next.eyebrow');
   }

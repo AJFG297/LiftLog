@@ -121,7 +121,8 @@ export class ProgramBlueprint {
   }
 }
 
-function matchesSession(a: SessionBlueprint, b: SessionBlueprint): boolean {
+/** Matches two routines by stable id when both have one, falling back to value equality otherwise. */
+export function matchesSession(a: SessionBlueprint, b: SessionBlueprint): boolean {
   return a.id && b.id ? a.id === b.id : a.equals(b);
 }
 

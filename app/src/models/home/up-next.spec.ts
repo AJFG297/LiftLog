@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Duration, LocalDate } from '@js-joda/core';
-import { Rest, SessionBlueprint } from '@/models/blueprint-models';
+import { ProgramBlueprint, Rest, SessionBlueprint } from '@/models/blueprint-models';
 import { makeCardioBlueprint, makeWeightedBlueprint } from '@/models/session-models/__test__/helpers';
 import { workout } from '@/models/home/__test__/home-sessions';
-import { estimatedMinutesOf, lastDoneLabelOf, lastDoneOf, namePreviewOf } from '@/models/home/up-next';
+import {
+  estimatedMinutesOf,
+  lastDoneLabelOf,
+  lastDoneOf,
+  namePreviewOf,
+  routineDayIndexOf,
+} from '@/models/home/up-next';
 
 const today = LocalDate.of(2025, 4, 10);
 const pushPlan = new SessionBlueprint(
@@ -91,5 +97,18 @@ describe('namePreviewOf', () => {
       more: 2,
     });
     expect(namePreviewOf(['Squat'], 3)).toEqual({ names: ['Squat'], more: 0 });
+  });
+});
+
+describe('routineDayIndexOf', () => {
+  it('matches identical routines by stable id before falling back to content', () => {
+    const first = pushPlan.with({ id: 'day-1' });
+    const second = pushPlan.with({ id: 'day-2' });
+    const plan = new ProgramBlueprint('Push', [first, second], today);
+
+    expect(routineDayIndexOf(plan, first)).toBe(0);
+    expect(routineDayIndexOf(plan, second)).toBe(1);
+    expect(routineDayIndexOf(plan, pushPlan)).toBe(0);
+    expect(routineDayIndexOf(undefined, second)).toBe(-1);
   });
 });

@@ -1,4 +1,10 @@
-import { CardioExerciseBlueprint, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
+import {
+  CardioExerciseBlueprint,
+  matchesSession,
+  ProgramBlueprint,
+  SessionBlueprint,
+  WeightedExerciseBlueprint,
+} from '@/models/blueprint-models';
 import { RoutineRef, sameRoutine } from '@/models/routine-identity';
 import { Session } from '@/models/session-models';
 import { LocalDate } from '@js-joda/core';
@@ -13,6 +19,11 @@ const SECONDS_PER_DISTANCE_CARDIO_SET = 10 * 60;
 
 /** Estimates are rounded to this, since "~50 min" is all the card needs to say. */
 const ESTIMATE_STEP_MINUTES = 5;
+
+/** Position of a scheduled routine in its program, matching by stable id when present. */
+export function routineDayIndexOf(plan: ProgramBlueprint | undefined, blueprint: SessionBlueprint): number {
+  return plan?.sessions.findIndex((session) => matchesSession(session, blueprint)) ?? -1;
+}
 
 /** A few names from a list and how many more there are: "Bench Press, Overhead Press +3". */
 export interface NamePreview {

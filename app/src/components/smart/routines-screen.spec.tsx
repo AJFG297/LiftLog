@@ -22,7 +22,16 @@ vi.mock('expo-router', () => ({
   useFocusEffect: () => {},
   useRouter: () => ({ canGoBack: () => false }),
 }));
-vi.mock('@tolgee/react', () => ({ useTranslate: () => ({ t: (key: string) => key }) }));
+vi.mock('@tolgee/react', () => ({
+  useTranslate: () => ({
+    t: (key: string, params?: Record<string, unknown>) =>
+      params
+        ? `${key}:${Object.entries(params)
+            .map(([k, v]) => `${k}=${String(v)}`)
+            .join(',')}`
+        : key,
+  }),
+}));
 vi.mock('react-native', () => ({
   View: ({ children }: PropsWithChildren) => <div>{children}</div>,
   Pressable: ({ children, testID, onPress }: PropsWithChildren<{ testID?: string; onPress?: () => void }>) => (
@@ -90,4 +99,31 @@ it('starts the tapped copy of an identical routine with its own ID', () => {
   expect(ui.hydrate).toHaveBeenCalledOnce();
   expect(ui.hydrate.mock.calls[0]?.[0].id).toBe('second');
   expect(ui.start.mock.calls.map(([session]) => session.blueprint.id)).toEqual(['first', 'second']);
+});
+
+it('shows Day 2 of 2 when the second copy of an identical routine is next', () => {
+  const first = new SessionBlueprint(
+    'Leg day',
+    [WeightedExerciseBlueprint.of({ name: 'Squat' })],
+    '',
+    undefined,
+    'first',
+  );
+  const second = first.with({ id: 'second' });
+  const next = Session.getEmptySession(second, 'kilograms');
+  const store = configureStore({
+    reducer: { program: programReducer, settings: settingsReducer, storedSessions: storedSessionsReducer },
+    middleware: (getDefault) => getDefault({ serializableCheck: false, immutableCheck: false }),
+  });
+  store.dispatch(setSavedPlans({ active: new ProgramBlueprint('Active', [first, second], LocalDate.now()) }));
+  store.dispatch(setActivePlan({ activePlanId: 'active' }));
+  store.dispatch(setUpcomingSessions(RemoteData.success([next])));
+
+  const view = render(
+    <Provider store={store}>
+      <RoutinesScreen />
+    </Provider>,
+  );
+
+  expect(view.getByText('routines.active_program.day.label:day=2,count=2')).toBeTruthy();
 });

@@ -25,6 +25,7 @@ const ui = vi.hoisted(() => ({
   navigationDispatch: vi.fn(),
   rootNavigation: { getRootState: vi.fn<() => NavigatorState>(), dispatch: vi.fn() },
   confirmTwice: false,
+  capturedPrimaryPress: undefined as (() => void) | undefined,
   pathname: '/share',
   params: {} as { d?: string | string[] },
   router: { back: vi.fn(), canGoBack: vi.fn(), replace: vi.fn(), navigate: vi.fn() },
@@ -83,8 +84,9 @@ vi.mock('@/components/presentation/foundation/menu', () => ({
 }));
 vi.mock('@/components/presentation/foundation/action-button', () => ({ ActionButton: () => null }));
 vi.mock('@/components/presentation/foundation/page-actions', () => ({
-  PageActions: ({ primary, secondary = [] }: PageActionsProps) =>
-    [primary, ...secondary].map(({ label, onPress }) => (
+  PageActions: ({ primary, secondary = [] }: PageActionsProps) => {
+    ui.capturedPrimaryPress = primary.onPress;
+    return [primary, ...secondary].map(({ label, onPress }) => (
       <button
         key={label}
         onClick={() => {
@@ -96,7 +98,8 @@ vi.mock('@/components/presentation/foundation/page-actions', () => ({
       >
         {label}
       </button>
-    )),
+    ));
+  },
 }));
 
 const lift = WeightedExerciseBlueprint.of({ name: 'Lunges', exerciseId: 'sender-lunge' });
@@ -116,6 +119,7 @@ function setup() {
 afterEach(() => {
   cleanup();
   ui.confirmTwice = false;
+  ui.capturedPrimaryPress = undefined;
   vi.clearAllMocks();
 });
 
@@ -188,6 +192,32 @@ describe('routine import preview', () => {
       expect(ui.goToRoutines).toHaveBeenCalledOnce();
     },
   );
+
+  it('ignores a stale confirm callback after unmount and a replacement import', async () => {
+    const { store, settle } = setup();
+    const replacement = new SessionBlueprint('Upper day', [lift], '', undefined, 'replacement-routine');
+    store.dispatch(setSavedPlans({ active: new ProgramBlueprint('Active', [], date) }));
+    store.dispatch(setActivePlan({ activePlanId: 'active' }));
+    store.dispatch(setPendingImport({ kind: 'routine', sessionBlueprint: routine.with({ id: '' }) }));
+
+    const view = render(
+      <Provider store={store}>
+        <PlanImportPreview addIcon={1} />
+      </Provider>,
+    );
+    const staleConfirm = ui.capturedPrimaryPress;
+    expect(staleConfirm).toBeDefined();
+
+    view.unmount();
+    const replacementImport = { kind: 'routine' as const, sessionBlueprint: replacement };
+    store.dispatch(setPendingImport(replacementImport));
+
+    staleConfirm?.();
+    await settle();
+
+    expect(store.getState().program.savedPrograms.active?.sessions).toHaveLength(0);
+    expect(store.getState().program.pendingImport).toBe(replacementImport);
+  });
 
   it.each([
     ['Other', 'other'],

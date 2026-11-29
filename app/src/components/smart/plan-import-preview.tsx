@@ -14,7 +14,7 @@ import { usePreferredWeightUnit } from '@/hooks/usePreferredWeightUnit';
 import { ProgramBlueprint, type SessionBlueprint } from '@/models/blueprint-models';
 import { importScreensOnTop } from '@/models/home/go-to-routines';
 import { Session } from '@/models/session-models';
-import { useAppSelector } from '@/store';
+import { type RootState, useAppSelector } from '@/store';
 import {
   addProgramSession,
   clearPendingImport,
@@ -31,13 +31,14 @@ import { useTranslate } from '@tolgee/react';
 import { Stack, useNavigation } from 'expo-router';
 import { Fragment, useRef, useState } from 'react';
 import { type ImageSourcePropType, View } from 'react-native';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useStore } from 'react-redux';
 
 export function PlanImportPreview({ addIcon }: { addIcon: ImageSourcePropType }) {
   const pending = useAppSelector(selectPendingImport);
   const programs = useAppSelector(selectAllPrograms);
   const activePlanId = useAppSelector((state) => state.program.activePlanId);
   const dispatch = useDispatch();
+  const store = useStore<RootState>();
   const { t } = useTranslate();
   const navigation = useNavigation();
   const goToRoutines = useGoToRoutines();
@@ -56,6 +57,7 @@ export function PlanImportPreview({ addIcon }: { addIcon: ImageSourcePropType })
 
   useOnDismiss(() => {
     if (pending && !savingRef.current) {
+      savingRef.current = true;
       dispatch(clearPendingImport(pending));
     }
   });
@@ -70,7 +72,7 @@ export function PlanImportPreview({ addIcon }: { addIcon: ImageSourcePropType })
   };
 
   const confirm = () => {
-    if (!pending || savingRef.current) {
+    if (!pending || savingRef.current || selectPendingImport(store.getState()) !== pending) {
       return false;
     }
     savingRef.current = true;
