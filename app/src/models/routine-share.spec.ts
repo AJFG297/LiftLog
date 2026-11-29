@@ -183,13 +183,14 @@ describe('routine sharing', () => {
   });
 
   it('wraps a routine in a valid plan file with a safe name', () => {
-    const routine = upperPower.withName('../ Upper / Power!');
+    const routine = upperPower.with({ name: '../ Upper / Power!', id: 'sender-routine' });
     const file = toShareFile({ kind: 'routine', routine });
     expect(file.fileName).toBe('Upper_Power.liftlogplan');
     expect(file.mimeType).toBe('application/json');
     const parsed = parseProgramBlueprintFile(file.bytes);
     if (!parsed.ok) throw new Error(parsed.error);
     expect(parsed.blueprint.name).toBe(routine.name);
+    expect(parsed.blueprint.sessions[0]?.id).toBeUndefined();
     expect(parsed.blueprint.sessions.map(stripRoutineIds)).toEqual([stripRoutineIds(routine)]);
   });
 });

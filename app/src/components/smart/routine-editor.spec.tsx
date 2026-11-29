@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { LocalDate } from '@js-joda/core';
 import { type PropsWithChildren, type ReactNode } from 'react';
@@ -6,6 +6,7 @@ import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearRoutineShareTarget, getRoutineShareTarget } from './routine-share-target';
 import type { Href } from 'expo-router';
+import { newExerciseKey, setRoutineDraftExercises } from './routine-draft';
 import { RoutineEditor } from './routine-editor';
 import { type Digit, type NumberPadAction } from '@/components/presentation/foundation/number-pad/number-pad-buffer';
 import { ProgramBlueprint, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
@@ -23,13 +24,25 @@ vi.mock('react-native', () => ({
   TextInput: ({
     value,
     testID,
+    onChangeText,
     onFocus,
   }: {
     value: string;
     testID?: string;
     onChangeText: (value: string) => void;
     onFocus?: () => void;
-  }) => <input data-testid={testID} value={value} readOnly onFocus={onFocus} />,
+  }) => (
+    <input
+      data-testid={testID}
+      value={value}
+      onChange={({ currentTarget }) => {
+        if ('value' in currentTarget && typeof currentTarget.value === 'string') {
+          onChangeText(currentTarget.value);
+        }
+      }}
+      onFocus={onFocus}
+    />
+  ),
   Pressable: ({
     children,
     testID,
@@ -133,20 +146,17 @@ vi.mock('@/components/presentation/foundation/number-pad', async () => ({
 
 afterEach(cleanup);
 
-function openEditor(exercise: WeightedExerciseBlueprint) {
+function createEditorStore(sessions: SessionBlueprint[]) {
   const store = configureStore({
     reducer: { program: programReducer, settings: settingsReducer, storedSessions: storedSessionsReducer },
     middleware: (getDefault) => getDefault({ serializableCheck: false, immutableCheck: false }),
   });
-  store.dispatch(
-    setSavedPlans({
-      test: new ProgramBlueprint(
-        'Program',
-        [new SessionBlueprint('Routine', [exercise], '')],
-        LocalDate.of(2026, 1, 1),
-      ),
-    }),
-  );
+  store.dispatch(setSavedPlans({ test: new ProgramBlueprint('Program', sessions, LocalDate.of(2026, 1, 1)) }));
+  return store;
+}
+
+function openEditor(exercise: WeightedExerciseBlueprint) {
+  const store = createEditorStore([new SessionBlueprint('Routine', [exercise], '')]);
   const view = render(
     <Provider store={store}>
       <RoutineEditor programId="test" sessionIndex={0} isNew={false} />
@@ -242,4 +252,27 @@ it('shares the latest unsaved pad entry without saving the routine', () => {
     plannedSets: [{ reps: { min: 10, max: 10 } }],
   });
   clearRoutineShareTarget(href.params.id);
+});
+
+it('offers Share as soon as a new routine with exercises has a name', () => {
+  const store = createEditorStore([]);
+  const view = render(
+    <Provider store={store}>
+      <RoutineEditor programId="test" sessionIndex={0} isNew />
+    </Provider>,
+  );
+  act(() =>
+    setRoutineDraftExercises(
+      { programId: 'test', sessionIndex: 0 },
+      [makeWeightedBlueprint({ name: 'Squat' })],
+      [newExerciseKey()],
+    ),
+  );
+  const name = view.getByTestId('routine-name');
+  fireEvent.change(name, { target: { value: '   ' } });
+  expect(view.queryByTestId('routine-share')).toBeNull();
+
+  fireEvent.change(name, { target: { value: 'Leg day' } });
+  expect(view.getByTestId('routine-share')).toBeTruthy();
+  expect(store.getState().program.savedPrograms.test?.sessions).toEqual([]);
 });

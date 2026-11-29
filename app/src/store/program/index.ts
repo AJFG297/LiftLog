@@ -2,7 +2,6 @@ import { applyHistoryImport, reconcileHistoryMerge } from '@/store/history-impor
 import { applySessionBlueprintDiff, PlanDiff } from '@/models/blueprint-diff';
 import { ProgramBlueprint, SessionBlueprint, withAssignedRoutineIds } from '@/models/blueprint-models';
 import { findRoutineIndex, liveRoutineIdsOf } from '@/models/routine-identity';
-import type { SharePayload } from '@/models/routine-share';
 import { RemoteData } from '@/models/remote';
 import { EmptySession, Session } from '@/models/session-models';
 import { createAction, createSelector, createSlice, isDraft, original, PayloadAction } from '@reduxjs/toolkit';
@@ -365,7 +364,6 @@ export const initializeProgramStateSlice = createAction('initializeProgramStateS
 export const linkPlanExercises = createAction<{ programId: string }>('linkPlanExercises');
 
 export const importShareText = createAction<{ text: string }>('importShareText');
-export const exportShareFile = createAction<{ payload: SharePayload }>('exportShareFile');
 export const exportPlan = createAction<{ programId: string }>('exportPlan');
 export const importPlanFromPicker = createAction('importPlanFromPicker');
 export const importPlanFromUri = createAction<{ uri: string }>('importPlanFromUri');

@@ -5,6 +5,8 @@ import type { ToastContent } from '@/components/presentation/foundation/toast';
 import { PlanImportGate } from '@/components/smart/plan-import-gate';
 import { ProgramBlueprint, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { stubDescriptor } from '@/models/exercise-resolver';
+import { rootStateWith } from '@/models/home/__test__/root-state';
+import type { NavigatorState } from '@/models/home/resume-workout';
 import { encodeShareLink } from '@/models/routine-share';
 import { importShareText, setActivePlan, setPendingImport, setSavedPlans } from '@/store/program';
 import { applyProgramEffects } from '@/store/program/effects';
@@ -21,6 +23,8 @@ const ui = vi.hoisted(() => ({
   toast: vi.fn<(content: ToastContent) => void>(),
   goToRoutines: vi.fn(),
   navigationDispatch: vi.fn(),
+  rootNavigation: { getRootState: vi.fn<() => NavigatorState>(), dispatch: vi.fn() },
+  confirmTwice: false,
   pathname: '/share',
   params: {} as { d?: string | string[] },
   router: { back: vi.fn(), canGoBack: vi.fn(), replace: vi.fn(), navigate: vi.fn() },
@@ -33,6 +37,7 @@ vi.mock('expo-router', () => ({
     getState: () => ({ routes: [{ name: 'index' }, { name: 'import-plan-info' }, { name: 'import-plan' }] }),
   }),
   useRouter: () => ui.router,
+  useNavigationContainerRef: () => ui.rootNavigation,
   useIsFocused: () => ui.pathname === '/share',
   usePathname: () => ui.pathname,
   useLocalSearchParams: () => ui.params,
@@ -80,7 +85,15 @@ vi.mock('@/components/presentation/foundation/action-button', () => ({ ActionBut
 vi.mock('@/components/presentation/foundation/page-actions', () => ({
   PageActions: ({ primary, secondary = [] }: PageActionsProps) =>
     [primary, ...secondary].map(({ label, onPress }) => (
-      <button key={label} onClick={onPress}>
+      <button
+        key={label}
+        onClick={() => {
+          onPress();
+          if (ui.confirmTwice) {
+            onPress();
+          }
+        }}
+      >
         {label}
       </button>
     )),
@@ -102,6 +115,7 @@ function setup() {
 
 afterEach(() => {
   cleanup();
+  ui.confirmTwice = false;
   vi.clearAllMocks();
 });
 
@@ -142,6 +156,38 @@ describe('routine import preview', () => {
     act(() => ui.toast.mock.calls[0]?.[0].action?.onPress());
     expect(store.getState().program.savedPrograms.active?.sessions.map((session) => session.id)).toEqual(['original']);
   });
+
+  it.each(['routine', 'program'] as const)(
+    'confirms a %s only once while the preview is still mounted',
+    async (kind) => {
+      const { store, settle } = setup();
+      store.dispatch(setSavedPlans({ active: new ProgramBlueprint('Active', [], date) }));
+      store.dispatch(setActivePlan({ activePlanId: 'active' }));
+      store.dispatch(
+        setPendingImport(
+          kind === 'routine'
+            ? { kind, sessionBlueprint: routine }
+            : { kind, programBlueprint: new ProgramBlueprint('Imported', [routine], date) },
+        ),
+      );
+      const view = render(
+        <Provider store={store}>
+          <PlanImportPreview addIcon={1} />
+        </Provider>,
+      );
+      const label = kind === 'routine' ? 'plan.share.import.add_to.button Active' : 'plan.import.save.button';
+      ui.confirmTwice = true;
+      fireEvent.click(view.getByText(label));
+
+      expect(store.getState().program.pendingImport).toBeUndefined();
+      expect(view.queryByText(label)).toBeNull();
+      await settle();
+      const programs = Object.values(store.getState().program.savedPrograms);
+      expect(programs).toHaveLength(kind === 'routine' ? 1 : 2);
+      expect(programs.flatMap((program) => program.sessions).map((session) => session.name)).toEqual([routine.name]);
+      expect(ui.goToRoutines).toHaveBeenCalledOnce();
+    },
+  );
 
   it.each([
     ['Other', 'other'],
@@ -197,10 +243,15 @@ describe('routine import preview', () => {
 });
 
 describe('share deep-link handoff', () => {
-  it.each([true, false])('leaves /share before opening the preview (canGoBack: %s)', (canGoBack) => {
+  it.each([
+    { canGoBack: true, valid: true },
+    { canGoBack: false, valid: true },
+    { canGoBack: true, valid: false },
+    { canGoBack: false, valid: false },
+  ])('leaves /share before routing a link (canGoBack: $canGoBack, valid: $valid)', ({ canGoBack, valid }) => {
     const { store } = setup();
     ui.pathname = '/share';
-    ui.params = { d: token };
+    ui.params = { d: valid ? token : 'invalid' };
     ui.router.canGoBack.mockReturnValue(canGoBack);
     const tree = (receiving: boolean) => (
       <StrictMode>
@@ -211,15 +262,33 @@ describe('share deep-link handoff', () => {
       </StrictMode>
     );
     const view = render(tree(true));
-    expect(store.getState().program.pendingImport?.kind).toBe('routine');
-    expect(ui.router.navigate).not.toHaveBeenCalled();
+    expect(store.getState().program.pendingImport?.kind).toBe(valid ? 'routine' : undefined);
+    expect(ui.rootNavigation.dispatch).not.toHaveBeenCalled();
     if (canGoBack) {
       expect(ui.router.back).toHaveBeenCalledOnce();
     } else {
       expect(ui.router.replace).toHaveBeenCalledExactlyOnceWith('/(tabs)');
     }
-    ui.pathname = canGoBack ? '/settings' : '/';
+
+    ui.pathname = canGoBack ? '/routine-exercise-editor' : '/';
+    ui.rootNavigation.getRootState.mockReturnValue(
+      rootStateWith({ over: canGoBack ? [{ name: 'routine-exercise-editor' }] : [] }),
+    );
     view.rerender(tree(false));
-    expect(ui.router.navigate).toHaveBeenCalledExactlyOnceWith('/routines/import-plan');
+    expect(ui.router.navigate).not.toHaveBeenCalled();
+    if (valid) {
+      expect(ui.rootNavigation.dispatch.mock.calls).toEqual([
+        ...(canGoBack ? [[{ target: 'root', type: 'POP', payload: { count: 1 } }]] : []),
+        [
+          {
+            target: 'tabs',
+            type: 'JUMP_TO',
+            payload: { name: 'routines', params: { screen: 'import-plan', initial: false } },
+          },
+        ],
+      ]);
+    } else {
+      expect(ui.rootNavigation.dispatch).not.toHaveBeenCalled();
+    }
   });
 });

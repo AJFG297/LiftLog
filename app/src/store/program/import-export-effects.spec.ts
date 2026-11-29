@@ -1,6 +1,6 @@
 import { convertSpreadsheetWithAi } from '@/store/ai-planner';
 import { showSnackbar } from '@/store/app';
-import { exportShareFile, importPlanFromFile, importShareText, setPendingImport } from '@/store/program';
+import { exportPlan, importPlanFromFile, importShareText, setPendingImport } from '@/store/program';
 import { applyProgramImportExportEffects } from '@/store/program/import-export-effects';
 import { createAddEffectTestBed } from '@/utils/__test__/add-effect-testbed';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,8 +11,8 @@ import type { FileExportService } from '@/services/file-export-service';
 import { LocalDate } from '@js-joda/core';
 import { deflateSync } from 'fflate';
 
-function makeTestBed(fileExportService?: FileExportService) {
-  const testBed = createAddEffectTestBed({ services: { tolgee: { t: (key: string) => key }, fileExportService } });
+function makeTestBed() {
+  const testBed = createAddEffectTestBed({ services: { tolgee: { t: (key: string) => key } } });
   applyProgramImportExportEffects(testBed.addEffect);
   return testBed;
 }
@@ -89,21 +89,23 @@ describe('sharing from the import and export effects', () => {
     testBed.expectNotDispatched(setPendingImport);
   });
 
-  it('exports a share file using the system export service', async () => {
+  it('exports a saved plan with its routine IDs through the system export service', async () => {
+    const program = new ProgramBlueprint(routine.name, [routine.with({ id: 'saved-routine' })], LocalDate.now());
     const exportBytes = vi.fn<FileExportService['exportBytes']>().mockResolvedValue(undefined);
-    const testBed = makeTestBed({ exportBytes });
-    await testBed.dispatchHandled(exportShareFile({ payload: { kind: 'routine', routine } }));
+    const testBed = createAddEffectTestBed({
+      initialState: { program: { savedPrograms: { 'saved-program': program } } },
+      services: { fileExportService: { exportBytes } },
+    });
+    applyProgramImportExportEffects(testBed.addEffect);
+
+    await testBed.dispatchHandled(exportPlan({ programId: 'saved-program' }));
+
     expect(exportBytes).toHaveBeenCalledOnce();
     const [name, bytes, mimeType] = exportBytes.mock.calls[0]!;
     expect(name).toBe('Upper_Power.liftlogplan');
     expect(mimeType).toBe('application/json');
-    expect(parseProgramBlueprintFile(bytes)).toMatchObject({ ok: true, blueprint: { name: routine.name } });
-  });
-
-  it('shows a localized error if the file cannot be sent', async () => {
-    const exportBytes = vi.fn<FileExportService['exportBytes']>().mockRejectedValue(new Error('disk error'));
-    const testBed = makeTestBed({ exportBytes });
-    await testBed.dispatchHandled(exportShareFile({ payload: { kind: 'routine', routine } }));
-    expect(testBed.getDispatchedAction(showSnackbar).payload.text).toBe('plan.share.file.failed.message');
+    const parsed = parseProgramBlueprintFile(bytes);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.blueprint.toJSON()).toEqual(program.toJSON());
   });
 });

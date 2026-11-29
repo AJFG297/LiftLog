@@ -20,6 +20,12 @@ export type ParsedPlanFile =
   /** `error` is diagnostic detail for the log, never for the user. */
   | { ok: false; failure: PlanFileFailure; error: string };
 
+export function planFileName(name: string): string {
+  const cleaned = name.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '');
+  const fileStem = Array.from(cleaned).slice(0, 60).join('');
+  return `${fileStem || 'plan'}.${PLAN_FILE_EXTENSION}`;
+}
+
 export function serializeProgramBlueprint(blueprint: ProgramBlueprint): Uint8Array {
   return toJsonBytes(blueprint.toJSON());
 }

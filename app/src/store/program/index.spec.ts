@@ -7,6 +7,9 @@ import { diffSessionBlueprints, PlanDiff } from '@/models/blueprint-diff';
 import { EmptySession } from '@/models/session-models';
 import programReducer, {
   clearPendingPlanDiff,
+  moveSessionBlueprintDownInProgram,
+  moveSessionBlueprintUpInProgram,
+  removeSessionFromProgram,
   reopenPendingPlanDiff,
   savePlan,
   setPendingPlanDiff,
@@ -173,4 +176,25 @@ describe('pending plan diff', () => {
     store.dispatch(clearPendingPlanDiff(reopened));
     expect(store.getState().program.pendingPlanDiff).toBeUndefined();
   });
+});
+
+it('moves and removes content-identical routines independently by ID', () => {
+  const store = makeStore();
+  const first = new SessionBlueprint('Leg day', [makeWeightedBlueprint({ name: 'Squat' })], '', undefined, 'first');
+  const second = first.with({ id: 'second' });
+  const third = first.with({ id: 'third', name: 'Upper body' });
+  store.dispatch(
+    savePlan({
+      programId: PLAN_A,
+      programBlueprint: new ProgramBlueprint('Plan A', [first, second, third], LocalDate.now()),
+    }),
+  );
+  const ids = () => store.getState().program.savedPrograms[PLAN_A]?.sessions.map((session) => session.id);
+
+  store.dispatch(moveSessionBlueprintDownInProgram({ programId: PLAN_A, sessionBlueprint: second }));
+  expect(ids()).toEqual(['first', 'third', 'second']);
+  store.dispatch(moveSessionBlueprintUpInProgram({ programId: PLAN_A, sessionBlueprint: second }));
+  expect(ids()).toEqual(['first', 'second', 'third']);
+  store.dispatch(removeSessionFromProgram({ programId: PLAN_A, sessionBlueprint: second }));
+  expect(ids()).toEqual(['first', 'third']);
 });

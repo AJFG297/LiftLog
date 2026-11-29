@@ -81,7 +81,9 @@ export function RoutinesScreen({ focusProgramId }: { focusProgramId?: string }) 
 
   const startRoutine = (routine: SessionBlueprint) => {
     const session =
-      nextSession && nextSession.blueprint.equals(routine)
+      nextSession &&
+      (!nextSession.blueprint.id || !routine.id || nextSession.blueprint.id === routine.id) &&
+      nextSession.blueprint.equals(routine)
         ? nextSession
         : sessionService.hydrateSessionFromBlueprint(routine, latestExercises).with({ bodyweight });
     start(session);

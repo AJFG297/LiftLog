@@ -7,17 +7,16 @@ import { useToast } from '@/components/presentation/foundation/toast';
 import { routineSummaryCounts } from '@/components/presentation/workout-editor/routine-summary';
 import { programSummary } from '@/components/smart/program-list-item';
 import { clearRoutineShareTarget, getRoutineShareTarget } from '@/components/smart/routine-share-target';
+import { useServices } from '@/components/smart/services-provider';
 import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { useOnDismiss } from '@/hooks/useOnDismiss';
-import { decodeShareInput, encodeShareLink, type SharePayload } from '@/models/routine-share';
-import { exportShareFile } from '@/store/program';
+import { decodeShareInput, encodeShareLink, toShareFile, type SharePayload } from '@/models/routine-share';
 import { useTranslate } from '@tolgee/react';
 import * as Clipboard from 'expo-clipboard';
 import { Redirect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useDispatch } from 'react-redux';
 
 export function ShareRoutineRoute() {
   const params = useLocalSearchParams<{ id?: string }>();
@@ -31,11 +30,11 @@ export default ShareRoutineRoute;
 function ShareRoutineSheet({ payload }: { payload: SharePayload }) {
   const { t } = useTranslate();
   const { tokens } = useAppTheme();
-  const dispatch = useDispatch();
+  const { fileExportService, logger } = useServices();
   const router = useRouter();
   const navigation = useNavigation();
   const toast = useToast();
-  const [copyFailed, setCopyFailed] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [{ url, qrSupported, linkSupported }] = useState(() => {
     const encoded = encodeShareLink(payload);
     return { ...encoded, linkSupported: encoded.qrSupported || decodeShareInput(encoded.token).ok };
@@ -48,6 +47,7 @@ function ShareRoutineSheet({ payload }: { payload: SharePayload }) {
       : `${payload.program.name} · ${programSummary(t, payload.program)}`;
 
   const copyLink = async () => {
+    setErrorMessage(null);
     let copied = false;
     try {
       copied = await Clipboard.setStringAsync(url);
@@ -58,11 +58,22 @@ function ShareRoutineSheet({ payload }: { payload: SharePayload }) {
       return;
     }
     if (!copied) {
-      setCopyFailed(true);
+      setErrorMessage(t('plan.share.link.copy_failed.message'));
       return;
     }
     router.back();
     toast.show({ message: t('plan.share.link.copied.message') });
+  };
+
+  const sendFile = async () => {
+    setErrorMessage(null);
+    try {
+      const { fileName, bytes, mimeType } = toShareFile(payload);
+      await fileExportService.exportBytes(fileName, bytes, mimeType);
+    } catch (error) {
+      logger.error('Failed to export shared plan file', error);
+      setErrorMessage(t('plan.share.file.failed.message'));
+    }
   };
 
   return (
@@ -90,7 +101,9 @@ function ShareRoutineSheet({ payload }: { payload: SharePayload }) {
         <View style={{ gap: spacing[2], marginTop: spacing[4] }}>
           <ActionButton
             label={t('plan.share.file.send.button')}
-            onPress={() => dispatch(exportShareFile({ payload }))}
+            onPress={() => {
+              void sendFile();
+            }}
             testID="share-send-file"
           />
           {linkSupported && (
@@ -103,9 +116,9 @@ function ShareRoutineSheet({ payload }: { payload: SharePayload }) {
               testID="share-copy-link"
             />
           )}
-          {copyFailed && (
+          {errorMessage && (
             <SurfaceText accessibilityRole="alert" style={{ color: tokens.danger }}>
-              {t('plan.share.link.copy_failed.message')}
+              {errorMessage}
             </SurfaceText>
           )}
         </View>

@@ -462,7 +462,8 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
 
   // Save and leave ----------------------------------------------------------------------------------------
 
-  const canSave = routine.name.trim() !== '' && (isNew ? routine.exercises.length > 0 : changed);
+  const hasName = routine.name.trim() !== '';
+  const canSave = hasName && (isNew ? routine.exercises.length > 0 : changed);
 
   const save = () => {
     commitTyping();
@@ -731,7 +732,7 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
             {isNew ? t('routine_editor.new.title') : t('routine_editor.edit.title')}
           </SurfaceText>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {exerciseCount > 0 && (
+            {hasName && exerciseCount > 0 && (
               <RoundIconButton
                 icon="share"
                 size="compact"

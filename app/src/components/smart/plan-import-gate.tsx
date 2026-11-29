@@ -1,7 +1,8 @@
 import { useIncomingPlanFile } from '@/hooks/useIncomingPlanFile';
+import { openImportPlanActions } from '@/models/home/go-to-routines';
 import { useAppSelector } from '@/store';
 import { selectPendingImport } from '@/store/program';
-import { usePathname, useRouter } from 'expo-router';
+import { useNavigationContainerRef, usePathname, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
 /**
@@ -14,12 +15,21 @@ export function PlanImportGate() {
   const isReceivingShare = usePathname() === '/share';
   const hasPendingSpreadsheet = useAppSelector((s) => !!s.aiPlanner.pendingSpreadsheet);
   const { navigate } = useRouter();
+  const navigation = useNavigationContainerRef();
   useEffect(() => {
     // The deep-link handler leaves its root-stack route before we open the preview in the tab stack.
-    if (pendingImport && !isReceivingShare) {
-      navigate('/routines/import-plan');
+    if (!pendingImport || isReceivingShare) {
+      return;
     }
-  }, [pendingImport, isReceivingShare, navigate]);
+    const actions = openImportPlanActions(navigation.getRootState());
+    if (!actions) {
+      navigate('/routines/import-plan');
+      return;
+    }
+    for (const action of actions) {
+      navigation.dispatch(action);
+    }
+  }, [pendingImport, isReceivingShare, navigate, navigation]);
   useEffect(() => {
     if (hasPendingSpreadsheet) {
       navigate('/routines/ai/planner');

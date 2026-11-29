@@ -1,10 +1,10 @@
-import { decodeShareInput, toShareFile, type ShareDecodeFailure } from '@/models/routine-share';
+import { PLAN_FILE_MIME, planFileName, serializeProgramBlueprint } from '@/models/plan-file';
+import { decodeShareInput, type ShareDecodeFailure } from '@/models/routine-share';
 import { parsePlanImport, type PlanImportFailure } from '@/services/plan-import';
 import { convertSpreadsheetWithAi } from '@/store/ai-planner';
 import { showSnackbar } from '@/store/app';
 import {
   exportPlan,
-  exportShareFile,
   importShareText,
   importPlanFromFile,
   importPlanFromPicker,
@@ -35,22 +35,12 @@ export function applyProgramImportExportEffects(addEffect: AddEffectFn) {
     if (!blueprint) {
       return;
     }
-    const { fileName, bytes, mimeType } = toShareFile({ kind: 'program', program: blueprint });
-    await fileExportService.exportBytes(fileName, bytes, mimeType);
+    await fileExportService.exportBytes(
+      planFileName(blueprint.name),
+      serializeProgramBlueprint(blueprint),
+      PLAN_FILE_MIME,
+    );
   });
-
-  addEffect(
-    exportShareFile,
-    async ({ payload: { payload } }, { dispatch, extra: { fileExportService, logger, tolgee } }) => {
-      try {
-        const { fileName, bytes, mimeType } = toShareFile(payload);
-        await fileExportService.exportBytes(fileName, bytes, mimeType);
-      } catch (error) {
-        logger.error('Failed to export shared plan file', error);
-        dispatch(showSnackbar({ text: tolgee.t('plan.share.file.failed.message') }));
-      }
-    },
-  );
 
   addEffect(importShareText, ({ payload: { text } }, { dispatch, extra: { tolgee } }) => {
     const result = decodeShareInput(text);

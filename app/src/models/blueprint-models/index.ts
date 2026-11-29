@@ -101,16 +101,16 @@ export class ProgramBlueprint {
   }
 
   withoutSession(session: SessionBlueprint): ProgramBlueprint {
-    return this.with({ sessions: this.sessions.filter((x) => !session.equals(x)) });
+    return this.with({ sessions: this.sessions.filter((x) => !matchesSession(session, x)) });
   }
 
   withSessionMovedUp(session: SessionBlueprint): ProgramBlueprint {
-    const index = this.sessions.findIndex((x) => session.equals(x));
+    const index = this.sessions.findIndex((x) => matchesSession(session, x));
     return index > 0 ? this.withSessionsSwapped(index - 1, index) : this;
   }
 
   withSessionMovedDown(session: SessionBlueprint): ProgramBlueprint {
-    const index = this.sessions.findIndex((x) => session.equals(x));
+    const index = this.sessions.findIndex((x) => matchesSession(session, x));
     return index >= 0 && index < this.sessions.length - 1 ? this.withSessionsSwapped(index, index + 1) : this;
   }
 
@@ -119,6 +119,10 @@ export class ProgramBlueprint {
     [sessions[first], sessions[second]] = [sessions[second]!, sessions[first]!];
     return this.with({ sessions });
   }
+}
+
+function matchesSession(a: SessionBlueprint, b: SessionBlueprint): boolean {
+  return a.id && b.id ? a.id === b.id : a.equals(b);
 }
 
 /** Gives every routine that does not yet have one a stable id. Routines that have one keep it. */

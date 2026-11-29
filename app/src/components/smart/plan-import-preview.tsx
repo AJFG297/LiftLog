@@ -29,7 +29,7 @@ import { uuid } from '@/utils/uuid';
 import { LocalDate } from '@js-joda/core';
 import { useTranslate } from '@tolgee/react';
 import { Stack, useNavigation } from 'expo-router';
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { type ImageSourcePropType, View } from 'react-native';
 import { useDispatch } from 'react-redux';
 
@@ -43,6 +43,7 @@ export function PlanImportPreview({ addIcon }: { addIcon: ImageSourcePropType })
   const goToRoutines = useGoToRoutines();
   const preferredWeightUnit = usePreferredWeightUnit();
   const toast = useToast();
+  const savingRef = useRef(false);
   const [selection, setSelection] = useState<{ pending: PendingImport; programId: string | null }>();
   const active = programs.find(({ id }) => id === activePlanId);
   const defaultDestination = active ?? programs[0];
@@ -54,7 +55,7 @@ export function PlanImportPreview({ addIcon }: { addIcon: ImageSourcePropType })
       : defaultDestination;
 
   useOnDismiss(() => {
-    if (pending) {
+    if (pending && !savingRef.current) {
       dispatch(clearPendingImport(pending));
     }
   });
@@ -68,7 +69,19 @@ export function PlanImportPreview({ addIcon }: { addIcon: ImageSourcePropType })
     goToRoutines(programId);
   };
 
+  const confirm = () => {
+    if (!pending || savingRef.current) {
+      return false;
+    }
+    savingRef.current = true;
+    dispatch(clearPendingImport(pending));
+    return true;
+  };
+
   const save = (programBlueprint: ProgramBlueprint) => {
+    if (!confirm()) {
+      return;
+    }
     const programId = uuid();
     dispatch(savePlan({ programId, programBlueprint }));
     dispatch(linkPlanExercises({ programId }));
@@ -76,6 +89,9 @@ export function PlanImportPreview({ addIcon }: { addIcon: ImageSourcePropType })
   };
 
   const addToProgram = (routine: SessionBlueprint, programId: string, programName: string) => {
+    if (!confirm()) {
+      return;
+    }
     const id = uuid();
     dispatch(addProgramSession({ programId, sessionBlueprint: routine.with({ id }) }));
     dispatch(linkPlanExercises({ programId }));

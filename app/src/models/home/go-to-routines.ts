@@ -4,7 +4,8 @@ import type { NavigationAction } from 'expo-router/react-navigation';
 const TABS = '(tabs)';
 const ROUTINES_TAB = 'routines';
 const ROUTINES_SCREEN = 'index';
-const IMPORT_SCREENS = ['import-plan', 'import-plan-info'];
+const IMPORT_PLAN = 'import-plan';
+const IMPORT_SCREENS = [IMPORT_PLAN, 'import-plan-info'];
 
 /**
  * The actions that land on the one Routines screen from anywhere: whatever is open over the tabs closes,
@@ -23,16 +24,12 @@ export function goToRoutinesActions(
   focusProgramId?: string,
 ): NavigationAction[] | undefined {
   const found = root && findTabs(root);
-  if (!found?.stack.key || !found.tabs.key) {
+  if (!found?.stack.key || !found.tabs?.key) {
     return undefined;
   }
-  const { stack: rootStack, tabsIndex, tabs } = found;
+  const { stack, tabsIndex, tabs } = found;
   const params = focusProgramId === undefined ? undefined : { focusprogramId: focusProgramId };
-  const actions: NavigationAction[] = [];
-  const above = rootStack.routes.length - 1 - tabsIndex;
-  if (above > 0) {
-    actions.push({ type: 'POP', payload: { count: above }, target: rootStack.key });
-  }
+  const actions = popAboveTabs(stack, tabsIndex);
   const routines = tabs.routes.find((route) => route.name === ROUTINES_TAB)?.state;
   if (!routines?.key) {
     // The Routines tab hasn't been opened yet, so its stack starts on the Routines screen.
@@ -55,13 +52,43 @@ export function goToRoutinesActions(
   return actions;
 }
 
+/** Opens a preview over the existing Routines stack, leaving the editor underneath it. */
+export function openImportPlanActions(root: NavigatorState | undefined): NavigationAction[] | undefined {
+  const found = root && findTabs(root);
+  if (!found?.stack.key) {
+    return undefined;
+  }
+  const { stack, tabsIndex, tabs } = found;
+  const actions = popAboveTabs(stack, tabsIndex);
+  const routines = tabs?.routes.find((route) => route.name === ROUTINES_TAB)?.state;
+  if (routines?.key) {
+    actions.push({ type: 'NAVIGATE', payload: { name: IMPORT_PLAN }, target: routines.key });
+  } else {
+    const destination = { name: ROUTINES_TAB, params: { screen: IMPORT_PLAN, initial: false } };
+    actions.push(
+      tabs?.key
+        ? { type: 'JUMP_TO', payload: destination, target: tabs.key }
+        : {
+            type: 'NAVIGATE',
+            payload: { name: TABS, params: { screen: destination.name, params: destination.params } },
+            target: stack.key,
+          },
+    );
+  }
+  return actions;
+}
+
+function popAboveTabs(stack: NavigatorState, tabsIndex: number): NavigationAction[] {
+  const count = stack.routes.length - 1 - tabsIndex;
+  return count > 0 ? [{ type: 'POP', payload: { count }, target: stack.key }] : [];
+}
+
 function findTabs(
   state: NavigatorState,
-): { stack: NavigatorState; tabsIndex: number; tabs: NavigatorState } | undefined {
+): { stack: NavigatorState; tabsIndex: number; tabs: NavigatorState | undefined } | undefined {
   const tabsIndex = state.routes.findIndex((route) => route.name === TABS);
-  const tabs = state.routes[tabsIndex]?.state;
-  if (tabs) {
-    return { stack: state, tabsIndex, tabs };
+  if (tabsIndex >= 0) {
+    return { stack: state, tabsIndex, tabs: state.routes[tabsIndex]?.state };
   }
   for (const route of state.routes) {
     const found = route.state && findTabs(route.state);

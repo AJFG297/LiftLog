@@ -1,7 +1,7 @@
 import { LocalDate } from '@js-joda/core';
 import { deflateSync, Inflate, strToU8 } from 'fflate';
 import { ProgramBlueprint, SessionBlueprint } from '@/models/blueprint-models';
-import { PLAN_FILE_EXTENSION, PLAN_FILE_MIME, serializeProgramBlueprint } from '@/models/plan-file';
+import { PLAN_FILE_MIME, planFileName, serializeProgramBlueprint } from '@/models/plan-file';
 import type {
   CardioExerciseBlueprintJSON,
   CardioExerciseSetBlueprintJSON,
@@ -250,11 +250,15 @@ export function toShareFile(payload: SharePayload): { fileName: string; bytes: U
     payload.kind === 'program'
       ? payload.program
       : new ProgramBlueprint(payload.routine.name, [payload.routine], LocalDate.now());
-  const cleaned = program.name.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '');
-  const fileStem = Array.from(cleaned).slice(0, 60).join('');
   return {
-    fileName: `${fileStem || 'plan'}.${PLAN_FILE_EXTENSION}`,
-    bytes: serializeProgramBlueprint(program),
+    fileName: planFileName(program.name),
+    bytes: serializeProgramBlueprint(
+      program.with({
+        sessions: program.sessions.map(
+          ({ name, exercises, notes, color }) => new SessionBlueprint(name, exercises, notes, color),
+        ),
+      }),
+    ),
     mimeType: PLAN_FILE_MIME,
   };
 }
