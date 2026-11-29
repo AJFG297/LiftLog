@@ -1,9 +1,11 @@
-import { PLAN_FILE_EXTENSION, PLAN_FILE_MIME, serializeProgramBlueprint } from '@/models/plan-file';
+import { decodeShareInput, toShareFile, type ShareDecodeFailure } from '@/models/routine-share';
 import { parsePlanImport, type PlanImportFailure } from '@/services/plan-import';
 import { convertSpreadsheetWithAi } from '@/store/ai-planner';
 import { showSnackbar } from '@/store/app';
 import {
   exportPlan,
+  exportShareFile,
+  importShareText,
   importPlanFromFile,
   importPlanFromPicker,
   importPlanFromUri,
@@ -21,11 +23,11 @@ const PLAN_IMPORT_ERROR_KEYS: Record<PlanImportFailure, string> = {
   noRoutineTable: 'plan.import.error.no_routine_table.message',
 };
 
-/** Turns a plan name into a safe file name, e.g. "Push / Pull!" -> "Push_Pull". */
-function toFileName(name: string): string {
-  const cleaned = name.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '');
-  return `${cleaned || 'plan'}.${PLAN_FILE_EXTENSION}`;
-}
+const SHARE_IMPORT_ERROR_KEYS: Record<ShareDecodeFailure, string> = {
+  notAShare: 'plan.share.import.invalid.message',
+  needsNewerApp: 'plan.share.import.needs_newer_app.message',
+  tooLarge: 'plan.share.import.too_large.message',
+};
 
 export function applyProgramImportExportEffects(addEffect: AddEffectFn) {
   addEffect(exportPlan, async ({ payload: { programId } }, { getState, extra: { fileExportService } }) => {
@@ -33,10 +35,36 @@ export function applyProgramImportExportEffects(addEffect: AddEffectFn) {
     if (!blueprint) {
       return;
     }
-    await fileExportService.exportBytes(
-      toFileName(blueprint.name),
-      serializeProgramBlueprint(blueprint),
-      PLAN_FILE_MIME,
+    const { fileName, bytes, mimeType } = toShareFile({ kind: 'program', program: blueprint });
+    await fileExportService.exportBytes(fileName, bytes, mimeType);
+  });
+
+  addEffect(
+    exportShareFile,
+    async ({ payload: { payload } }, { dispatch, extra: { fileExportService, logger, tolgee } }) => {
+      try {
+        const { fileName, bytes, mimeType } = toShareFile(payload);
+        await fileExportService.exportBytes(fileName, bytes, mimeType);
+      } catch (error) {
+        logger.error('Failed to export shared plan file', error);
+        dispatch(showSnackbar({ text: tolgee.t('plan.share.file.failed.message') }));
+      }
+    },
+  );
+
+  addEffect(importShareText, ({ payload: { text } }, { dispatch, extra: { tolgee } }) => {
+    const result = decodeShareInput(text);
+    if (!result.ok) {
+      dispatch(showSnackbar({ text: tolgee.t(SHARE_IMPORT_ERROR_KEYS[result.failure]) }));
+      return;
+    }
+    const { payload } = result;
+    dispatch(
+      setPendingImport(
+        payload.kind === 'routine'
+          ? { kind: 'routine', sessionBlueprint: payload.routine }
+          : { kind: 'program', programBlueprint: payload.program },
+      ),
     );
   });
 
@@ -81,6 +109,6 @@ export function applyProgramImportExportEffects(addEffect: AddEffectFn) {
       dispatch(showSnackbar({ text }));
       return;
     }
-    dispatch(setPendingImport({ programBlueprint: result.blueprint }));
+    dispatch(setPendingImport({ kind: 'program', programBlueprint: result.blueprint }));
   });
 }

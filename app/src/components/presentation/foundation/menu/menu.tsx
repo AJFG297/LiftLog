@@ -21,7 +21,7 @@ export default function Menu({ trigger, items, testID, size = 40 }: MenuProps) {
       >
         {items.map((item) => (
           <Button
-            key={item.label}
+            key={item.key ?? item.label}
             role={item.destructive ? 'destructive' : undefined}
             systemImage={item.selected ? 'checkmark' : item.systemImage}
             label={item.label}

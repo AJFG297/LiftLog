@@ -1,23 +1,25 @@
 import { useIncomingPlanFile } from '@/hooks/useIncomingPlanFile';
 import { useAppSelector } from '@/store';
-import { useRouter } from 'expo-router';
+import { selectPendingImport } from '@/store/program';
+import { usePathname, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
 /**
- * Watches for a plan parsed from an imported file (whether picked in-app or
- * opened from the OS) and routes to the import preview screen to confirm it.
+ * Routes a parsed plan or routine to the preview screen for confirmation.
  * A spreadsheet sent to the AI to convert instead routes to the AI planner.
  */
 export function PlanImportGate() {
   useIncomingPlanFile();
-  const hasPendingImport = useAppSelector((s) => !!s.program.pendingImport);
+  const pendingImport = useAppSelector(selectPendingImport);
+  const isReceivingShare = usePathname() === '/share';
   const hasPendingSpreadsheet = useAppSelector((s) => !!s.aiPlanner.pendingSpreadsheet);
   const { navigate } = useRouter();
   useEffect(() => {
-    if (hasPendingImport) {
+    // The deep-link handler leaves its root-stack route before we open the preview in the tab stack.
+    if (pendingImport && !isReceivingShare) {
       navigate('/routines/import-plan');
     }
-  }, [hasPendingImport, navigate]);
+  }, [pendingImport, isReceivingShare, navigate]);
   useEffect(() => {
     if (hasPendingSpreadsheet) {
       navigate('/routines/ai/planner');
