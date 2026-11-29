@@ -8,6 +8,7 @@ import { RoutineColorDot } from '@/components/presentation/workout-editor/routin
 import { estimatedMinutesOf } from '@/components/presentation/workout-editor/routine-summary';
 import CopyWorkoutDialog from '@/components/smart/copy-workout-dialog';
 import { ItemMenu, programSummary, useSwitchActiveProgram } from '@/components/smart/program-list-item';
+import { setRoutineShareTarget } from '@/components/smart/routine-share-target';
 import { routineEditorHref } from '@/components/smart/routines-href';
 import { fontFamily, spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { useBackWhenGone } from '@/hooks/useBackWhenGone';
@@ -181,6 +182,7 @@ function ProgramRoutineCard(props: {
   const { tokens } = useAppTheme();
   const dispatch = useDispatch();
   const toast = useToast();
+  const router = useRouter();
   const sessions = useAppSelector((x) => x.program.savedPrograms[props.programId]?.sessions ?? []);
   const [copyOpen, setCopyOpen] = useState(false);
   const { routine, programId } = props;
@@ -298,6 +300,12 @@ function ProgramRoutineCard(props: {
             icon: 'copyAll',
             systemImage: 'doc.on.clipboard',
             onPress: () => setCopyOpen(true),
+          },
+          {
+            label: t('generic.share.button'),
+            icon: 'share',
+            systemImage: 'square.and.arrow.up',
+            onPress: () => router.push(setRoutineShareTarget({ kind: 'routine', routine })),
           },
           {
             label: t('generic.remove.button'),

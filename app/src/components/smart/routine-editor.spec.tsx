@@ -4,6 +4,8 @@ import { LocalDate } from '@js-joda/core';
 import { type PropsWithChildren, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clearRoutineShareTarget, getRoutineShareTarget } from './routine-share-target';
+import type { Href } from 'expo-router';
 import { RoutineEditor } from './routine-editor';
 import { type Digit, type NumberPadAction } from '@/components/presentation/foundation/number-pad/number-pad-buffer';
 import { ProgramBlueprint, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
@@ -50,9 +52,11 @@ vi.mock('react-native-gesture-handler', () => ({
   ScrollView: ({ children }: PropsWithChildren) => <div>{children}</div>,
 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+const navigation = vi.hoisted(() => ({ push: vi.fn<(href: Href) => void>() }));
+
 vi.mock('expo-router', () => ({
   useNavigation: () => ({ dispatch: () => {} }),
-  useRouter: () => ({ back: () => {}, push: () => {} }),
+  useRouter: () => ({ back: () => {}, push: navigation.push }),
 }));
 vi.mock('expo-router/react-navigation', () => ({ usePreventRemove: () => {} }));
 vi.mock('expo-localization', () => ({ getLocales: () => [{ decimalSeparator: '.' }] }));
@@ -162,7 +166,7 @@ function openEditor(exercise: WeightedExerciseBlueprint) {
       fireEvent.click(view.getByText('Backspace'));
     }
   };
-  return { view, save, clear };
+  return { view, save, clear, store };
 }
 
 describe('routine planned reps on the number pad', () => {
@@ -214,4 +218,28 @@ describe('routine warm-ups on the number pad', () => {
     expect.soft(within(cell).queryByText(/\S/)).toBeNull();
     expect(editor.save().warmupSets[0]?.load).toEqual(type === 'percent' ? { type, percent: 0 } : undefined);
   });
+});
+
+it('shares the latest unsaved pad entry without saving the routine', () => {
+  navigation.push.mockClear();
+  const { view, store } = openEditor(
+    makeWeightedBlueprint({ plannedSets: [{ kind: 'working', reps: { min: 10, max: 10 } }] }),
+  );
+  fireEvent.click(view.getByTestId('routine-set-reps-working-0'));
+  fireEvent.click(view.getByText('8'));
+  fireEvent.click(view.getByTestId('routine-share'));
+  const href = navigation.push.mock.calls[0]?.[0];
+  if (typeof href !== 'object' || typeof href.params?.id !== 'string') {
+    throw new Error('Expected a share route with a target id');
+  }
+  expect(href.pathname).toBe('/share-routine');
+  const target = getRoutineShareTarget(href.params.id);
+  expect(target).toMatchObject({
+    kind: 'routine',
+    routine: { exercises: [{ plannedSets: [{ reps: { min: 8, max: 8 } }] }] },
+  });
+  expect(store.getState().program.savedPrograms.test?.sessions[0]?.exercises[0]).toMatchObject({
+    plannedSets: [{ reps: { min: 10, max: 10 } }],
+  });
+  clearRoutineShareTarget(href.params.id);
 });

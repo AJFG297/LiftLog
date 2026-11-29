@@ -63,6 +63,7 @@ function Layout() {
   return (
     <StackWithHeader>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="share-routine" options={formSheetOptions([0.75, 0.95])} />
       <Stack.Screen name="share" options={{ headerShown: false, animation: 'none' }} />
       {/* The feed opens from You rather than being a tab, so it sits over the tabs with a stack of its own. */}
       <Stack.Screen name="feed" options={{ headerShown: false }} />
