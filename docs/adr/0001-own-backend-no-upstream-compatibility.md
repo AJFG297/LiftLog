@@ -1,6 +1,7 @@
 # ADR-0001: Own backend only, no compatibility with upstream LiftLog
 
 Status: accepted (2026-09-25)
+Amended: 2026-11-30 (Forza rebrand completed follow-up)
 
 ## Context
 

@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 
 const paper = '#F5F4F0';
 const brand = '#C2451E';

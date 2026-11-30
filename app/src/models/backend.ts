@@ -79,6 +79,8 @@ export function featuresUrl(backend: Backend): string {
   return `${backend.url}/features`;
 }
 
+const UPSTREAM_BLOCKED_HOST = 'liftlog.online';
+
 export function backendUrlIsValid(url: string): boolean {
   try {
     const { protocol, hostname } = new URL(url.trim());
@@ -86,8 +88,8 @@ export function backendUrlIsValid(url: string): boolean {
     return (
       (protocol === 'http:' || protocol === 'https:') &&
       host !== '' &&
-      host !== 'liftlog.online' &&
-      !host.endsWith('.liftlog.online')
+      host !== UPSTREAM_BLOCKED_HOST &&
+      !host.endsWith(`.${UPSTREAM_BLOCKED_HOST}`)
     );
   } catch {
     return false;

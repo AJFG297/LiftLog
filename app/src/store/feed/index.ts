@@ -1,3 +1,4 @@
+import { APP_SCHEME } from '@/utils/app-links';
 import { AesKey } from '@/models/encryption-models';
 import {
   FeedIdentity,
@@ -232,7 +233,7 @@ export const {
 export const initializeFeedStateSlice = createAction('initializeFeedStateSlice');
 
 export function getFeedShareUrl(identity: FeedIdentity) {
-  return `liftlog://feed/share?id=${identity.lookup}${
+  return `${APP_SCHEME}://feed/share?id=${identity.lookup}${
     identity.name ? `&name=${encodeURIComponent(identity.name)}` : ''
   }`;
 }

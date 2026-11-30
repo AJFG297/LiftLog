@@ -85,6 +85,9 @@ work to find the docs relevant to your area, and update it whenever you add, rem
 - [RemoteBackup.md](./RemoteBackup.md) — the automatic remote backup: the app-side settings, the HTTPS
   requirement, and the contract a self-hosted backup endpoint must satisfy.
 
+- [PrivacyPolicy.md](./PrivacyPolicy.md) - local workout storage, data sent by optional features, and
+  how to contact the maintainers about privacy.
+
 ## Running it yourself
 
 - [BrowserVerification.md](./BrowserVerification.md) - the emulator-free shared workout prototype for

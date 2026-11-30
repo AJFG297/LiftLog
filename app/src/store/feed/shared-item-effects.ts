@@ -1,3 +1,4 @@
+import { APP_SCHEME } from '@/utils/app-links';
 import { AesKey } from '@/models/encryption-models';
 import { fromSharedItemJSON, SharedItem, SharedSession } from '@/models/feed-models';
 import { RemoteData } from '@/models/remote';
@@ -121,5 +122,5 @@ async function linkToOwnExercises(
 }
 
 function getShareUrl(sharedItemId: string, aesKey: AesKey) {
-  return `liftlog://feed/shared-item/${sharedItemId}?k=${toUrlSafeHexString(aesKey.value)}`;
+  return `${APP_SCHEME}://feed/shared-item/${sharedItemId}?k=${toUrlSafeHexString(aesKey.value)}`;
 }
