@@ -4,6 +4,7 @@ import {
   SessionBlueprint,
   WeightedExerciseBlueprint,
 } from '@/models/blueprint-models';
+import type { useTranslate } from '@tolgee/react';
 import { ChronoUnit, LocalDate } from '@js-joda/core';
 
 /** A rough time for one set, rest aside, in seconds. */
@@ -14,6 +15,17 @@ const DISTANCE_SET_SECONDS = 10 * 60;
 /** Every set the routine plans, warm-ups included. */
 export function totalSetsOf(routine: SessionBlueprint): number {
   return routine.exercises.reduce((total, exercise) => total + setCountOf(exercise), 0);
+}
+
+export function routineSummaryCounts(t: ReturnType<typeof useTranslate>['t'], routine: SessionBlueprint): string {
+  const exercises = routine.exercises.length;
+  const sets = totalSetsOf(routine);
+  return [
+    t(exercises === 1 ? 'routine_editor.summary.exercises_one.label' : 'routine_editor.summary.exercises_many.label', {
+      count: exercises,
+    }),
+    t(sets === 1 ? 'routine_editor.summary.sets_one.label' : 'routine_editor.summary.sets_many.label', { count: sets }),
+  ].join(' · ');
 }
 
 function setCountOf(exercise: ExerciseBlueprint): number {

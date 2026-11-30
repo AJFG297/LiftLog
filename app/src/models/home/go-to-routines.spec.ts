@@ -1,6 +1,7 @@
+import { StackRouter } from 'expo-router/build/react-navigation/routers';
 import { describe, expect, it } from 'vitest';
 import { rootStateWith } from '@/models/home/__test__/root-state';
-import { goToRoutinesActions, importScreensOnTop } from '@/models/home/go-to-routines';
+import { goToRoutinesActions, importScreensOnTop, openImportPlanActions } from '@/models/home/go-to-routines';
 
 const routinesScreen = {
   key: 'index-1',
@@ -78,6 +79,77 @@ describe('goToRoutinesActions', () => {
         routes: [{ key: '__root-route', name: '__root', state: { key: 'root', routes: [{ name: 'feed' }] } }],
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('openImportPlanActions', () => {
+  const sheet = { key: 'sheet-1', name: 'routine-exercise-editor' };
+  const share = { key: 'share-1', name: 'share' };
+
+  it('opens a warm link from a root sheet above the same tabs and Routines editor', () => {
+    const routines = [routinesScreen, programPage, editor];
+    const root = rootStateWith({ routines, over: [sheet, share] });
+    const rootStack = root.routes[0]!.state!;
+    const actions = openImportPlanActions(root);
+    expect(actions).toEqual([
+      { type: 'POP', target: 'root', payload: { count: 2 } },
+      { type: 'NAVIGATE', target: 'routines', payload: { name: 'import-plan' } },
+    ]);
+
+    const router = StackRouter({});
+    type StackAction = Parameters<typeof router.getStateForAction>[1];
+    const rootOptions = {
+      routeNames: ['(tabs)', sheet.name, share.name],
+      routeParamList: {},
+      routeGetIdList: {},
+    };
+    const before = router.getRehydratedState(
+      { ...rootStack, routes: rootStack.routes.map(({ key, name }) => ({ key, name })) },
+      rootOptions,
+    );
+    const after = router.getStateForAction(before, actions![0] as StackAction, rootOptions);
+    expect(after?.routes).toHaveLength(1);
+    expect(after?.routes[0]).toMatchObject({ name: '(tabs)', key: 'tabs-route' });
+
+    const routinesOptions = {
+      routeNames: [...routines.map(({ name }) => name), 'import-plan'],
+      routeParamList: {},
+      routeGetIdList: {},
+    };
+    const routinesBefore = router.getRehydratedState({ routes: routines }, routinesOptions);
+    const routinesAfter = router.getStateForAction(routinesBefore, actions![1] as StackAction, routinesOptions);
+    expect(routinesAfter?.index).toBe(3);
+    expect(routinesAfter?.routes).toMatchObject([...routines, { name: 'import-plan' }]);
+    expect(router.shouldActionChangeFocus(actions![1]!)).toBe(true);
+  });
+
+  it('targets the existing Routines stack with no root screens to pop', () => {
+    expect(openImportPlanActions(rootStateWith({ routines: [routinesScreen] }))).toEqual([
+      { type: 'NAVIGATE', target: 'routines', payload: { name: 'import-plan' } },
+    ]);
+  });
+
+  it('opens the first preview above the Routines index when its tab is still lazy', () => {
+    expect(openImportPlanActions(rootStateWith({ over: [share] }))).toEqual([
+      { type: 'POP', target: 'root', payload: { count: 1 } },
+      {
+        type: 'JUMP_TO',
+        target: 'tabs',
+        payload: { name: 'routines', params: { screen: 'import-plan', initial: false } },
+      },
+    ]);
+  });
+
+  it('reuses the anchored tabs route before any tab state is initialized', () => {
+    const root = { key: 'root', routes: [{ name: '(tabs)' }, share] };
+    expect(openImportPlanActions(root)).toEqual([
+      { type: 'POP', target: 'root', payload: { count: 1 } },
+      {
+        type: 'NAVIGATE',
+        target: 'root',
+        payload: { name: '(tabs)', params: { screen: 'routines', params: { screen: 'import-plan', initial: false } } },
+      },
+    ]);
   });
 });
 

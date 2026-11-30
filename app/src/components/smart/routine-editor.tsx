@@ -10,6 +10,7 @@ import {
   weightAccessoryFor,
 } from '@/components/presentation/foundation/number-pad';
 import { setBadgeText, type SetBadgeProps } from '@/components/presentation/foundation/set-badge/set-badge-kinds';
+import { RoundIconButton } from '@/components/presentation/foundation/round-icon-button';
 import { SurfaceText } from '@/components/presentation/foundation/surface-text';
 import { useToast } from '@/components/presentation/foundation/toast';
 import { MIN_TOUCH_TARGET } from '@/components/presentation/foundation/touch-target';
@@ -54,7 +55,7 @@ import {
   withRoutineSetReps,
   withWarmupLoad,
 } from '@/components/presentation/workout-editor/routine-sets';
-import { estimatedMinutesOf, totalSetsOf } from '@/components/presentation/workout-editor/routine-summary';
+import { estimatedMinutesOf, routineSummaryCounts } from '@/components/presentation/workout-editor/routine-summary';
 import { RoutineStartOptions } from '@/components/presentation/workout-editor/routine-start-options';
 import {
   isRoutineDraftChanged,
@@ -67,6 +68,7 @@ import {
   updateRoutineDraft,
   useOwnedRoutineDraft,
 } from '@/components/smart/routine-draft';
+import { setRoutineShareTarget } from '@/components/smart/routine-share-target';
 import { useServices } from '@/components/smart/services-provider';
 import { fontFamily, spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { useBackWhenGone } from '@/hooks/useBackWhenGone';
@@ -460,7 +462,8 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
 
   // Save and leave ----------------------------------------------------------------------------------------
 
-  const canSave = routine.name.trim() !== '' && (isNew ? routine.exercises.length > 0 : changed);
+  const hasName = routine.name.trim() !== '';
+  const canSave = hasName && (isNew ? routine.exercises.length > 0 : changed);
 
   const save = () => {
     commitTyping();
@@ -488,17 +491,7 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
   const exerciseCount = routine.exercises.length;
   const summary = [
     t('routine_editor.summary.day.label', { day: sessionIndex + 1, program: program.name }),
-    t(
-      exerciseCount === 1
-        ? 'routine_editor.summary.exercises_one.label'
-        : 'routine_editor.summary.exercises_many.label',
-      {
-        count: exerciseCount,
-      },
-    ),
-    t(totalSetsOf(routine) === 1 ? 'routine_editor.summary.sets_one.label' : 'routine_editor.summary.sets_many.label', {
-      count: totalSetsOf(routine),
-    }),
+    routineSummaryCounts(t, routine),
     ...(exerciseCount ? [t('routine_editor.summary.minutes.label', { minutes: estimatedMinutesOf(routine) })] : []),
   ].join(' · ');
 
@@ -730,37 +723,61 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
               {t('generic.cancel.button')}
             </SurfaceText>
           </Pressable>
-          <SurfaceText font="text-base" weight="700" accessibilityRole="header" style={{ color: tokens.ink }}>
+          <SurfaceText
+            font="text-base"
+            weight="700"
+            accessibilityRole="header"
+            style={{ color: tokens.ink, flexShrink: 1, textAlign: 'center' }}
+          >
             {isNew ? t('routine_editor.new.title') : t('routine_editor.edit.title')}
           </SurfaceText>
-          <Pressable
-            testID="routine-save"
-            onPress={save}
-            disabled={!canSave}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canSave }}
-            accessibilityHint={canSave ? undefined : t('routine_editor.save.disabled.hint')}
-            style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-          >
-            {({ pressed }) => (
-              <View
-                // Pressing Save also leaves the screen; see ActionButton for why the label must not move.
-                collapsable={false}
-                style={{
-                  minHeight: 40,
-                  borderRadius: 20,
-                  paddingHorizontal: spacing[4],
-                  justifyContent: 'center',
-                  backgroundColor: canSave ? tokens.accent : tokens.track,
-                  opacity: canSave && pressed ? 0.85 : 1,
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            {hasName && exerciseCount > 0 && (
+              <RoundIconButton
+                icon="share"
+                size="compact"
+                testID="routine-share"
+                accessibilityLabel={t('plan.share.routine.title')}
+                onPress={() => {
+                  closePad();
+                  Keyboard.dismiss();
+                  router.push(setRoutineShareTarget({ kind: 'routine', routine: current().routine }));
                 }}
-              >
-                <SurfaceText font="text-base" weight="600" style={{ color: canSave ? tokens.onAccent : tokens.muted }}>
-                  {t('generic.save.button')}
-                </SurfaceText>
-              </View>
+              />
             )}
-          </Pressable>
+            <Pressable
+              testID="routine-save"
+              onPress={save}
+              disabled={!canSave}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canSave }}
+              accessibilityHint={canSave ? undefined : t('routine_editor.save.disabled.hint')}
+              style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+            >
+              {({ pressed }) => (
+                <View
+                  // Pressing Save also leaves the screen; see ActionButton for why the label must not move.
+                  collapsable={false}
+                  style={{
+                    minHeight: 40,
+                    borderRadius: 20,
+                    paddingHorizontal: spacing[4],
+                    justifyContent: 'center',
+                    backgroundColor: canSave ? tokens.accent : tokens.track,
+                    opacity: canSave && pressed ? 0.85 : 1,
+                  }}
+                >
+                  <SurfaceText
+                    font="text-base"
+                    weight="600"
+                    style={{ color: canSave ? tokens.onAccent : tokens.muted }}
+                  >
+                    {t('generic.save.button')}
+                  </SurfaceText>
+                </View>
+              )}
+            </Pressable>
+          </View>
         </View>
       </View>
 

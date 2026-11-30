@@ -3,6 +3,7 @@ import { ReactNode } from 'react';
 import { SFSymbol } from 'sf-symbols-typescript';
 
 export interface MenuItem {
+  key?: string;
   label: string;
   onPress: () => void;
   icon?: AppIconSource;

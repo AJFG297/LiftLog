@@ -4,15 +4,14 @@ import { SurfaceText } from '@/components/presentation/foundation/surface-text';
 import { useToast } from '@/components/presentation/foundation/toast';
 import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { ProgramBlueprint } from '@/models/blueprint-models';
-import { SharedProgramBlueprint } from '@/models/feed-models';
 import { useAppSelector } from '@/store';
-import { encryptAndShare } from '@/store/feed';
 import { deleteSavedPlan, exportPlan, savePlan, setActivePlan } from '@/store/program';
 import { uuid } from '@/utils/uuid';
 import { useTranslate } from '@tolgee/react';
 import { useRouter } from 'expo-router';
 import { Alert, Pressable, View } from 'react-native';
 import { useDispatch } from 'react-redux';
+import { setRoutineShareTarget } from '@/components/smart/routine-share-target';
 import { programHref } from '@/components/smart/routines-href';
 
 /** "3 days · 12 exercises": a program's size. */
@@ -113,13 +112,7 @@ export function ItemMenu({ id, showEdit = true }: { id: string; showEdit?: boole
       label: t('generic.share.button'),
       icon: 'share',
       systemImage: 'square.and.arrow.up',
-      onPress: () =>
-        dispatch(
-          encryptAndShare({
-            title: t('plan.shared_item.title'),
-            item: new SharedProgramBlueprint(program),
-          }),
-        ),
+      onPress: () => push(setRoutineShareTarget({ kind: 'program', program })),
     },
     {
       label: t('plan.export.button'),

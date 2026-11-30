@@ -4,7 +4,19 @@ Forza plans can be exported to, and imported from, `.liftlogplan` files. A plan 
 
 To import a plan, either tap a `.liftlogplan` file on your device (Forza is registered to open them), or open the app and go to `Routines -> Import a plan`. That screen also takes a spreadsheet you already keep your program in; see [Importing a spreadsheet](#importing-a-spreadsheet).
 
-To export one, open `Plans`, tap the `⋮` next to the plan and choose `Export to file`. Forza writes the `.liftlogplan` and hands it to the system share sheet, so you can save it to Files or Drive, AirDrop it, or mail it to yourself - whatever gets it somewhere you can reach it again.
+To export one, open **Routines**, tap **⋮** next to the program and choose **Export to file**. Forza opens the system share sheet so you can save or send the `.liftlogplan` file.
+
+## Sharing between phones
+
+The [Share sheet](./Routines.md#share-a-routine-or-program) can send a complete program or an individual
+routine. **Send file** exports a routine as a one-routine `.liftlogplan` program. When importing any
+one-routine file, the preview offers **Add to my plans** and, when there is an active program,
+**Add to {program name}**. The second action adds just the routine and offers **Undo**.
+
+You can also scan the QR code, open a `liftlog://share` link, or copy a message containing the link
+and use **Routines → Import a plan → Paste share link**. QR codes and links carry compressed plan data
+on the device. They leave out local routine and exercise IDs, and the receiver resolves exercise names
+against its own library. The `.liftlogplan` option remains available for larger programs.
 
 ## Importing a spreadsheet
 

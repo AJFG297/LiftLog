@@ -13,6 +13,7 @@ import { useFormatDate } from '@/hooks/useFormatDate';
 import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { useStartWorkoutWithConfirmation } from '@/hooks/useStartWorkoutWithConfirmation';
 import { ProgramBlueprint, SessionBlueprint } from '@/models/blueprint-models';
+import { routineDayIndexOf } from '@/models/home/up-next';
 import { routineKey } from '@/models/routine-identity';
 import { BuiltInPrograms, unsavedBuiltInPrograms } from '@/models/built-in-programs';
 import { Session } from '@/models/session-models';
@@ -81,7 +82,9 @@ export function RoutinesScreen({ focusProgramId }: { focusProgramId?: string }) 
 
   const startRoutine = (routine: SessionBlueprint) => {
     const session =
-      nextSession && nextSession.blueprint.equals(routine)
+      nextSession &&
+      (!nextSession.blueprint.id || !routine.id || nextSession.blueprint.id === routine.id) &&
+      nextSession.blueprint.equals(routine)
         ? nextSession
         : sessionService.hydrateSessionFromBlueprint(routine, latestExercises).with({ bodyweight });
     start(session);
@@ -268,7 +271,7 @@ function ActiveProgramCard(props: {
   const router = useRouter();
   const formatDate = useFormatDate();
   const { program, next } = props;
-  const nextIndex = next ? program.sessions.findIndex((s) => s.equals(next.blueprint)) : -1;
+  const nextIndex = next ? routineDayIndexOf(program, next.blueprint) : -1;
   const count = program.sessions.length;
   const distinctRoutines = new Set(program.sessions.map((routine) => routine.name)).size;
   // Programs repeat with no set length, so progress is the place in the current round of routines.

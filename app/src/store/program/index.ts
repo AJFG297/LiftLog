@@ -47,6 +47,10 @@ export interface RoutineUpdateReceipt {
   undo: RoutineUpdateUndo | undefined;
 }
 
+export type PendingImport =
+  | { kind: 'program'; programBlueprint: ProgramBlueprint }
+  | { kind: 'routine'; sessionBlueprint: SessionBlueprint };
+
 interface ProgramState {
   readonly isHydrated: boolean;
   readonly activePlanId: string;
@@ -54,8 +58,8 @@ interface ProgramState {
   readonly savedPrograms: {
     readonly [programId: string]: ProgramBlueprint;
   };
-  /** A plan parsed from an imported file, awaiting the user's confirmation to save. */
-  readonly pendingImport?: ProgramBlueprint;
+  /** A plan or routine awaiting the user's confirmation to save. */
+  readonly pendingImport?: PendingImport;
   /** How a just-finished session differs from the plan, awaiting the user's decision in /diff-save. */
   readonly pendingPlanDiff?: PlanDiff;
   /** Rows of `pendingPlanDiff` to show unticked, when the sheet is reopened by an Undo. */
@@ -216,12 +220,15 @@ const programSlice = createSlice({
       state.savedPrograms[action.payload.programId] = withAssignedRoutineIds(action.payload.programBlueprint);
     },
 
-    setPendingImport(state, action: PayloadAction<{ programBlueprint: ProgramBlueprint }>) {
-      state.pendingImport = action.payload.programBlueprint;
+    setPendingImport(state, action: PayloadAction<PendingImport>) {
+      state.pendingImport = action.payload;
     },
 
-    clearPendingImport(state) {
-      state.pendingImport = undefined;
+    clearPendingImport(state, action: PayloadAction<PendingImport>) {
+      const pending = isDraft(state.pendingImport) ? original(state.pendingImport) : state.pendingImport;
+      if (pending === action.payload) {
+        state.pendingImport = undefined;
+      }
     },
 
     setPendingPlanDiff(state, action: PayloadAction<PlanDiff | undefined>) {
@@ -356,6 +363,7 @@ export const initializeProgramStateSlice = createAction('initializeProgramStateS
  */
 export const linkPlanExercises = createAction<{ programId: string }>('linkPlanExercises');
 
+export const importShareText = createAction<{ text: string }>('importShareText');
 export const exportPlan = createAction<{ programId: string }>('exportPlan');
 export const importPlanFromPicker = createAction('importPlanFromPicker');
 export const importPlanFromUri = createAction<{ uri: string }>('importPlanFromUri');

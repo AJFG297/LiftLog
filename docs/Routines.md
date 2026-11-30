@@ -51,11 +51,30 @@ Two rules keep a tap from doing something big by accident (PM-35):
 - Changing the active program is never one tap. It's only offered as **Use this program**, in a program's
   menu or on its page, and it asks first (a native alert). Afterwards a toast offers Undo.
 
+## Share a routine or program
+
+Choose **Share** from a program's menu or a routine's menu on the program page. The routine editor's
+share button includes your current draft, including any number pad entry, so you can send a routine
+before saving it.
+
+- **Scan the QR code** with the other phone's camera to open the import preview in Forza.
+- **Copy link** to send in a message. If the messaging app shows the link as text, the recipient can copy
+  the message and tap **Paste share link** under **Routines → Import a plan**.
+- **Send file** to share a [`.liftlogplan` file](./PlanFileFormat.md). Use a link or file when the plan
+  is too large for a QR code. Very large plans can still be shared as files.
+
+QR codes and links contain the routine or program itself and work offline. The recipient reviews it
+before saving, and Forza matches the exercises to their library by name. A shared routine link opens
+with the active program selected when one exists, and **Change destination** lets the recipient choose
+another program or save it as a new one. A single-routine `.liftlogplan` file opens to save as a new
+program, with a secondary action to add it to the active program when one exists. Adding to an existing
+program offers **Undo**.
+
 ## The program page
 
 `components/smart/program-editor.tsx`, at `routines/manage-workouts/[programId]`: the program's name (saved
 as you type), Use this program or a note that it's the one in use, and its routines in order, each with its colour, with
-move up and down, Duplicate, Copy to another program and Remove (with Undo). **New routine** at the end opens the routine
+move up and down, Duplicate, Copy to another program, Share and Remove (with Undo). **New routine** at the end opens the routine
 editor on a new routine. If the program is removed while its page is open, the page goes back (`useBackWhenGone`).
 
 ## The routine editor
@@ -95,8 +114,8 @@ The draft also keeps one key per exercise, so an open card stays open while exer
 - A **name and notes** card with the routine's **colour** and a live summary: "Day 2 of Push Pull Legs · 5 exercises · 16 sets · ~50 min".
   The estimate is 45 seconds per set plus its rest, rounded to 5 minutes.
 - With no exercises, **four starts**: Pick exercises (the [exercise picker](./ExercisePicker.md)), Describe it (the AI planner),
-  Import (plan import) and Start from a program (the Routines screen). The last three build whole programs
-  for now.
+  Import (plan import) and Start from a program (the Routines screen). In the import preview, you can save
+  a single routine as a new program or add it directly to an existing program.
 - **Exercise cards**, collapsed to a summary ("1 warm-up + 4 × 5 · 87.5 kg · rest 2:30") and a progression
   tag. Exercises from the picker land in the order they were tapped, linked when picked As superset, each
   3 × 10 with 1:30 rest and no rules. The first of them opens expanded.

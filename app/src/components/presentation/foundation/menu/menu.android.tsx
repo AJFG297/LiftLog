@@ -27,7 +27,7 @@ export default function Menu({ trigger, items }: MenuProps) {
               <DropdownMenu.Items>
                 {items.map((item) => (
                   <DropdownMenuItem
-                    key={item.label}
+                    key={item.key ?? item.label}
                     enabled={item.disabled ? false : true}
                     elementColors={
                       item.destructive ? { textColor: colors.error, leadingIconColor: colors.error } : undefined
