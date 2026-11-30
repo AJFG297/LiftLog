@@ -9,6 +9,7 @@ vi.mock('expo', () => ({
   requireNativeModule: () => {
     {}
   },
+  requireOptionalNativeModule: () => null,
 }));
 // In your existing test/setup.ts, add:
 
