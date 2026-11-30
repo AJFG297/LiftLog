@@ -1,3 +1,4 @@
+import { buildBugReportUrl } from '@/utils/app-links';
 import { Loader } from '@/components/presentation/foundation/loader';
 import Button from '@/components/presentation/foundation/button';
 import { useAppTheme, spacing } from '@/hooks/useAppTheme';
@@ -64,7 +65,11 @@ function StuckHelp() {
   }
 
   const appVersion = Application.nativeApplicationVersion ?? Application.nativeBuildVersion ?? 'Unknown';
-  const bugReportUrl = `https://github.com/LiamMorrow/LiftLog/issues/new?assignees=&labels=bug&projects=&template=bug_report.yaml&app-version=${encodeURIComponent(appVersion)}&platform=${Platform.OS}&os-version=${Platform.Version}`;
+  const bugReportUrl = buildBugReportUrl({
+    appVersion,
+    platformOs: Platform.OS,
+    platformVersion: Platform.Version,
+  });
 
   const openBugReport = () => {
     openUrl(bugReportUrl);

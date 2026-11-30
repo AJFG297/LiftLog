@@ -176,7 +176,7 @@ weight of zero, which pollutes the stats with a zero-weight line.
 
 ### Rest
 
-All three are required ISO-8601 durations. LiftLog has one rest and an optional different rest after a failed set.
+All three are required ISO-8601 durations. Forza has one rest and an optional different rest after a failed set.
 
 | Field         | Meaning                                                                                       |
 | ------------- | --------------------------------------------------------------------------------------------- |

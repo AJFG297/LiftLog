@@ -124,8 +124,8 @@ jobs:
         run: |
           mkdir -p ios/build
           xcodebuild archive \
-            -workspace ios/LiftLog.xcworkspace \
-            -scheme LiftLog \
+            -workspace ios/Forza.xcworkspace \
+            -scheme Forza \
             -sdk iphoneos \
             -configuration Release \
             -archivePath "${PWD}/ios/build/App.xcarchive" \
@@ -156,7 +156,7 @@ jobs:
         run: |
           xcrun altool \
             --upload-app \
-            -f app/ios/build/export/LiftLog.ipa \
+            -f app/ios/build/export/Forza.ipa \
             -t ios \
             -u "$APPLE_UPLOAD_USER" \
             -p "@env:APPLE_UPLOAD_PASS"

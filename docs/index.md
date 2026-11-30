@@ -78,12 +78,15 @@ work to find the docs relevant to your area, and update it whenever you add, rem
   spreadsheet (the header aliases and cell grammar the parser reads, and Convert with AI when none is found),
   and the Claude skill that authors plan files against the schema.
 - [PlaintextExport.md](./PlaintextExport.md) — CSV/JSON export of workout data, including which fields
-  are included, their order and how it is read in batches. Explicitly _not_ a backup mechanism; LiftLog
+  are included, their order and how it is read in batches. Explicitly _not_ a backup mechanism; Forza
   cannot read these files back.
 - [CsvImport.md](./CsvImport.md) — user guide for Import from other apps (FitNotes-style and
   StrongLifts-style CSV); contributor notes at the end. Separate from plaintext export.
 - [RemoteBackup.md](./RemoteBackup.md) — the automatic remote backup: the app-side settings, the HTTPS
   requirement, and the contract a self-hosted backup endpoint must satisfy.
+
+- [PrivacyPolicy.md](./PrivacyPolicy.md) - local workout storage, data sent by optional features, and
+  how to contact the maintainers about privacy.
 
 ## Running it yourself
 
@@ -97,8 +100,8 @@ work to find the docs relevant to your area, and update it whenever you add, rem
   Compose file, how to point the app at it, and the environment variables that switch on the feed,
   remote backup, and AI planner. Pairs with the [backend README](../backend/README.md).
 - [Backends.md](./Backends.md) — the app side: creating backends, assigning the feed, AI planner and
-  remote backup to different ones, custom headers for API keys and forward auth, and why moving the
-  feed destroys the account. Read alongside `SelfHosting.md`.
+  remote backup to them, configuring the built-in URL, and setting custom auth headers. Explains why
+  moving the feed destroys the account. Read alongside `SelfHosting.md`.
 
 ## Decisions
 

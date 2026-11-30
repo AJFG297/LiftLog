@@ -1,20 +1,20 @@
 {
   "name": "liftlog",
-  "description": "Claude plugins for LiftLog, the open source workout tracker.",
+  "description": "Claude plugins for Forza, the open source workout tracker.",
   "owner": {
-    "name": "Liam Morrow",
-    "url": "https://github.com/LiamMorrow"
+    "name": "AJFG297",
+    "url": "https://github.com/AJFG297"
   },
   "plugins": [
     {
       "name": "liftlog-plan-builder",
       "source": {
         "source": "git-subdir",
-        "url": "https://github.com/LiamMorrow/LiftLog",
+        "url": "https://github.com/AJFG297/LiftLog",
         "path": "plugins/liftlog-plan-builder",
         "ref": "plan-builder-skill"
       },
-      "description": "Generate LiftLog workout plans (.liftlogplan files) from a training goal, validated against the app's own schema."
+      "description": "Generate Forza workout plans (.liftlogplan files) from a training goal, validated against the app's own schema."
     }
   ]
 }

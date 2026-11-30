@@ -36,6 +36,6 @@ jobs:
         run: dotnet publish --os linux --arch x64 /t:PublishContainer -c Release
         working-directory: ./examples/remote-backup/reference-server-implementation/LiftLog.BackupServer
       - name: Tag image
-        run: docker tag liftlog-backupserver:latest ghcr.io/liammorrow/liftlog:backupserver
+        run: docker tag liftlog-backupserver:latest ghcr.io/ajfg297/liftlog:backupserver
       - name: Push image
-        run: docker push ghcr.io/liammorrow/liftlog:backupserver
+        run: docker push ghcr.io/ajfg297/liftlog:backupserver

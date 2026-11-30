@@ -1,4 +1,4 @@
-import { basicAuthHeaderValue, parseBasicAuthHeaderValue } from './backend';
+import { backendUrlIsValid, basicAuthHeaderValue, parseBasicAuthHeaderValue } from './backend';
 import { describe, expect, it } from 'vitest';
 
 describe('basicAuthHeaderValue', () => {
@@ -29,5 +29,30 @@ describe('parseBasicAuthHeaderValue', () => {
     expect(parseBasicAuthHeaderValue('Basic not valid base64!')).toBeUndefined();
     expect(parseBasicAuthHeaderValue(`Basic ${Buffer.from('nocolon').toString('base64')}`)).toBeUndefined();
     expect(parseBasicAuthHeaderValue('')).toBeUndefined();
+  });
+});
+
+describe('backendUrlIsValid', () => {
+  it.each([
+    'https://api.liftlog.online',
+    'https://liftlog.online',
+    'https://API.LIFTLOG.ONLINE.',
+    'https://forza.example@api.liftlog.online',
+    'ftp://forza.example.com',
+    'https://',
+    'forza.example.com',
+  ])('rejects %s', (url) => {
+    expect(backendUrlIsValid(url)).toBe(false);
+  });
+
+  it.each([
+    ' https://forza.example.com/path ',
+    'https://notliftlog.online',
+    'https://liftlog.online.forza.example.com',
+    'http://localhost:5264',
+    'http://127.0.0.1:5264',
+    'http://10.0.2.2:5264',
+  ])('accepts %s', (url) => {
+    expect(backendUrlIsValid(url)).toBe(true);
   });
 });

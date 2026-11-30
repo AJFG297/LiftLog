@@ -36,6 +36,12 @@ function ok(body: unknown): Partial<Response> {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it.each([probeBackendFeatures, probeBackupEndpoint])('rejects an upstream URL before probing', async (probe) => {
+  const fetchMock = respondWith(ok({}));
+  expect(await probe({ ...backend, url: 'https://api.liftlog.online' })).toMatchObject({ status: 'unreachable' });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 describe('probeBackendFeatures', () => {
   it('asks /features with the backend headers', async () => {
     const fetchMock = respondWith(ok({ feed: true }));

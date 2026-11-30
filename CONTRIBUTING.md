@@ -1,4 +1,4 @@
-# Contributing to LiftLog
+# Contributing to Forza
 
 This repository is an independently maintained fork of [LiamMorrow/LiftLog](https://github.com/LiamMorrow/LiftLog).
 Work happens here and is not submitted back upstream, so upstream's contribution process (issues and

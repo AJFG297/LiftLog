@@ -157,8 +157,8 @@ describe('AndroidPreviewUpdateBanner', () => {
     );
 
     await screen.findByTestId('android-preview-update-banner');
-    expect(screen.getByText('New LiftLog version')).toBeTruthy();
-    expect(screen.getByText(/Install it over LiftLog to keep your workouts\./)).toBeTruthy();
+    expect(screen.getByText('New Forza version')).toBeTruthy();
+    expect(screen.getByText(/Install it over Forza to keep your workouts\./)).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('android-preview-update-download'));
     expect(onOpenUrl).toHaveBeenCalledWith(RELEASE_V1.installUrl);

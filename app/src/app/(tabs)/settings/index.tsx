@@ -1,3 +1,4 @@
+import { buildBugReportUrl, FORZA_DISCUSSIONS_URL, FORZA_REPO_URL } from '@/utils/app-links';
 import { SettingsPage } from '@/components/layout/settings-page';
 import { SegmentedGroup, SegmentListFormElement } from '@/components/presentation/foundation/segmented-list';
 import { SegmentedListLink } from '@/components/presentation/foundation/segmented-list-link';
@@ -45,7 +46,11 @@ export default function SettingsPageIndex() {
           date: Updates.createdAt?.toLocaleString() ?? '',
         });
 
-  const bugReportUrl = `https://github.com/LiamMorrow/LiftLog/issues/new?assignees=&labels=bug&projects=&template=bug_report.yaml&app-version=${encodeURIComponent(appVersion)}&platform=${Platform.OS}&os-version=${Platform.Version}`;
+  const bugReportUrl = buildBugReportUrl({
+    appVersion,
+    platformOs: Platform.OS,
+    platformVersion: Platform.Version,
+  });
 
   const externalLink = <AppIcon source="openInBrowser" size={20} />;
 
@@ -113,7 +118,7 @@ export default function SettingsPageIndex() {
         <SegmentListFormElement
           label={t('settings.feature_request.title')}
           icon={'star'}
-          onPress={() => openUrl('https://github.com/LiamMorrow/LiftLog/discussions')}
+          onPress={() => openUrl(FORZA_DISCUSSIONS_URL)}
           right={externalLink}
         />
         <SegmentListFormElement
@@ -123,12 +128,6 @@ export default function SettingsPageIndex() {
           right={externalLink}
         />
         <SegmentListFormElement label={t('settings.copy_logs.title')} icon={'terminal'} onPress={doCopyLogs} />
-        <SegmentListFormElement
-          label={t('settings.translation.title')}
-          icon={'translate'}
-          onPress={() => openUrl('https://translate.liftlog.online')}
-          right={externalLink}
-        />
       </SegmentedGroup>
 
       <SegmentedGroup>
@@ -157,15 +156,14 @@ export default function SettingsPageIndex() {
           </Dialog.Title>
           <Dialog.Content>
             <Text>
-              LiftLog is an entirely open source app, licensed under the AGPL-3.0 license. You can find the source code
-              on{' '}
-              <Link style={{ color: colors.primary, fontWeight: 'bold' }} href="https://github.com/LiamMorrow/LiftLog">
+              Forza is an entirely open source app, licensed under the AGPL-3.0 license. You can find the source code on{' '}
+              <Link style={{ color: colors.primary, fontWeight: 'bold' }} href={FORZA_REPO_URL}>
                 <Icon size={16} source={'share'} color={colors.primary} />
                 GitHub
               </Link>
               .
             </Text>
-            <Text>LiftLog is currently version {appVersion}</Text>
+            <Text>Forza is currently version {appVersion}</Text>
             <SurfaceText testID="app-info-update" font="text-sm" selectable style={{ color: colors.onSurfaceVariant }}>
               {updateText}
             </SurfaceText>

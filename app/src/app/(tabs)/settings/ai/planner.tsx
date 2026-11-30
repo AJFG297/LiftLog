@@ -1,12 +1,14 @@
 import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 
 import { useTranslate } from '@tolgee/react';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Dimensions, FlatList, I18nManager, Platform, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import { useDispatch } from 'react-redux';
+import Button from '@/components/presentation/foundation/button';
+import EmptyInfo from '@/components/presentation/foundation/empty-info';
 import IconButton from '@/components/presentation/foundation/icon-button';
 import { Appbar, TextInput, Tooltip } from 'react-native-paper';
 import { useAppSelector } from '@/store';
@@ -18,6 +20,7 @@ import {
   selectIsLoadingAiPlannerMessage,
   stopAiGenerator,
 } from '@/store/ai-planner';
+import { selectBackendForFeature, selectBackendsAreHydrated } from '@/store/backends';
 import { uuid } from '@/utils/uuid';
 import { useScroll } from '@/hooks/useScrollListener';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +30,31 @@ import { ShareProgramButton } from '@/components/presentation/ai-planner/share-p
 const COMPOSER_GAP = spacing[2];
 
 export default function AiPlanner() {
+  const { t } = useTranslate();
+  const router = useRouter();
+  const backend = useAppSelector((state) => selectBackendForFeature(state, 'aiPlanner'));
+  const isHydrated = useAppSelector(selectBackendsAreHydrated);
+
+  if (backend) {
+    return <AiPlannerChat />;
+  }
+
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: spacing[3] }}>
+      <Stack.Screen options={{ title: t('ai.planner.title') }} />
+      {isHydrated && (
+        <>
+          <EmptyInfo>{t('ai.no_backend.message')}</EmptyInfo>
+          <Button mode="contained" onPress={() => router.push('/settings/backends')}>
+            {t('ai.no_backend.button')}
+          </Button>
+        </>
+      )}
+    </View>
+  );
+}
+
+function AiPlannerChat() {
   const { t } = useTranslate();
   const { colors } = useAppTheme();
   const dispatch = useDispatch();

@@ -1,10 +1,11 @@
 # ADR-0001: Own backend only, no compatibility with upstream LiftLog
 
 Status: accepted (2026-09-25)
+Amended: 2026-11-30 (Forza rebrand completed follow-up)
 
 ## Context
 
-This repo is an independently maintained fork of LiamMorrow/LiftLog, and it has no users yet. Upstream
+Forza is an independently maintained AGPL-3.0 fork of LiamMorrow/LiftLog. Upstream
 compatibility used to constrain several designs. These wire formats are versioned, and older clients
 reject newer versions:
 
@@ -19,7 +20,7 @@ layer.
 ## Decision
 
 - The fork talks **only to its own backend** (self-hosted `backend/`). It doesn't interoperate with
-  upstream clients or with the upstream-hosted service at `api.liftlog.online`.
+  upstream clients or with the upstream hosted service.
 - **No compatibility with upstream** is maintained or tested. That covers feed, share and plan wire
   formats, backup files from upstream builds, and on-device data from upstream installs.
 - Changes aren't sent back upstream, and merging future upstream changes is not a goal.
@@ -35,7 +36,6 @@ layer.
 - Code and data migrations that only exist to import upstream-era data can be deleted. That includes
   the legacy key-value/protobuf imports, the legacy current-session lift and the protobuf backup
   restore.
-- Follow-up, not yet done: the built-in backend still defaults to `api.liftlog.online`
-  (`services/api-consts.ts`, `store/backends/index.ts`). The upstream-branded docs still reference it
-  too (`docs/Backends.md`, `docs/FeedProcess.md`). All of these need repointing to the fork's backend.
+- Follow-up completed with the Forza rebrand. Production builds get the built-in backend URL from
+  `EXPO_PUBLIC_BACKEND_URL`. Share links use the app's `liftlog://` scheme. See [Backends](../Backends.md).
 - The app remains AGPL-3.0, so distributed builds and a hosted modified backend must offer their source.

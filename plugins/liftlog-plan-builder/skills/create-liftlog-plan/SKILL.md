@@ -1,11 +1,11 @@
 ---
 name: create-liftlog-plan
-description: Create a LiftLog workout plan (.liftlogplan file) that can be imported into the LiftLog app. Use when the user asks for a workout program, training split, lifting routine, or running plan, or asks to build/edit/convert a plan for LiftLog.
+description: Create a Forza workout plan (.liftlogplan file) that can be imported into the Forza app. Use when the user asks for a workout program, training split, lifting routine, or running plan, or asks to build/edit/convert a plan for Forza.
 ---
 
-# Create a LiftLog plan
+# Create a Forza plan
 
-Turn a training goal into a `.liftlogplan` file the user can import into LiftLog.
+Turn a training goal into a `.liftlogplan` file the user can import into Forza.
 
 ## Workflow
 
@@ -50,7 +50,7 @@ Name the file after the plan: `Push Pull Legs.liftlogplan`.
 
 Then tell them how to import it, since it isn't obvious:
 
-> Get the file onto your phone (AirDrop, email, or save it to Files/Drive), then tap it - LiftLog will open it. Or open LiftLog and go to Plans → Import.
+> Get the file onto your phone (AirDrop, email, or save it to Files/Drive), then tap it - Forza will open it. Or open Forza and go to Plans → Import.
 
 If the user says that the app says the plan isn't valid, or the app says they need to update, let them know that they may need to wait for the app store release to roll out.
 
@@ -60,7 +60,7 @@ If the user gives you a `.liftlogplan` file to change, read it, modify it, valid
 
 If they want to change a plan they're already running but haven't given you the file, ask them to export it out of the app:
 
-> In LiftLog, open **Plans**, tap the `⋮` next to the plan and choose **Export to file**. That opens the share sheet - save it to Files/Drive, or mail it to yourself - then send me the `.liftlogplan`.
+> In Forza, open **Plans**, tap the `⋮` next to the plan and choose **Export to file**. That opens the share sheet - save it to Files/Drive, or mail it to yourself - then send me the `.liftlogplan`.
 
 Don't rebuild their plan from a verbal description when they could just export it - the file has their real exercise names, rest times, and progressive overload settings, and anything you reconstruct will quietly differ.
 

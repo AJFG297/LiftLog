@@ -97,11 +97,11 @@ try {
 }
 
 if (validate(plan)) {
-  console.log(\`\${file} is a valid LiftLog plan.\`);
+  console.log(\`\${file} is a valid Forza plan.\`);
   process.exit(0);
 }
 
-console.error(\`\${file} is not a valid LiftLog plan:\\n\`);
+console.error(\`\${file} is not a valid Forza plan:\\n\`);
 for (const error of validate.errors) {
   const path = error.instancePath || '/';
   const allowed = error.params?.allowedValues ? \` (\${error.params.allowedValues.join(', ')})\` : '';

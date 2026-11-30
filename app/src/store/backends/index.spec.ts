@@ -1,12 +1,24 @@
-import { describe, it, expect } from 'vitest';
-import { Backend } from '@/models/backend';
-import { builtInBackend, selectBackendForFeature } from '@/store/backends';
-import type { RootState } from '@/store/store';
+import { describe, it, expect, vi } from 'vitest';
+import { Backend, builtInBackendId } from '@/models/backend';
+import {
+  builtInBackend,
+  createBuiltInBackend,
+  resolveBackendForFeature,
+  selectAllBackends,
+  selectBackendForFeature,
+} from '@/store/backends';
+
+import { settingsReducer } from '@/store/settings';
+
+vi.mock('@/services/api-consts', async (importOriginal) => {
+  const { resolveApiBaseUrl } = await importOriginal<typeof import('@/services/api-consts')>();
+  return { apiBaseUrl: resolveApiBaseUrl({ envUrl: undefined, isDev: false, platformOs: 'android' }) };
+});
 
 const selfHosted: Backend = {
   id: 'self',
   name: 'Home server',
-  url: 'https://liftlog.example.com',
+  url: 'https://forza.example.com',
   kind: 'liftlog',
   headers: [{ name: 'X-Api-Key', value: 'secret' }],
 };
@@ -19,11 +31,13 @@ const bareBackupServer: Backend = {
   headers: [],
 };
 
-function stateWith(overrides: Partial<RootState['backends']> = {}): RootState {
+type SelectorState = Parameters<typeof selectBackendForFeature>[0];
+
+function stateWith(overrides: Partial<SelectorState['backends']> = {}): SelectorState {
   return {
     backends: { backends: [], assignments: {}, isHydrated: true, ...overrides },
-    settings: { proToken: 'hi' },
-  } as RootState;
+    settings: { ...settingsReducer(undefined, { type: 'test/init' }), proToken: 'hi' },
+  };
 }
 
 describe('selectResolvedBackend', () => {
@@ -44,36 +58,53 @@ describe('selectResolvedBackend', () => {
     expect(selectBackendForFeature(state, 'backup')).toBeUndefined();
   });
 
-  it('resolves a feature assigned to the built-in backend', () => {
-    const state = stateWith({ assignments: { feed: builtInBackend.id } });
+  it('leaves saved built-in assignments unresolved when production has no backend URL', () => {
+    const state = stateWith({ assignments: { feed: builtInBackendId, aiPlanner: builtInBackendId } });
 
-    expect(selectBackendForFeature(state, 'feed')?.backend.id).toBe(builtInBackend.id);
-    expect(selectBackendForFeature(state, 'feed')?.isBuiltIn).toBe(true);
+    expect(builtInBackend).toBeUndefined();
+    expect(createBuiltInBackend('invalid')).toBeUndefined();
+    expect(selectAllBackends(state)).toEqual([]);
+    expect(selectBackendForFeature(state, 'feed')).toBeUndefined();
+    expect(selectBackendForFeature(state, 'aiPlanner')).toBeUndefined();
   });
 
-  // We do not hold anyone's backup, so ours is not somewhere a backup can be pointed.
-  it('will not serve backup from the built-in backend', () => {
-    expect(
-      selectBackendForFeature(stateWith({ assignments: { backup: builtInBackend.id } }), 'backup'),
-    ).toBeUndefined();
+  it('uses the configured Forza backend for feed and AI, and refuses backup', () => {
+    const backend = createBuiltInBackend('https://api.example.com');
+    if (!backend) {
+      throw new Error('Expected a built-in backend for a valid URL');
+    }
+    const state = {
+      allBackends: [backend],
+      assignments: { feed: builtInBackendId, aiPlanner: builtInBackendId, backup: builtInBackendId },
+      isHydrated: true,
+      proToken: 'hi',
+    };
 
-    const assigned = stateWith({ backends: [selfHosted], assignments: { backup: 'self' } });
-    expect(selectBackendForFeature(assigned, 'backup')?.backend.id).toBe('self');
+    expect(resolveBackendForFeature({ ...state, feature: 'feed' })).toMatchObject({
+      backend: { id: builtInBackendId, name: 'Forza' },
+      url: 'https://api.example.com',
+      isBuiltIn: true,
+      headers: {},
+    });
+    expect(resolveBackendForFeature({ ...state, feature: 'aiPlanner' })).toMatchObject({
+      backend: { id: builtInBackendId, name: 'Forza' },
+      headers: { Authorization: 'Bearer RevenueCat hi' },
+      requiresPro: false,
+    });
+    expect(resolveBackendForFeature({ ...state, proToken: undefined, feature: 'aiPlanner' })?.requiresPro).toBe(true);
+    expect(resolveBackendForFeature({ ...state, feature: 'backup' })).toBeUndefined();
+  });
+
+  it('will not use an incomplete assigned backend', () => {
+    const state = stateWith({ assignments: { feed: 'self' }, backends: [{ ...selfHosted, url: '' }] });
+
+    expect(selectBackendForFeature(state, 'feed')).toBeUndefined();
   });
 
   it('carries the backend headers through', () => {
     const state = stateWith({ backends: [selfHosted], assignments: { feed: 'self' } });
 
     expect(selectBackendForFeature(state, 'feed')?.headers).toEqual({ 'X-Api-Key': 'secret' });
-  });
-
-  it('sends the pro token to the built-in planner in the format the server parses', () => {
-    const state = stateWith({ assignments: { aiPlanner: builtInBackend.id } });
-
-    const resolved = selectBackendForFeature(state, 'aiPlanner');
-
-    expect(resolved?.headers).toEqual({ Authorization: 'Bearer RevenueCat hi' });
-    expect(resolved?.requiresPro).toBe(false);
   });
 
   it('keeps the pro token off a self-hosted planner', () => {
