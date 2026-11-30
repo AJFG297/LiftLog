@@ -62,6 +62,10 @@ installed build has will not reach those phones.
 
 ## Publish an update
 
+For builds that use a built-in backend, set `EXPO_PUBLIC_BACKEND_URL` in the matching EAS environment
+for both builds and updates. Without it, the production app leaves the built-in backend unconfigured.
+See [Backends](./Backends.md).
+
 ```bash
 npx eas-cli update --channel preview --environment preview --platform android --message "Live workout focus mode"
 ```
@@ -82,6 +86,10 @@ migration in `app/src/drizzle/`). The phones' data has already moved forward, an
 read it. Publish a fix on top instead.
 
 ## Make a build
+
+The Forza rebrand changes the native display name, launcher and splash assets, and link associations.
+Install the signed Forza build over the existing app to keep workouts. Future updates can target the
+Forza build's native runtime.
 
 ```bash
 npx eas-cli build --platform android --profile preview
@@ -106,9 +114,9 @@ node scripts/publish-android-preview-release.mjs \
 The app checks `https://github.com/AJFG297/LiftLog/releases/download/android-preview/android-preview-release.json`
 only on standalone Android `preview` builds (`Updates.isEnabled && Updates.channel === 'preview'`).
 When the installed `Updates.runtimeVersion` is listed in `eligibleRuntimeVersions` (and does not
-match `targetRuntimeVersion`), Home shows a dismissible **New LiftLog version** banner with a
+match `targetRuntimeVersion`), Home shows a dismissible **New Forza version** banner with a
 **Download update** button that opens the validated HTTPS APK URL in the browser. Installing over
-LiftLog replaces the binary while preserving workouts, and the banner disappears automatically once
+Forza replaces the binary while preserving workouts, and the banner disappears automatically once
 the phone is on the new runtime. Expo credentials stay in `eas-cli` and are never embedded in the
 app or the release manifest.
 

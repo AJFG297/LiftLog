@@ -1,4 +1,4 @@
-# LiftLog React
+# Forza React
 
 ## 🚀 How to use
 

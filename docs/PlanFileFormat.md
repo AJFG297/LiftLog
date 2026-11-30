@@ -1,16 +1,16 @@
 # Plan Files
 
-LiftLog plans can be exported to, and imported from, `.liftlogplan` files. A plan file is plain JSON, so you can write one yourself, share one with a friend, keep one in version control - or have an AI write one for you.
+Forza plans can be exported to, and imported from, `.liftlogplan` files. A plan file is plain JSON, so you can write one yourself, share one with a friend, keep one in version control - or have an AI write one for you.
 
-To import a plan, either tap a `.liftlogplan` file on your device (LiftLog is registered to open them), or open the app and go to `Routines -> Import a plan`. That screen also takes a spreadsheet you already keep your program in; see [Importing a spreadsheet](#importing-a-spreadsheet).
+To import a plan, either tap a `.liftlogplan` file on your device (Forza is registered to open them), or open the app and go to `Routines -> Import a plan`. That screen also takes a spreadsheet you already keep your program in; see [Importing a spreadsheet](#importing-a-spreadsheet).
 
-To export one, open `Plans`, tap the `⋮` next to the plan and choose `Export to file`. LiftLog writes the `.liftlogplan` and hands it to the system share sheet, so you can save it to Files or Drive, AirDrop it, or mail it to yourself - whatever gets it somewhere you can reach it again.
+To export one, open `Plans`, tap the `⋮` next to the plan and choose `Export to file`. Forza writes the `.liftlogplan` and hands it to the system share sheet, so you can save it to Files or Drive, AirDrop it, or mail it to yourself - whatever gets it somewhere you can reach it again.
 
 ## Importing a spreadsheet
 
 `Routines -> Import a plan` also takes a spreadsheet: an Excel workbook (`.xlsx`) or a `.csv`. Google Sheets exports both (`File -> Download`), and so do Numbers and LibreOffice (`Export to -> Excel`). Older `.xls`, `.numbers` and `.ods` files can't be read directly; save them as `.xlsx` or `.csv` first.
 
-LiftLog reads the routine table and shows you the plan before anything is added, so you can fix what it got wrong in the same screen as any other import. The plan is named after the file.
+Forza reads the routine table and shows you the plan before anything is added, so you can fix what it got wrong in the same screen as any other import. The plan is named after the file.
 
 The table needs a header row with an **Exercise** column and at least one of **Sets**, **Reps** or **Sets x Reps**. Everything else is optional:
 
@@ -23,17 +23,17 @@ The table needs a header row with an **Exercise** column and at least one of **S
 
 That imports as two routines, Push and Pull.
 
-- **Headers** can be spelled a few ways, in any case: Day, Routine, Workout or Session; Exercise, Movement, Lift or Name; Sets; Reps, Rep range or Repetitions; Sets x Reps, Scheme or Prescription; Weight, Load, kg or lbs; Rest or Rest time; Notes or Comments. Columns can be in any order, and columns LiftLog doesn't know are ignored.
+- **Headers** can be spelled a few ways, in any case: Day, Routine, Workout or Session; Exercise, Movement, Lift or Name; Sets; Reps, Rep range or Repetitions; Sets x Reps, Scheme or Prescription; Weight, Load, kg or lbs; Rest or Rest time; Notes or Comments. Columns can be in any order, and columns Forza doesn't know are ignored.
 - **The header** doesn't have to be the first row. A title or a blank line or two above it is fine, as long as the header is within the first ten rows.
-- **Routines.** With a Day (or Routine) column, its value names the routine and a blank cell means "same as above". Without one, each sheet is a routine named after its tab, and a sheet holding several tables, one per day, makes a routine per table, named by the line just above its header (`Day 2 - Pull`). Put a blank row before each new table's title when the title is in the previous table's Exercise column. Otherwise LiftLog reads it as an exercise with missing targets. A single routine from a CSV, or from a tab still called `Sheet1`, takes the plan's name.
+- **Routines.** With a Day (or Routine) column, its value names the routine and a blank cell means "same as above". Without one, each sheet is a routine named after its tab, and a sheet holding several tables, one per day, makes a routine per table, named by the line just above its header (`Day 2 - Pull`). Put a blank row before each new table's title when the title is in the previous table's Exercise column. Otherwise Forza reads it as an exercise with missing targets. A single routine from a CSV, or from a tab still called `Sheet1`, takes the plan's name.
 - **Sets** is a number. **Reps** is `8`, a range `8-12`, or a list per set, `12, 10, 8`. **Sets x Reps** is `3x8`, `3 x 8-12`, `5X5` or `4 sets of 10`, and can go in the Sets or Reps column too.
-- **Reps LiftLog can't hold exactly**, such as `AMRAP`, `8+` or `10 each side`, are imported as the number they start with (or the default of 10), and the original text is kept in the exercise's notes so nothing is lost.
+- **Reps Forza can't hold exactly**, such as `AMRAP`, `8+` or `10 each side`, are imported as the number they start with (or the default of 10), and the original text is kept in the exercise's notes so nothing is lost.
 - **Rest** is `90` or `90s` (seconds), `2 min`, `1:30`, or a range like `2-3 min` (its lower end). A bare number under 10 is read as minutes; put the unit in the header, `Rest (sec)` or `Rest (min)`, to say otherwise.
 - **Weight** goes into the exercise's notes (`Weight (kg): 80`), since a routine has no starting weight. Log it on the first workout and progression carries it from there.
 - **Missing or unreadable cells** get the defaults of a new exercise: 3 sets of 10, 90 seconds' rest, and "Add weight" progression. A row with an exercise is always imported, whatever else it holds.
 - **Exercises** are matched to yours and the built-in ones by name, exactly as for a plan file (see [Exercises](#exercises)).
 
-If no sheet has a header LiftLog recognises, it says so and nothing is imported. Only the first 5,000 rows and 100 columns of a sheet are read, and a spreadsheet that unpacks to more than 20 MB is refused; copy just the routine into a new file if yours is bigger.
+If no sheet has a header Forza recognises, it says so and nothing is imported. Only the first 5,000 rows and 100 columns of a sheet are read, and a spreadsheet that unpacks to more than 20 MB is refused; copy just the routine into a new file if yours is bigger.
 
 ### Convert with AI
 
@@ -50,13 +50,13 @@ This repository ships a Claude skill that writes plan files for you. Describe th
 ### Claude Code
 
 ```
-/plugin marketplace add LiamMorrow/LiftLog
+/plugin marketplace add AJFG297/LiftLog
 /plugin install liftlog-plan-builder@liftlog
 ```
 
 ### Claude chat (claude.ai)
 
-Download [`create-liftlog-plan.zip`](https://github.com/LiamMorrow/LiftLog/releases/download/plan-builder-skill/create-liftlog-plan.zip), then in Claude go to `Customize -> Skills -> + -> Upload a skill` and select it.
+Download [`create-liftlog-plan.zip`](https://github.com/AJFG297/LiftLog/releases/download/plan-builder-skill/create-liftlog-plan.zip), then in Claude go to `Customize -> Skills -> + -> Upload a skill` and select it.
 
 That zip is rebuilt whenever the skill is released, so it always matches the newest released format rather than whatever is on `main`.
 
@@ -84,8 +84,8 @@ Importing the result **adds a new plan**; it does not overwrite the original. De
 
 Nothing about the format is Claude-specific. To use ChatGPT, Gemini, or anything else, give it the schema and the rules below:
 
-> Write me a LiftLog workout plan as a single JSON object matching the schema at
-> https://github.com/LiamMorrow/LiftLog/blob/main/docs/schemas/program-blueprint/ProgramBlueprint.json
+> Write me a Forza workout plan as a single JSON object matching the schema at
+> https://github.com/AJFG297/LiftLog/blob/main/docs/schemas/program-blueprint/ProgramBlueprint.json
 >
 > Rules that are easy to get wrong:
 >
@@ -216,7 +216,7 @@ node plugins/liftlog-plan-builder/skills/create-liftlog-plan/scripts/validate-pl
 It lists every problem at once, with the path to the offending field:
 
 ```
-My Plan.liftlogplan is not a valid LiftLog plan:
+My Plan.liftlogplan is not a valid Forza plan:
 
   plan/sessions/0/exercises/0/restBetweenSets/minRest must match format "duration"
   plan/sessions/1/exercises/0/progression/0/step must be string

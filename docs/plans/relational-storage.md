@@ -52,7 +52,7 @@ Two decisions in the data layer limit the app as history grows:
   `Session` instance.
 - Changing how the normalizer merges and splits names. That becomes a user-facing "merge exercises"
   feature. (The normalizer's plural bug was fixed after, in PM-5; see the follow-ups.)
-- Repointing the built-in backend away from `api.liftlog.online`. That's tracked by ADR-0001's follow-up.
+- Changing the built-in backend URL. The Forza rebrand completed this separately under ADR-0001.
 
 ## Dropped because there are no users
 

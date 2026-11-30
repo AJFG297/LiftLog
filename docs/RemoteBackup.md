@@ -1,6 +1,6 @@
 # Automatic Remote Backup
 
-LiftLog supports an automatic remote backup, whereby every time the app is opened, if there have been changes, it can send a backup to a remote server. It supports auth through an `X-API-KEY` header.
+Forza supports an automatic remote backup, whereby every time the app is opened, if there have been changes, it can send a backup to a remote server. It supports auth through an `X-API-KEY` header.
 
 Setting up this remote server is somewhat involved and recommended for advanced users who are comfortable running a server.
 
@@ -10,9 +10,9 @@ Mobile devices require that HTTPS is used for connections, which means that user
 
 ## The simplest option: the main backend
 
-The LiftLog backend serves `POST /backup` itself, storing to disk or to any S3-compatible bucket. If
+The Forza backend serves `POST /backup` itself, storing to disk or to any S3-compatible bucket. If
 you would rather not write or run a bespoke server, follow [SelfHosting.md](./SelfHosting.md), add it
-in the app as a **LiftLog backend**, and assign remote backup to it. The rest of this document is for
+in the app as a **Forza backend**, and assign remote backup to it. The rest of this document is for
 implementing the protocol yourself.
 
 ## Setting up the app
@@ -23,7 +23,7 @@ Then assign it to your remote backend.
 
 ## The backup protocol
 
-The endpoint which is being hit should simply accept a `POST` request where the body will be the raw bytes of a `liftlogbackup.gz` file. It MUST NOT decompress the gzipped data, the LiftLog app only understands gzipped files.
+The endpoint which is being hit should simply accept a `POST` request where the body will be the raw bytes of a `liftlogbackup.gz` file. It MUST NOT decompress the gzipped data, the Forza app only understands gzipped files.
 
 An example implementation which stores the backups as files on disk can be found [here](../examples/remote-backup/LiftLog.BackupServer/). Note that this server requires a reverse proxy for HTTPS termination.
 

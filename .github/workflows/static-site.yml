@@ -63,5 +63,5 @@ jobs:
           file: site/Dockerfile
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: ghcr.io/liammorrow/liftlog:site
+          tags: ghcr.io/ajfg297/liftlog:site
           labels: ${{ steps.meta.outputs.labels }}

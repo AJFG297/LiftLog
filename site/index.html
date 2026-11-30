@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LiftLog: Simple Gym Tracking, Free for Everyone</title>
+    <title>Forza: Simple Gym Tracking, Free for Everyone</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -553,24 +553,6 @@
         flex-wrap: wrap;
       }
 
-      .store-badge-link {
-        display: inline-block;
-        transition: opacity 0.15s;
-        border-radius: 8px;
-        overflow: hidden;
-        line-height: 0;
-      }
-
-      .store-badge-link:hover {
-        opacity: 0.82;
-      }
-
-      .store-badge-img {
-        height: 48px;
-        width: auto;
-        display: block;
-      }
-
       /* FOOTER */
       footer {
         border-top: 1px solid var(--border);
@@ -680,6 +662,9 @@
         .stat-cell:nth-child(n + 3) {
           border-top: 1px solid var(--border);
         }
+        .stat-cell:last-child {
+          grid-column: 1 / -1;
+        }
         .oss-band {
           flex-direction: column;
         }
@@ -749,17 +734,14 @@
   <body>
     <nav>
       <a href="#" class="nav-logo">
-        <img src="assets/img/icon.png" alt="LiftLog icon" />
-        <span>Lift<span>Log</span></span>
+        <img src="assets/img/icon.png" alt="Forza icon" />
+        <span>Forza</span>
       </a>
       <ul class="nav-links">
         <li><a href="#features">Features</a></li>
         <li><a href="#how-it-works">How it works</a></li>
         <li>
-          <a href="https://github.com/LiamMorrow/LiftLog" target="_blank" rel="noopener">Source</a>
-        </li>
-        <li>
-          <a href="https://translate.liftlog.online/" target="_blank" rel="noopener">Translate</a>
+          <a href="https://github.com/AJFG297/LiftLog" target="_blank" rel="noopener">Source</a>
         </li>
         <li><a href="#download" class="nav-cta">Download free</a></li>
       </ul>
@@ -774,7 +756,7 @@
       </div>
 
       <div class="hero-content">
-        <img src="assets/img/icon.png" alt="LiftLog app icon" class="hero-logo" />
+        <img src="assets/img/icon.png" alt="Forza app icon" class="hero-logo" />
 
         <div class="hero-eyebrow">
           <svg
@@ -798,7 +780,7 @@
         <h1>Log every<br /><em>rep.</em> Own every<br />record.</h1>
 
         <p class="hero-sub">
-          LiftLog makes gym tracking as fast as the tap of a finger. No subscription, no cloud lock-in. Your data lives
+          Forza makes gym tracking as fast as the tap of a finger. No subscription, no cloud lock-in. Your data lives
           on your device.
         </p>
 
@@ -821,7 +803,7 @@
             </svg>
             Get the app
           </a>
-          <a href="https://github.com/LiamMorrow/LiftLog" target="_blank" rel="noopener" class="btn-secondary">
+          <a href="https://github.com/AJFG297/LiftLog" target="_blank" rel="noopener" class="btn-secondary">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path
                 d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.17 6.839 9.49.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.604-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.464-1.11-1.464-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 12 6.836c.85.004 1.705.114 2.504.336 1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.202 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.741 0 .267.18.578.688.48C19.138 20.167 22 16.418 22 12c0-5.523-4.477-10-10-10z"
@@ -833,9 +815,6 @@
 
         <div class="hero-trust">
           <span class="trust-item"><span class="trust-dot"></span>iOS &amp; Android</span>
-          <span class="trust-item"
-            ><span class="trust-dot"></span><span id="star-count-hero">455</span>+ GitHub stars</span
-          >
           <span class="trust-item"><span class="trust-dot"></span>Data stays on your device</span>
           <span class="trust-item"><span class="trust-dot"></span>No account needed</span>
         </div>
@@ -882,27 +861,6 @@
             style="display: inline; vertical-align: middle; margin-right: 0.3rem; opacity: 0.6"
             aria-hidden="true"
           >
-            <polygon
-              points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
-            /></svg
-          ><span class="star-count">455</span><span>+</span>
-        </div>
-        <div class="stat-label">GitHub stars</div>
-      </div>
-      <div class="stat-cell">
-        <div class="stat-num">
-          <svg
-            width="28"
-            height="28"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            style="display: inline; vertical-align: middle; margin-right: 0.3rem; opacity: 0.6"
-            aria-hidden="true"
-          >
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg
           >100<span>%</span>
         </div>
@@ -925,17 +883,9 @@
             <circle cx="12" cy="12" r="10" />
             <path d="M2 12h20" />
             <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg
-          >19<span>+</span>
+          >19
         </div>
-        <div class="stat-label">
-          <a
-            href="https://translate.liftlog.online/"
-            target="_blank"
-            rel="noopener"
-            style="color: inherit; text-decoration: underline; text-underline-offset: 2px"
-            >languages supported</a
-          >
-        </div>
+        <div class="stat-label">languages supported</div>
       </div>
     </div>
 
@@ -954,7 +904,7 @@
           </div>
           <h3 class="feature-title">Auto rest timer</h3>
           <p class="feature-desc">
-            LiftLog starts your rest clock the moment you log a set, so you can put the phone down and focus on
+            Forza starts your rest clock the moment you log a set, so you can put the phone down and focus on
             recovering.
           </p>
         </div>
@@ -981,7 +931,7 @@
           </div>
           <h3 class="feature-title">Progressive overload</h3>
           <p class="feature-desc">
-            LiftLog tracks your weights and reps over time and automatically suggests when to add more load. That
+            Forza tracks your weights and reps over time and automatically suggests when to add more load. That
             progression is the core of actually getting stronger.
           </p>
         </div>
@@ -1041,7 +991,7 @@
           <div class="step-num">01</div>
           <div class="step-title">Pick your workout</div>
           <p class="step-desc">
-            Choose from your saved programs or start fresh. LiftLog remembers your last session so you know exactly
+            Choose from your saved programs or start fresh. Forza remembers your last session so you know exactly
             where to pick up.
           </p>
         </div>
@@ -1057,7 +1007,7 @@
           <div class="step-num">03</div>
           <div class="step-title">See your progress</div>
           <p class="step-desc">
-            After each session, LiftLog updates your charts and flags any personal records. Your history is always a tap
+            After each session, Forza updates your charts and flags any personal records. Your history is always a tap
             away.
           </p>
         </div>
@@ -1088,15 +1038,10 @@
       <div class="oss-text">
         <h3>Proudly open source</h3>
         <p>
-          LiftLog is AGPL-licensed and built in the open.
-          <span class="star-count">455</span>+ stars on GitHub, 68 forks, and a community that's helped shape every
-          release. Available in 19+ languages -
-          <a href="https://translate.liftlog.online/" target="_blank" rel="noopener" style="color: var(--accent-mid)"
-            >help translate on Weblate</a
-          >.
+          Forza is licensed under the AGPL-3.0. Visit GitHub to browse the code or contribute.
         </p>
       </div>
-      <a href="https://github.com/LiamMorrow/LiftLog" target="_blank" rel="noopener" class="oss-badge">
+      <a href="https://github.com/AJFG297/LiftLog" target="_blank" rel="noopener" class="oss-badge">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.17 6.839 9.49.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.604-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.464-1.11-1.464-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 12 6.836c.85.004 1.705.114 2.504.336 1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.202 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.741 0 .267.18.578.688.48C19.138 20.167 22 16.418 22 12c0-5.523-4.477-10-10-10z"
@@ -1113,15 +1058,14 @@
     >
       <div class="pro-inner">
         <div>
-          <p class="section-label">Optional add-on</p>
+          <p class="section-label">AI planner</p>
           <h2 class="section-title">Want a program<br /><em>written for you?</em></h2>
           <p class="section-body" style="margin-bottom: 2rem">
-            Everything above is free, forever. If you want an AI-generated workout plan tailored to your goals and
-            schedule, that's available as a one-time purchase with no subscription or recurring charge.
+            The AI planner can write a workout program for your goals and schedule. To use it, connect a self-hosted
+            backend with AI planning enabled.
           </p>
           <p class="section-body">
-            Logging, tracking, stats, progressive overload, and rest timers, <b>everything else</b>, never cost
-            anything.
+            Forza stores your workouts on your device. You can log sets, track progress, and build programs offline.
           </p>
         </div>
         <div class="phone-mockup pro-mockup">
@@ -1133,69 +1077,31 @@
 
     <section class="cta-section" id="download">
       <h2>Start lifting<br /><em>smarter</em> today.</h2>
-      <p>Free on iOS and Android. No account, no subscription, no nonsense.</p>
+      <p>Try the Android preview or build Forza from source for Android or iOS.</p>
 
       <div class="download-badges">
-        <a
-          href="https://apps.apple.com/au/app/liftlog/id6467372581"
-          class="store-badge-link"
-          target="_blank"
-          rel="noopener"
-          aria-label="Download on the App Store"
-        >
-          <img src="assets/img/app-store-badge.svg" alt="Download on the App Store" class="store-badge-img" />
+        <a href="https://github.com/AJFG297/LiftLog/releases/tag/android-preview" class="btn-primary">
+          Android preview
         </a>
-
-        <a
-          href="https://play.google.com/store/apps/details?id=com.limajuice.liftlog"
-          class="store-badge-link"
-          target="_blank"
-          rel="noopener"
-          aria-label="Get it on Google Play"
-        >
-          <img src="assets/img/google-play-badge.svg" alt="Get it on Google Play" class="store-badge-img" />
-        </a>
-
-        <a
-          href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/{%22id%22:%22com.limajuice.liftlog%22,%22url%22:%22https://github.com/LiamMorrow/LiftLog%22,%22author%22:%22LiamMorrow%22,%22name%22:%22LiftLog%22}"
-          class="store-badge-link"
-          target="_blank"
-          rel="noopener"
-          aria-label="Get it on Obtainium"
-        >
-          <img src="assets/img/badge_obtainium.png" alt="Get it on Obtainium" class="store-badge-img" />
-        </a>
+        <a href="https://github.com/AJFG297/LiftLog#run-from-source" class="btn-secondary">Build from source</a>
       </div>
     </section>
 
     <footer>
       <a href="#" class="footer-logo">
         <img src="assets/img/icon.png" alt="" />
-        <span>Lift<span>Log</span></span>
+        <span>Forza</span>
       </a>
       <div style="display: flex; gap: 2rem">
-        <a href="https://liftlog.online/privacy.html" target="_blank" rel="noopener">Privacy</a>
-        <a href="https://github.com/LiamMorrow/LiftLog" target="_blank" rel="noopener">GitHub</a>
-        <a href="mailto:support@liftlog.online">Contact</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/AJFG297/LiftLog" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/AJFG297/LiftLog/discussions">Contact</a>
       </div>
-      <span style="font-size: 0.8rem; color: var(--text-faint)">© LiftLog <span id="copyright-year">2025</span></span>
+      <span style="font-size: 0.8rem; color: var(--text-faint)">© Forza <span id="copyright-year">2025</span></span>
     </footer>
 
     <script>
       document.getElementById("copyright-year").textContent = new Date().getFullYear();
-      fetch("https://api.github.com/repos/LiamMorrow/LiftLog")
-        .then(function (r) {
-          return r.json();
-        })
-        .then(function (d) {
-          if (typeof d.stargazers_count === "number") {
-            var count = d.stargazers_count.toLocaleString();
-            document.querySelectorAll(".star-count, #star-count-hero").forEach(function (el) {
-              el.textContent = count;
-            });
-          }
-        })
-        .catch(function () {});
     </script>
   </body>
 </html>
