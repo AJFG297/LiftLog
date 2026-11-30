@@ -67,7 +67,7 @@ class WorkoutNotificationManager(private val context: Context) {
 
     fun createWorkoutNotificationBuilder(promote: Boolean = true): NotificationCompat.Builder {
         return NotificationCompat.Builder(context, PERSISTENT_CHANNEL_ID)
-            .setContentTitle("LiftLog")
+            .setContentTitle("Forza")
             // Without this the notification defaults to VISIBILITY_PRIVATE and gets redacted to a
             // blank outline on a secure lock screen when "show sensitive content" is off.
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

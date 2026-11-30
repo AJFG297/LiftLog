@@ -1,4 +1,4 @@
-import { Backend, backendHeaderRecord, backupUrl, featuresUrl } from '@/models/backend';
+import { Backend, backendHeaderRecord, backendUrlIsValid, backupUrl, featuresUrl } from '@/models/backend';
 
 /** Why a server's answer was not a feature report. Each case is something a user can act on. */
 export type BackendProbeFailure =
@@ -40,6 +40,9 @@ function errorMessage(error: unknown): string {
  * rejects and a reverse proxy serving its own page all look identical without it.
  */
 export async function probeBackendFeatures(backend: Backend): Promise<BackendProbeResult> {
+  if (!backendUrlIsValid(backend.url)) {
+    return { status: 'unreachable', error: 'Invalid backend URL' };
+  }
   let response: Response;
   try {
     response = await fetch(featuresUrl(backend), { headers: backendHeaderRecord(backend) });
@@ -96,6 +99,9 @@ export type BackupProbeResult =
  * the method. A server that honours the probe header answers without writing anything
  */
 export async function probeBackupEndpoint(backend: Backend): Promise<BackupProbeResult> {
+  if (!backendUrlIsValid(backend.url)) {
+    return { status: 'unreachable', error: 'Invalid backend URL' };
+  }
   let response: Response;
   try {
     response = await fetch(backupUrl(backend), {

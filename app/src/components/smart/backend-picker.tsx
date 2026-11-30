@@ -23,7 +23,8 @@ export function BackendPicker(props: {
   const assigned = useAppSelectorWithArg(selectAssignedBackendId, props.feature);
 
   const options = backends.map((backend) => ({ value: backend.id, label: backend.name }));
-  if (canBeSetToNoBackend(props.feature)) {
+  const assignedOption = options.find((option) => option.value === assigned);
+  if (canBeSetToNoBackend(props.feature) || !assignedOption) {
     options.unshift({ value: unassigned, label: t('backends.none.label') });
   }
 
@@ -38,5 +39,12 @@ export function BackendPicker(props: {
     );
   };
 
-  return <SelectPicker value={assigned ?? unassigned} options={options} onChange={change} />;
+  return (
+    <SelectPicker
+      value={assignedOption?.value ?? unassigned}
+      options={options}
+      onChange={change}
+      enabled={backends.length > 0}
+    />
+  );
 }

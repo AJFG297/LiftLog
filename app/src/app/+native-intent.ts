@@ -6,5 +6,10 @@ import { isFileUri } from '@/hooks/useIncomingPlanFile';
  * them as a path and landing on the not-found screen.
  */
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string | null {
-  return isFileUri(path) ? null : path;
+  if (isFileUri(path)) {
+    return null;
+  }
+
+  // Passing a relative route keeps Expo Router from decoding the query before it parses it.
+  return path.replace(/^liftlog:\/\/\/*/i, '/');
 }

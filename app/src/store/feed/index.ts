@@ -232,7 +232,7 @@ export const {
 export const initializeFeedStateSlice = createAction('initializeFeedStateSlice');
 
 export function getFeedShareUrl(identity: FeedIdentity) {
-  return `https://app.liftlog.online/feed/share?id=${identity.lookup}${
+  return `liftlog://feed/share?id=${identity.lookup}${
     identity.name ? `&name=${encodeURIComponent(identity.name)}` : ''
   }`;
 }

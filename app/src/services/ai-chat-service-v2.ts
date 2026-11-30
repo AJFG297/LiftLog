@@ -83,13 +83,14 @@ export class AiChatServiceV2 {
   }
 
   private requiresPro(): boolean {
-    return selectBackendForFeature(this.getState(), 'aiPlanner')?.requiresPro ?? true;
+    return selectBackendForFeature(this.getState(), 'aiPlanner')?.requiresPro ?? false;
   }
 
   private async setupResponseListening() {
     const subject = new AsyncIterableSubject<AiChatResponseV2>();
     const backend = selectBackendForFeature(this.getState(), 'aiPlanner');
     if (!backend) {
+      await this.dropConnection();
       subject.pushValue({
         type: 'messageResponse',
         message: 'No backend is configured for the AI planner.',

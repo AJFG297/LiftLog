@@ -80,7 +80,18 @@ export function featuresUrl(backend: Backend): string {
 }
 
 export function backendUrlIsValid(url: string): boolean {
-  return /^https?:\/\/.+/.test(url.trim());
+  try {
+    const { protocol, hostname } = new URL(url.trim());
+    const host = hostname.toLowerCase().replace(/\.$/, '');
+    return (
+      (protocol === 'http:' || protocol === 'https:') &&
+      host !== '' &&
+      host !== 'liftlog.online' &&
+      !host.endsWith('.liftlog.online')
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** An incomplete backend is one nothing could be asked of, so no feature is allowed to point at it. */

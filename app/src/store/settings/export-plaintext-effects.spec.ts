@@ -107,7 +107,7 @@ describe('export-plaintext-effects', () => {
 
       expect(fileExportService.exportBytes).toHaveBeenCalledOnce();
       const [fileName, , contentType] = fileExportService.exportBytes.mock.calls[0]!;
-      expect(fileName).toMatch(/^liftlog-export\.\d{8}_\d{6}\.csv$/);
+      expect(fileName).toMatch(/^forza-export\.\d{8}_\d{6}\.csv$/);
       expect(contentType).toBe('text/csv');
     });
 
@@ -409,7 +409,7 @@ describe('export-plaintext-effects', () => {
 
       expect(fileExportService.exportBytes).toHaveBeenCalledOnce();
       const [fileName, , contentType] = fileExportService.exportBytes.mock.calls[0]!;
-      expect(fileName).toMatch(/^liftlog-export\.\d{8}_\d{6}\.json$/);
+      expect(fileName).toMatch(/^forza-export\.\d{8}_\d{6}\.json$/);
       expect(contentType).toBe('application/json');
     });
 

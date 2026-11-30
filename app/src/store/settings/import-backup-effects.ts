@@ -78,7 +78,7 @@ export function addImportBackupEffects(addEffect: AddEffectFn) {
         logger.warn('Rejected a pre-relational backup', { reason: 'it has a session table' });
         dispatch(
           showSnackbar({
-            text: tolgee.t("This backup is from an older version of LiftLog and can't be restored."),
+            text: tolgee.t("This backup is from an older version of Forza and can't be restored."),
           }),
         );
         return;
