@@ -103,6 +103,7 @@ export const {
   setThemeMode,
   setBarWeight,
   setAvailablePlates,
+  setAppIcon,
 } = preferenceSetters;
 
 export const { selectPreferredWeightUnit } = settingsSlice.selectors;

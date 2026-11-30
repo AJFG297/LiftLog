@@ -23,6 +23,7 @@ import { offerPlanUpdateInForeground } from '@/services/plan-update-offer';
 import { RootState } from '@/store';
 import { Store } from '@reduxjs/toolkit';
 import { HealthExportService } from './health-export-service';
+import { AppIconService } from '@/services/app-icon-service';
 import { HealthExportService as HES } from './health-export-service-shared';
 import { DatabaseMigrationService } from './database-migration-service';
 import { ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
@@ -57,6 +58,7 @@ export function createServices(store: Store<RootState>, db: ExpoSQLiteDatabase, 
   const tolgee = getTolgee(preferenceService);
   const workoutWorkerService = new WorkoutWorker(store.dispatch, store.getState, tolgee, offerPlanUpdateInForeground);
   const healthExportService: HES = new HealthExportService();
+  const appIconService = new AppIconService();
   const databaseMigrationService = new DatabaseMigrationService(
     db,
     logger,
@@ -87,6 +89,7 @@ export function createServices(store: Store<RootState>, db: ExpoSQLiteDatabase, 
     feedApiService,
     feedIdentityService,
     healthExportService,
+    appIconService,
     stringSharer,
     fileExportService,
     filePickerService,

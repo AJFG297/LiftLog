@@ -2,6 +2,7 @@ import { RemoteData } from '@/models/remote';
 import { AddEffectFn } from '@/store/store';
 import {
   initializeSettingsStateSlice,
+  setAppIcon,
   setExportToHealthAggregator,
   setIsHydrated,
   setLastBackup,
@@ -49,7 +50,7 @@ async function hydrateGenericPreferences(
 export function applySettingsEffects(addEffect: AddEffectFn) {
   addEffect(
     initializeSettingsStateSlice,
-    async (_, { cancelActiveListeners, dispatch, extra: { preferenceService, logger } }) => {
+    async (_, { cancelActiveListeners, dispatch, extra: { preferenceService, appIconService, logger } }) => {
       const start = performance.now();
       cancelActiveListeners();
 
@@ -57,6 +58,9 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
 
       // Bespoke hydration: sync read, composite keys, and composed values.
       dispatch(setPreferredLanguage(preferenceService.getPreferredLanguage()));
+      if (appIconService.isSupported()) {
+        dispatch(setAppIcon(appIconService.getIcon()));
+      }
 
       const [lastSuccessfulRemoteBackupHash, lastBackupTime, lastBackupBackendId] = await Promise.all([
         preferenceService.getLastSuccessfulRemoteBackupHash(),
@@ -146,6 +150,33 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
       }
     },
   );
+
+  // The launcher is the source of truth. Whenever the store disagrees with it after a failed or
+  // unsupported change, it is set back to what the launcher reports, which matches and so ends there.
+  addEffect(setAppIcon, async (action, { stateAfterReduce, dispatch, extra: { appIconService, logger } }) => {
+    if (!stateAfterReduce.settings.isHydrated) {
+      return;
+    }
+    if (!appIconService.isSupported()) {
+      const actual = appIconService.getIcon();
+      if (action.payload !== actual) {
+        dispatch(setAppIcon(actual));
+      }
+      return;
+    }
+    if (action.payload === appIconService.getIcon()) {
+      return;
+    }
+    try {
+      const changed = await appIconService.setIcon(action.payload);
+      if (!changed) {
+        dispatch(setAppIcon(appIconService.getIcon()));
+      }
+    } catch (err) {
+      logger.error('Failed to change the app icon', err);
+      dispatch(setAppIcon(appIconService.getIcon()));
+    }
+  });
 
   addEffect(setProToken, async (action, { stateAfterReduce, extra: { preferenceService } }) => {
     if (stateAfterReduce.settings.isHydrated) {
