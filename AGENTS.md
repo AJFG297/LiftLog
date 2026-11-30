@@ -1,10 +1,10 @@
-# LiftLog - agent guide
+# Forza - agent guide
 
 Paths below are relative to the repository root.
 
 ## Product goal
 
-LiftLog aims to be the workout tracker people never want to leave. Other trackers pile up small
+Forza aims to be the workout tracker people never want to leave. Other trackers pile up small
 frustrations: extra taps, manual entry, screens to dig through. This one removes them. Two levers set it apart:
 
 - **Effortless UX.** Cut friction: everything the user spends to get something done, including taps,
@@ -138,7 +138,7 @@ the wizard is how new users get the chance to enable it.
 ## Conventions
 
 - This fork talks **only to its own backend** and keeps **no compatibility with upstream LiftLog**
-  (feed/share/plan wire formats, upstream backups, `api.liftlog.online`). Don't add shims or keep old
+  (feed/share/plan wire formats, upstream backups, upstream hosted service). Don't add shims or keep old
   shapes for upstream's sake; do keep this fork's own app versions compatible with each other. See
   [ADR-0001](docs/adr/0001-own-backend-no-upstream-compatibility.md).
 - Use **named exports** for new files (`export function Foo`), not default exports - even though older

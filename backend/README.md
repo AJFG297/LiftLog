@@ -231,7 +231,7 @@ Either way the schema is migrated on startup (set `SkipDatabaseMigrations` to op
 ### The Docker image
 
 The image is built by [backend/Dockerfile](Dockerfile) and published to
-`ghcr.io/liammorrow/liftlog:api` for `linux/amd64` and `linux/arm64`.
+`ghcr.io/ajfg297/liftlog:api` for `linux/amd64` and `linux/arm64`.
 
 Build it yourself **from the repository root**.
 
@@ -247,7 +247,7 @@ docker run -p 8080:8080 \
   -v liftlog_data:/var/lib/liftlog \
   -e Database__Provider=Sqlite \
   -e Database__ConnectionString="Data Source=/var/lib/liftlog/liftlog.db" \
-  ghcr.io/liammorrow/liftlog:api
+  ghcr.io/ajfg297/liftlog:api
 ```
 
 ### Running the Tests

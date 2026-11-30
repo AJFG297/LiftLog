@@ -1,3 +1,4 @@
+import { APP_SCHEME } from '@/utils/app-links';
 import { AesKey } from '@/models/encryption-models';
 import { fromSharedItemJSON, SharedItem, SharedSession } from '@/models/feed-models';
 import { RemoteData } from '@/models/remote';
@@ -81,7 +82,7 @@ export function addSharedItemEffects(addEffect: AddEffectFn) {
       onFail,
     } = api;
     onFail(() => {
-      dispatch(setSharedItem(RemoteData.error('Could not read shared item. Please update LiftLog.')));
+      dispatch(setSharedItem(RemoteData.error('Could not read shared item. Please update Forza.')));
     });
     dispatch(setSharedItem(RemoteData.loading()));
     const shared = await feedApiService.getSharedItemAsync(a.payload.id);
@@ -121,5 +122,5 @@ async function linkToOwnExercises(
 }
 
 function getShareUrl(sharedItemId: string, aesKey: AesKey) {
-  return `https://app.liftlog.online/feed/shared-item/${sharedItemId}?k=${toUrlSafeHexString(aesKey.value)}`;
+  return `${APP_SCHEME}://feed/shared-item/${sharedItemId}?k=${toUrlSafeHexString(aesKey.value)}`;
 }

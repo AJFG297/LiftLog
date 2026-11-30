@@ -52,7 +52,7 @@ jobs:
           push: true
           provenance: false
           tags: |
-            ghcr.io/liammorrow/liftlog:api
-            ghcr.io/liammorrow/liftlog:api-${{ inputs.version_code }}
+            ghcr.io/ajfg297/liftlog:api
+            ghcr.io/ajfg297/liftlog:api-${{ inputs.version_code }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

@@ -1,4 +1,4 @@
-# Self-hosting LiftLog
+# Self-hosting Forza
 
 ## Quickstart
 
@@ -11,7 +11,7 @@ name: liftlog
 
 services:
   api:
-    image: ghcr.io/liammorrow/liftlog:api
+    image: ghcr.io/ajfg297/liftlog:api
     ports:
       - "8080:8080"
     environment:
@@ -49,7 +49,7 @@ In the app, go to **You → Backends → Add backend** and enter:
 | ------- | ----------------------------------------------------------------------------------- |
 | Name    | Whatever you want to call it.                                                       |
 | URL     | `https://your-host`                                                                 |
-| Type    | **LiftLog backend**.                                                                |
+| Type    | **Forza backend**.                                                                |
 | Headers | `X-API-Key` set to your `Auth__ApiKey__Value` , or any other headers you might need |
 
 **Test** calls `GET /features` and reports which features that instance offers. Then assign the feed,
@@ -167,7 +167,7 @@ SQLite is the right default for one household. Switch to Postgres if you expect 
 ```yaml
 services:
   api:
-    image: ghcr.io/liammorrow/liftlog:api
+    image: ghcr.io/ajfg297/liftlog:api
     ports:
       - "8080:8080"
     environment:

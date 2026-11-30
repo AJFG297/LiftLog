@@ -1,3 +1,5 @@
+import { FORZA_REPO_URL } from '@/utils/app-links';
+
 /**
  * Pure model and validation for in-app Android preview APK update offers.
  *
@@ -6,8 +8,7 @@
  * prompted to install the newer signed APK.
  */
 
-export const ANDROID_PREVIEW_RELEASE_URL =
-  'https://github.com/AJFG297/LiftLog/releases/download/android-preview/android-preview-release.json';
+export const ANDROID_PREVIEW_RELEASE_URL = `${FORZA_REPO_URL}/releases/download/android-preview/android-preview-release.json`;
 
 export const ANDROID_PREVIEW_RELEASE_SCHEMA_VERSION = 1;
 

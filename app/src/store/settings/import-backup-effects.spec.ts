@@ -121,7 +121,7 @@ describe('import-backup-effects', () => {
 
     expect(testBed.mockServices.historyImport.apply).not.toHaveBeenCalled();
     expect(testBed.dispatchedActions.filter(showSnackbar.match).at(-1)?.payload.text).toBe(
-      "This backup is from an older version of LiftLog and can't be restored.",
+      "This backup is from an older version of Forza and can't be restored.",
     );
   });
 

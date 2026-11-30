@@ -16,8 +16,7 @@ the plan import) opens in the Routines tab instead of switching to You:
 | You | `settings/` | A profile card, then the settings, then Feed when `showFeed` is on. |
 
 The feed isn't a tab any more. It lives in `app/src/app/feed/`, on the root stack over the tabs, so
-`/feed/...` links (a shared item from `app.liftlog.online/feed/shared-item/...`) keep their URLs and now
-open with the feed switched off too. The root layout's `initialRouteName` puts the tabs under a deep link.
+Links such as `liftlog://feed/shared-item/...` open even with the feed switched off. The root layout's `initialRouteName` puts the tabs under a deep link.
 History and the feed moved out of the tab bar rather than being hidden tabs, because a hidden native tab
 can't be the focused one (expo-router throws in development and shows the first tab in production).
 
@@ -46,7 +45,7 @@ can't be the focused one (expo-router throws in development and shows the first 
   there. All history opens `/history`.
 - What's New and the welcome wizard render at the top as they did on the old Home. On standalone Android
   preview builds whose native runtime is explicitly listed as eligible in the preview release manifest,
-  a dismissible **New LiftLog version** banner (`components/smart/android-preview-update-banner.tsx`)
+  a dismissible **New Forza version** banner (`components/smart/android-preview-update-banner.tsx`)
   also appears there independently of What's New so older installs can download the newer signed APK.
 
 ### Where the numbers come from

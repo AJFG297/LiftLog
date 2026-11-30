@@ -6,6 +6,7 @@ import {
   backendHeaderRecord,
   BackendId,
   backendSupportsFeature,
+  backendUrlIsValid,
   builtInBackendId,
   isBackendComplete,
   ResolvedBackendForFeature,
@@ -14,17 +15,16 @@ import { apiBaseUrl } from '@/services/api-consts';
 import { SettingsRootState } from '@/store/settings';
 import { createAction, createSelector, createSlice, PayloadAction } from '@reduxjs/toolkit';
 
-/** Not stored in the slice - it is not something the user created, and it cannot be edited away. */
-export const builtInBackend: Backend = {
-  id: builtInBackendId,
-  name: 'LiftLog',
-  url: apiBaseUrl,
-  kind: 'liftlog',
-  headers: [],
-};
+export function createBuiltInBackend(url: string): Backend | undefined {
+  if (!backendUrlIsValid(url)) {
+    return undefined;
+  }
+  return { id: builtInBackendId, name: 'Forza', url, kind: 'liftlog', headers: [] };
+}
+
+export const builtInBackend = createBuiltInBackend(apiBaseUrl);
 
 interface BackendsState {
-  /** User-created backends only. The built-in LiftLog backend is not stored. */
   backends: Backend[];
   assignments: BackendAssignments;
   isHydrated: boolean;
@@ -103,7 +103,7 @@ export const {
 export const { selectUserBackends, selectBackendAssignments, selectBackendsAreHydrated } = backendsSlice.selectors;
 
 export const selectAllBackends = createSelector(selectUserBackends, (backends): Backend[] => [
-  builtInBackend,
+  ...(builtInBackend ? [builtInBackend] : []),
   ...backends,
 ]);
 
@@ -120,7 +120,7 @@ function backendFor(
   feature: BackendFeature,
 ): Backend | undefined {
   const backend = backends.find((x) => x.id === assignments[feature]);
-  return backend && backendSupportsFeature(backend, feature) ? backend : undefined;
+  return backend && backendSupportsFeature(backend, feature) && isBackendComplete(backend) ? backend : undefined;
 }
 
 export const selectAssignedBackendId = createSelector(
@@ -129,6 +129,38 @@ export const selectAssignedBackendId = createSelector(
   (assignments, feature) => assignments[feature],
 );
 
+export function resolveBackendForFeature({
+  allBackends,
+  assignments,
+  isHydrated,
+  proToken,
+  feature,
+}: {
+  allBackends: Backend[];
+  assignments: BackendAssignments;
+  isHydrated: boolean;
+  proToken: string | undefined;
+  feature: BackendFeature;
+}): ResolvedBackendForFeature | undefined {
+  const backend = isHydrated ? backendFor(allBackends, assignments, feature) : undefined;
+  if (!backend) {
+    return undefined;
+  }
+  const isBuiltIn = backend.id === builtInBackendId;
+  const usesProToken = isBuiltIn && feature === 'aiPlanner';
+  const requiresProToken = usesProToken && !proToken;
+  return {
+    backend,
+    url: backend.url,
+    requiresPro: requiresProToken,
+    headers: backendHeaderRecord({
+      ...backend,
+      headers: [...backend.headers, ...(usesProToken ? getProTokenHeaders(proToken) : [])],
+    }),
+    isBuiltIn,
+  };
+}
+
 /** Which backend serves a feature, or undefined when nothing can serve it yet. */
 export const selectBackendForFeature = createSelector(
   selectAllBackends,
@@ -136,25 +168,8 @@ export const selectBackendForFeature = createSelector(
   selectBackendsAreHydrated,
   (state: SettingsRootState) => state.settings.proToken,
   (_: BackendsRootState, feature: BackendFeature) => feature,
-  (backends, assignments, isHydrated, proToken, feature): ResolvedBackendForFeature | undefined => {
-    const backend = isHydrated ? backendFor(backends, assignments, feature) : undefined;
-    if (!backend) {
-      return undefined;
-    }
-    const isBuiltIn = backend.id === builtInBackendId;
-    const usesProToken = isBuiltIn && feature === 'aiPlanner';
-    const requiresProToken = usesProToken && !proToken;
-    return {
-      backend,
-      url: backend.url,
-      requiresPro: requiresProToken,
-      headers: backendHeaderRecord({
-        ...backend,
-        headers: [...backend.headers, ...(usesProToken ? getProTokenHeaders(proToken) : [])],
-      }),
-      isBuiltIn: backend.id === builtInBackendId,
-    };
-  },
+  (allBackends, assignments, isHydrated, proToken, feature) =>
+    resolveBackendForFeature({ allBackends, assignments, isHydrated, proToken, feature }),
 );
 
 export const backendsReducer = backendsSlice.reducer;

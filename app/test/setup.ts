@@ -1,7 +1,7 @@
 // test/setup.ts
 import { vi } from 'vitest';
 
-vi.mock('react-native', () => ({}));
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('react-native-reanimated', () => ({}));
 vi.mock('react-native-gesture-handler', () => ({}));
 vi.mock('expo-localization', () => ({}));

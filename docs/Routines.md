@@ -57,14 +57,14 @@ Choose **Share** from a program's menu or a routine's menu on the program page. 
 share button includes your current draft, including any number pad entry, so you can send a routine
 before saving it.
 
-- **Scan the QR code** with the other phone's camera to open the import preview in LiftLog.
+- **Scan the QR code** with the other phone's camera to open the import preview in Forza.
 - **Copy link** to send in a message. If the messaging app shows the link as text, the recipient can copy
   the message and tap **Paste share link** under **Routines → Import a plan**.
 - **Send file** to share a [`.liftlogplan` file](./PlanFileFormat.md). Use a link or file when the plan
   is too large for a QR code. Very large plans can still be shared as files.
 
 QR codes and links contain the routine or program itself and work offline. The recipient reviews it
-before saving, and LiftLog matches the exercises to their library by name. A shared routine link opens
+before saving, and Forza matches the exercises to their library by name. A shared routine link opens
 with the active program selected when one exists, and **Change destination** lets the recipient choose
 another program or save it as a new one. A single-routine `.liftlogplan` file opens to save as a new
 program, with a secondary action to add it to the active program when one exists. Adding to an existing

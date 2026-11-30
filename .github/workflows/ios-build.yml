@@ -48,8 +48,8 @@ jobs:
         working-directory: ./app
         run: |
           xcodebuild \
-            -workspace ios/LiftLog.xcworkspace \
-            -scheme LiftLog \
+            -workspace ios/Forza.xcworkspace \
+            -scheme Forza \
             -sdk iphonesimulator \
             -configuration Debug \
             -destination 'platform=iOS Simulator,name=iPhone 17'

@@ -1,3 +1,4 @@
+import { FORZA_PRIVACY_POLICY_URL, FORZA_REPO_URL } from '@/utils/app-links';
 import Button from '@/components/presentation/foundation/button';
 import { Pager } from '@/components/presentation/foundation/pager';
 import { SelectPickerOption } from '@/components/presentation/foundation/select-picker';
@@ -137,13 +138,13 @@ export function WelcomeWizard() {
           <SegmentListFormElement
             label={t('onboarding.open_source.button')}
             icon={'link'}
-            onPress={() => openUrl('https://github.com/LiamMorrow/LiftLog')}
+            onPress={() => openUrl(FORZA_REPO_URL)}
             right={<Icon source="openInBrowser" size={20} />}
           />
           <SegmentListFormElement
             label={t('onboarding.privacy_policy.button')}
             icon={'description'}
-            onPress={() => openUrl('https://liftlog.online/privacy.html')}
+            onPress={() => openUrl(FORZA_PRIVACY_POLICY_URL)}
             right={<Icon source="openInBrowser" size={20} />}
           />
         </SegmentedGroup>

@@ -18,11 +18,8 @@ export function addExportPlaintextEffects(addEffect: AddEffectFn) {
       .replaceAll('-', '');
     const batches = workoutRepository.inExportOrder(EXPORT_BATCH_SIZE);
     const [fileName, bytes, contentType] = await match(format)
-      .with('CSV', async () => [`liftlog-export.${now}.csv`, await exportToCsv(batches), 'text/csv'] as const)
-      .with(
-        'JSON',
-        async () => [`liftlog-export.${now}.json`, await exportToJson(batches), 'application/json'] as const,
-      )
+      .with('CSV', async () => [`forza-export.${now}.csv`, await exportToCsv(batches), 'text/csv'] as const)
+      .with('JSON', async () => [`forza-export.${now}.json`, await exportToJson(batches), 'application/json'] as const)
       .exhaustive();
 
     await fileExportService.exportBytes(fileName, bytes, contentType);

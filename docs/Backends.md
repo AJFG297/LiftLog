@@ -1,12 +1,9 @@
 # Backends
 
-LiftLog's three remote features - the social feed, the AI planner, and automatic remote backup - each
-point at a **backend**. By default all three use the one run at `api.liftlog.online`. You can add
-your own and assign features to it individually: your feed on our server and your backups on yours is
-a perfectly valid setup.
+Forza can assign the social feed, AI planner, and automatic remote backup to separate backends.
+Add servers under **You → Backends**, then choose a server for each feature.
 
-Manage them under **You → Backends**. See [SelfHosting.md](./SelfHosting.md) for running the
-server itself.
+See the [self-hosting guide](./SelfHosting.md) to run a server.
 
 ## What a backend is
 
@@ -14,22 +11,25 @@ server itself.
 | ------- | ---------------------------------------------------------- |
 | Name    | What it is called in the app. Yours to choose.             |
 | URL     | Where it lives.                                            |
-| Type    | `LiftLog backend` or `Backup endpoint only` - see below.   |
+| Type    | `Forza backend` or `Backup endpoint only`.                  |
 | Headers | Sent with every request to it. Free-form name/value pairs. |
 
-The built-in **LiftLog** backend is always present and cannot be edited or deleted. It serves the feed
-and the AI planner.
+The built-in **Forza** backend serves the feed and AI planner when the app has a valid
+`EXPO_PUBLIC_BACKEND_URL`. Set this variable to the base URL when building the app or publishing an
+EAS Update. Development builds use `http://10.0.2.2:5264` on Android and `http://127.0.0.1:5264`
+elsewhere when the variable is absent. In production, leaving the variable unset omits the built-in
+backend. You can still add your own server in the app.
 
 ### The two types
 
-**LiftLog backend** - a full instance of [the server](../backend). Its URL is a _base_: the app
+**Forza backend** - a full instance of [the server](../backend). Its URL is a _base_: the app
 appends `/backup`, `/events`, `/ai-chat-v2` and so on. Assignable to any feature.
 
 **Backup endpoint only** - a bare implementation of the backup protocol, like the reference servers in
 [`examples/remote-backup`](../examples/remote-backup). Its URL is the _literal_ address backups are
 posted to. Backup is the only feature it can serve.
 
-Dedicated backup servers predate the ability to host your own server, the recommended approach is to just host a full LiftLog server.
+A full Forza server can also receive backups at its `/backup` route.
 
 ### Headers, and forward auth
 
@@ -48,7 +48,7 @@ screen.
 
 ### AI planner
 
-Pro unlocks the planner **we** host. However it is not required if you are hosting your own LiftLog server.
+The built-in planner requires Pro. A self-hosted planner uses the credentials configured for its backend.
 
 ### Feed - moving it destroys your account
 
@@ -61,5 +61,5 @@ Changing the feed backend:
 The app confirms before doing any of this. If the old server cannot be reached the switch still goes
 through, and your data will be deleted off the old server after it expires.
 
-Share links always point at `app.liftlog.online`, and only resolve for people using the same backend
-as you.
+Share links use the `liftlog://` scheme. Recipients need Forza installed and the same feed backend
+as the sender.

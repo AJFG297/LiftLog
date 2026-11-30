@@ -195,7 +195,7 @@ function BackendEditor({ backend }: { backend: Backend }) {
         <TextInput
           mode="outlined"
           label={t('backends.url.label')}
-          placeholder="https://liftlog.example.com"
+          placeholder="https://forza.example.com"
           value={backend.url}
           error={!!urlError}
           onChangeText={(url) => update({ url })}

@@ -13,12 +13,12 @@ translated free-text fields:
 }
 ```
 
-`en.json` is the English overlay, the **Weblate source catalog** other locales are translated from, and
+`en.json` is the English overlay, the source catalog other locales are translated from, and
 always the fallback layer under the active locale. Missing files, keys, or fields fall back to English.
 
 ## Adding / updating a locale
 
-Translations are managed in Weblate at https://translate.liftlog.online
+Edit the locale overlay directly.
 
 When adding a new locale, ensure to add the loader to the `localeLoaders` function in the `exercise-catalog.ts`
 

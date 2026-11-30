@@ -59,6 +59,26 @@ async function sendMessage(message: string) {
 }
 
 describe('AiChatServiceV2', () => {
+  it('reports an unconfigured planner when introducing or sending a message', async () => {
+    state = stateWith('missing', []);
+    const expected = [{ type: 'messageResponse', message: 'No backend is configured for the AI planner.' }];
+
+    expect(await Array.fromAsync(service.introduce())).toEqual(expected);
+    expect(await Array.fromAsync(service.sendMessage('hello'))).toEqual(expected);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('drops the old connection when the assigned backend becomes unavailable', async () => {
+    await sendMessage('hello');
+    state = stateWith('missing', []);
+
+    expect(await Array.fromAsync(service.sendMessage('hello again'))).toEqual([
+      { type: 'messageResponse', message: 'No backend is configured for the AI planner.' },
+    ]);
+    expect(connection(0).stop).toHaveBeenCalled();
+    expect(connection(0).invoke).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps one connection while the planner stays on the same backend', async () => {
     await sendMessage('hello');
     await sendMessage('again');
