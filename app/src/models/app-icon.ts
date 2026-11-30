@@ -2,7 +2,7 @@ import brandIcons from '../../brand-icons.json';
 
 /**
  * The launcher icon colours the user can pick, in display order. `brand-icons.json` is the source of
- * truth (the asset generator, the Expo config plugin and the native modules read it too); the keys are
+ * truth (the asset generator and the Expo config plugin read it, and the native modules mirror it); the keys are
  * restated here so they have literal types, and app-icon.spec.ts checks the two agree.
  */
 export const APP_ICON_KEYS = [
