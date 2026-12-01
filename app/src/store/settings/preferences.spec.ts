@@ -14,10 +14,12 @@ import {
   setColorSchemeSeed,
   setDismissedAndroidPreviewReleaseId,
   setExportToHealthAggregator,
+  setIsHydrated,
   setProToken,
   setScaleWarmupsWithWorkingWeight,
   settingsReducer,
 } from '@/store/settings';
+import { initializeStoredSessionsStateSlice } from '@/store/stored-sessions';
 
 describe('settings slice - generated preference actions', () => {
   it('applies a generated setter through the matcher reducer', () => {
@@ -201,5 +203,63 @@ describe('settings effects - appIcon', () => {
     expect(appIconDispatches(testBed).map((action) => action.payload)).toEqual(['vermilion']);
     expect(appIconService.setIcon).toHaveBeenCalledTimes(1);
     expect(testBed.mockServices.logger.error).toHaveBeenCalledWith('Failed to change the app icon', expect.any(Error));
+  });
+
+  it('keeps the newer icon when an earlier in-flight request fails', async () => {
+    let resolveFirst!: (value: boolean) => void;
+    let firstStarted!: () => void;
+    const firstInFlight = new Promise<void>((resolve) => {
+      firstStarted = resolve;
+    });
+    const appIconService = fakeAppIconService({
+      supported: true,
+      setIcon: (icon) => {
+        if (icon === 'forest') {
+          firstStarted();
+          return new Promise<boolean>((resolve) => {
+            resolveFirst = resolve;
+          });
+        }
+        appIconService.current = icon;
+        return Promise.resolve(true);
+      },
+    });
+    const testBed = makeAppIconTestBed(appIconService);
+
+    const first = testBed.dispatchHandled(setAppIcon('forest'));
+    await firstInFlight;
+    const second = testBed.dispatchHandled(setAppIcon('blue'));
+    resolveFirst(false);
+    await Promise.all([first, second]);
+
+    expect(testBed.getState().settings.appIcon).toBe('blue');
+    expect(appIconService.current).toBe('blue');
+    expect(appIconDispatches(testBed)).toHaveLength(0);
+  });
+
+  it('still completes settings and session hydration when reading the app icon throws', async () => {
+    const appIconService = fakeAppIconService({ supported: true });
+    appIconService.getIcon.mockImplementation(() => {
+      throw new Error('no context');
+    });
+    const preferenceService = {
+      getPreference: vi.fn(() => Promise.resolve(undefined)),
+      getPreferredLanguage: vi.fn(() => undefined),
+      getLastSuccessfulRemoteBackupHash: vi.fn(() => Promise.resolve(undefined)),
+      getLastBackupTime: vi.fn(() => Promise.resolve(undefined)),
+      getLastBackupBackendId: vi.fn(() => Promise.resolve(undefined)),
+      getProToken: vi.fn(() => Promise.resolve(undefined)),
+    };
+    const testBed = createAddEffectTestBed({
+      initialState: { settings: { isHydrated: false } },
+      services: { preferenceService, appIconService } as never,
+    });
+    applySettingsEffects(testBed.addEffect);
+
+    await testBed.dispatchHandled(initializeSettingsStateSlice());
+
+    expect(testBed.getDispatchedAction(setIsHydrated).payload).toBe(true);
+    expect(testBed.getDispatchedAction(initializeStoredSessionsStateSlice)).toBeTruthy();
+    expect(testBed.mockServices.logger.error).toHaveBeenCalledWith('Failed to read the app icon', expect.any(Error));
   });
 });

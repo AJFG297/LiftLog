@@ -8,6 +8,26 @@ import { themeTokens, VERMILION } from '@/utils/theme-tokens';
 vi.mock('react-native', () => ({
   Platform: { OS: 'android' },
   View: ({ children }: PropsWithChildren) => <div>{children}</div>,
+  Pressable: (
+    props: PropsWithChildren<{
+      accessibilityRole?: string;
+      accessibilityLabel?: string;
+      accessibilityState?: { checked?: boolean };
+      testID?: string;
+      onPress?: () => void;
+    }>,
+  ) => (
+    <button
+      type="button"
+      role={props.accessibilityRole}
+      aria-label={props.accessibilityLabel}
+      aria-checked={props.accessibilityState?.checked}
+      data-testid={props.testID}
+      onClick={props.onPress}
+    >
+      {props.children}
+    </button>
+  ),
 }));
 
 vi.mock('react-native-gesture-handler', () => ({

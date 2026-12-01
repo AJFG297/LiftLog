@@ -58,8 +58,12 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
 
       // Bespoke hydration: sync read, composite keys, and composed values.
       dispatch(setPreferredLanguage(preferenceService.getPreferredLanguage()));
-      if (appIconService.isSupported()) {
-        dispatch(setAppIcon(appIconService.getIcon()));
+      try {
+        if (appIconService.isSupported()) {
+          dispatch(setAppIcon(appIconService.getIcon()));
+        }
+      } catch (err) {
+        logger.error('Failed to read the app icon', err);
       }
 
       const [lastSuccessfulRemoteBackupHash, lastBackupTime, lastBackupBackendId] = await Promise.all([
@@ -151,30 +155,48 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
     },
   );
 
-  // The launcher is the source of truth. Whenever the store disagrees with it after a failed or
-  // unsupported change, it is set back to what the launcher reports, which matches and so ends there.
-  addEffect(setAppIcon, async (action, { stateAfterReduce, dispatch, extra: { appIconService, logger } }) => {
+  // The launcher is the source of truth. Requests are serialized so an older failure cannot
+  // overwrite a newer selection; only the latest request reconciles Redux back to the launcher.
+  let appIconQueue = Promise.resolve();
+  let latestAppIconRequest = 0;
+
+  addEffect(setAppIcon, async (action, { stateAfterReduce, getState, dispatch, extra: { appIconService, logger } }) => {
     if (!stateAfterReduce.settings.isHydrated) {
       return;
     }
-    if (!appIconService.isSupported()) {
-      const actual = appIconService.getIcon();
-      if (action.payload !== actual) {
-        dispatch(setAppIcon(actual));
+    const requestId = ++latestAppIconRequest;
+    let reconcileTo: typeof action.payload | null = null;
+    const run = async () => {
+      if (requestId !== latestAppIconRequest) {
+        return;
       }
-      return;
-    }
-    if (action.payload === appIconService.getIcon()) {
-      return;
-    }
-    try {
-      const changed = await appIconService.setIcon(action.payload);
-      if (!changed) {
-        dispatch(setAppIcon(appIconService.getIcon()));
+      if (!appIconService.isSupported()) {
+        const actual = appIconService.getIcon();
+        if (getState().settings.appIcon !== actual) {
+          reconcileTo = actual;
+        }
+        return;
       }
-    } catch (err) {
-      logger.error('Failed to change the app icon', err);
-      dispatch(setAppIcon(appIconService.getIcon()));
+      if (action.payload === appIconService.getIcon()) {
+        return;
+      }
+      try {
+        await appIconService.setIcon(action.payload);
+      } catch (err) {
+        logger.error('Failed to change the app icon', err);
+      }
+      if (requestId === latestAppIconRequest) {
+        const actual = appIconService.getIcon();
+        if (getState().settings.appIcon !== actual) {
+          reconcileTo = actual;
+        }
+      }
+    };
+    const pending = appIconQueue.then(run, run);
+    appIconQueue = pending;
+    await pending;
+    if (reconcileTo !== null && requestId === latestAppIconRequest && getState().settings.appIcon !== reconcileTo) {
+      dispatch(setAppIcon(reconcileTo));
     }
   });
 

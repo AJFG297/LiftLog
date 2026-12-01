@@ -1,8 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 
-// brand-icons.json is the one list of app icon colours: this script, the Expo config plugin, the native
-// modules and the in-app picker all read it (app-icon.spec.ts checks they agree).
+// brand-icons.json is the one list of app icon colours: this script, the Expo config plugin and the
+// in-app picker read it, and the native modules mirror it (app-icon.spec.ts checks they agree).
 const catalog = JSON.parse(await readFile(new URL('../brand-icons.json', import.meta.url), 'utf8'));
 const defaultVariant = catalog.variants.find((variant) => variant.key === catalog.defaultKey);
 const alternates = catalog.variants.filter((variant) => variant.key !== catalog.defaultKey);

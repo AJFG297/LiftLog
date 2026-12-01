@@ -7,7 +7,7 @@ import { sleep } from '@/utils/sleep';
 import { ACCENT_PRESETS, accentFill, VERMILION } from '@/utils/theme-tokens';
 import { useTranslate } from '@tolgee/react';
 import { ReactNode, useState } from 'react';
-import { Platform, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, View, ViewStyle } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import Svg, { Path, Rect } from 'react-native-svg';
 import {
@@ -114,12 +114,13 @@ function AppIconTile(props: { variant: AppIconVariant; label: string; selected: 
   return (
     <FocusRing isSelected={props.selected} radius={radius + 4}>
       <View style={{ borderRadius: radius, overflow: 'hidden' }}>
-        <TouchableRipple
+        <Pressable
           accessibilityRole="radio"
-          accessibilityState={{ selected: props.selected }}
+          accessibilityState={{ checked: props.selected }}
           accessibilityLabel={props.label}
           testID={`appIcon-${props.variant.key}`}
-          style={{
+          android_ripple={{ color: tokens.line2 }}
+          style={({ pressed }) => ({
             width: APP_ICON_SIZE,
             height: APP_ICON_SIZE,
             borderRadius: radius,
@@ -128,7 +129,8 @@ function AppIconTile(props: { variant: AppIconVariant; label: string; selected: 
             borderWidth: 1.5,
             overflow: 'hidden',
             backgroundColor: props.variant.background,
-          }}
+            opacity: pressed ? 0.85 : 1,
+          })}
           onPress={props.onPress}
         >
           <Svg width="100%" height="100%" viewBox={FORZA_MARK_VIEW_BOX}>
@@ -137,7 +139,7 @@ function AppIconTile(props: { variant: AppIconVariant; label: string; selected: 
             ))}
             <Rect {...FORZA_MARK_FOOT} fill={props.variant.foreground} />
           </Svg>
-        </TouchableRipple>
+        </Pressable>
       </View>
     </FocusRing>
   );

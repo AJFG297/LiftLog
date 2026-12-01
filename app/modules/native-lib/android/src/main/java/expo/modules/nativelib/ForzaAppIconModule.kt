@@ -5,7 +5,9 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -28,6 +30,10 @@ class ForzaAppIconModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ForzaAppIcon")
 
+    OnCreate {
+      appContext.reactContext?.applicationContext?.let { ensureLifecycleCallbacks(it) }
+    }
+
     Function("isSupported") { true }
 
     Function("getIcon") {
@@ -46,7 +52,7 @@ class ForzaAppIconModule : Module() {
       pendingIconKey = key
       ensureLifecycleCallbacks(context)
       if (startedActivities.isEmpty()) {
-        applyIcon(context, key)
+        return@AsyncFunction applyIcon(context, key)
       }
       true
     }.runOnQueue(Queues.MAIN)
@@ -56,6 +62,7 @@ class ForzaAppIconModule : Module() {
       (appContext.reactContext?.applicationContext as? Application)
         ?.unregisterActivityLifecycleCallbacks(callbacks)
       lifecycleCallbacks = null
+      startedActivities.clear()
     }
   }
 
@@ -89,26 +96,63 @@ class ForzaAppIconModule : Module() {
     lifecycleCallbacks = callbacks
   }
 
-  private fun applyIcon(context: Context, targetKey: String) {
+  private fun applyIcon(context: Context, targetKey: String): Boolean {
     val packageManager = context.packageManager
-    // Enable the new alias before disabling the old one so there is never a moment with no launcher entry.
-    packageManager.setComponentEnabledSetting(
-      componentFor(context, targetKey),
-      PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-      PackageManager.DONT_KILL_APP,
-    )
-    for (key in ICON_ALIASES.keys) {
-      if (key == targetKey) continue
-      val component = componentFor(context, key)
-      if (packageManager.getComponentEnabledSetting(component) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+    return try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val settings = buildList {
+          add(
+            PackageManager.ComponentEnabledSetting(
+              componentFor(context, targetKey),
+              PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+              PackageManager.DONT_KILL_APP,
+            ),
+          )
+          for (key in ICON_ALIASES.keys) {
+            if (key == targetKey) continue
+            val component = componentFor(context, key)
+            if (packageManager.getComponentEnabledSetting(component) !=
+              PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            ) {
+              add(
+                PackageManager.ComponentEnabledSetting(
+                  component,
+                  PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                  PackageManager.DONT_KILL_APP,
+                ),
+              )
+            }
+          }
+        }
+        packageManager.setComponentEnabledSettings(settings)
+      } else {
+        // Enable the new alias before disabling the old one so there is never a moment with no launcher entry.
         packageManager.setComponentEnabledSetting(
-          component,
-          PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+          componentFor(context, targetKey),
+          PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
           PackageManager.DONT_KILL_APP,
         )
+        for (key in ICON_ALIASES.keys) {
+          if (key == targetKey) continue
+          val component = componentFor(context, key)
+          if (packageManager.getComponentEnabledSetting(component) !=
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+          ) {
+            packageManager.setComponentEnabledSetting(
+              component,
+              PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+              PackageManager.DONT_KILL_APP,
+            )
+          }
+        }
       }
+      true
+    } catch (err: Exception) {
+      Log.e(TAG, "Failed to apply app icon $targetKey", err)
+      false
+    } finally {
+      pendingIconKey = null
     }
-    pendingIconKey = null
   }
 
   private fun currentIconKey(context: Context): String {
@@ -132,6 +176,7 @@ class ForzaAppIconModule : Module() {
     ComponentName(context.packageName, context.packageName + ICON_ALIASES.getValue(key))
 
   companion object {
+    private const val TAG = "ForzaAppIconModule"
     private const val DEFAULT_ICON = "vermilion"
 
     // Mirrors app/brand-icons.json (checked by app-icon.spec.ts).

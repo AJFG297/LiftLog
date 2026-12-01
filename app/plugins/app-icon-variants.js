@@ -50,7 +50,7 @@ function isLauncherFilter(filter) {
 }
 
 /**
- * Moves the launcher entry from MainActivity onto one alias per icon. Pure and idempotent: running it
+ * Moves the launcher entry from MainActivity onto one alias per icon in place. Idempotent: running it
  * twice gives the same manifest.
  */
 function applyIconAliases(manifest, iconCatalog = catalog) {
