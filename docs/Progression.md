@@ -171,12 +171,14 @@ Today keeps the assigned target visible even if you lift a different weight. Cha
 starting load, effort goal or planned sets in the routine starts a new baseline. Editing
 only the increase keeps the existing baseline.
 
-For a barbell, LiftLog checks the next load against your bar and plate settings. If your last
-two distinct increases attempted at the assigned load were both full-size jumps, and you
-completed both workouts with a set below the rep range, LiftLog can try a smaller plate
-increment. Once you attempt that smaller jump, the next earned increase returns to the
-planned size. Two new difficult full-size jumps can trigger another smaller step. Other
-equipment uses the increment you enter for the exercise.
+LiftLog uses the increment you enter. Once you configure the plates for your barbell in
+Settings → Bar and plates, it also checks whether you can load the next weight. If the
+displayed plates already match your gym, tap **Use these plates for adaptive training**. If your last
+two full-size jumps each led to a set below the rep range, LiftLog can try a smaller plate
+increment. It considers the first complete workout at each new load, even if you only logged
+part of the workout on your first try. Once you attempt that smaller jump, the next earned
+increase returns to the planned size. Two new difficult full-size jumps can earn another
+smaller step.
 
 The workout summary shows the assigned target, the full reps logged and the next target for
 that routine, even when a different routine is scheduled next. A reopened summary shows a next

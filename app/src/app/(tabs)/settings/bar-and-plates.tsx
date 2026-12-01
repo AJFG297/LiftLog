@@ -1,11 +1,12 @@
 import { SettingsPage } from '@/components/layout/settings-page';
+import { ActionButton } from '@/components/presentation/foundation/action-button';
 import { ListRow } from '@/components/presentation/foundation/list-row';
 import { SegmentedGroup } from '@/components/presentation/foundation/segmented-list';
 import { SegmentedListSelect } from '@/components/presentation/foundation/segmented-list-select';
 import { SegmentedListSwitch } from '@/components/presentation/foundation/segmented-list-switch';
 import { formatWeightText } from '@/components/presentation/foundation/weight-format';
 import { spacing } from '@/hooks/useAppTheme';
-import { BAR_WEIGHTS, PLATE_SIZES } from '@/models/plates';
+import { BAR_WEIGHTS, configuredPlates, PLATE_SIZES } from '@/models/plates';
 import { Weight } from '@/models/weight';
 import { useAppSelector } from '@/store';
 import { selectPreferredWeightUnit, setAvailablePlates, setBarWeight } from '@/store/settings';
@@ -24,9 +25,17 @@ export default function BarAndPlatesPage() {
     .sort((a, b) => a - b)
     .map((weight) => ({ value: weight, label: label(weight) }));
   const plates = availablePlates[unit];
+  const savePlates = (sizes: number[]) =>
+    dispatch(
+      setAvailablePlates({
+        ...availablePlates,
+        confirmedUnits: [...new Set([...(availablePlates.confirmedUnits ?? []), unit])],
+        [unit]: sizes,
+      }),
+    );
   const togglePlate = (plate: number, on: boolean) => {
     const next = on ? [...plates.filter((p) => p !== plate), plate] : plates.filter((p) => p !== plate);
-    dispatch(setAvailablePlates({ ...availablePlates, [unit]: next.sort((a, b) => b - a) }));
+    savePlates(next.sort((a, b) => b - a));
   };
 
   return (
@@ -64,6 +73,13 @@ export default function BarAndPlatesPage() {
           />
         ))}
       </SegmentedGroup>
+      {configuredPlates(availablePlates, unit) === undefined && (
+        <ActionButton
+          variant="secondary"
+          label={t('settings.available_plates.confirm')}
+          onPress={() => savePlates(plates)}
+        />
+      )}
     </SettingsPage>
   );
 }

@@ -39,7 +39,6 @@ function reconcileProgramSlots(previous: ProgramBlueprint | undefined, next: Pro
         (item) => item instanceof WeightedExerciseBlueprint && item.adaptiveProgression?.slotId === slotId,
       );
       if (!(old instanceof WeightedExerciseBlueprint)) return copyAdaptiveBlueprint(exercise);
-      if (old.adaptiveProgression?.baselineId !== exercise.adaptiveProgression.baselineId) return exercise;
       return reconcileAdaptiveBlueprint(old, exercise);
     });
     return exercises.some((exercise, index) => exercise !== routine.exercises[index])

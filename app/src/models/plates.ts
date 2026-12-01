@@ -1,5 +1,5 @@
 import BigNumber from 'bignumber.js';
-import type { PerUnit } from '@/models/weight';
+import type { LoadUnit, PerUnit } from '@/models/weight';
 
 export const DEFAULT_BAR_WEIGHT: PerUnit<number> = { kilograms: 20, pounds: 45 };
 
@@ -7,6 +7,19 @@ export const DEFAULT_PLATES: PerUnit<number[]> = {
   kilograms: [25, 20, 15, 10, 5, 2.5, 1.25],
   pounds: [45, 35, 25, 10, 5, 2.5],
 };
+
+export type PlateSettings = PerUnit<number[]> & { confirmedUnits?: LoadUnit[] };
+
+export function configuredPlates(settings: PlateSettings, unit: LoadUnit): number[] | undefined {
+  const sizes = settings[unit];
+  const defaults = DEFAULT_PLATES[unit];
+  // Older preferences stored both lists together, even when only one unit was edited.
+  return settings.confirmedUnits?.includes(unit) ||
+    sizes.length !== defaults.length ||
+    sizes.some((n) => !defaults.includes(n))
+    ? sizes
+    : undefined;
+}
 
 /** Every plate size the settings screen offers to switch on, heaviest first. */
 export const PLATE_SIZES: PerUnit<number[]> = {

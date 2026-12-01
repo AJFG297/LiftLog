@@ -1,6 +1,7 @@
 import { DayOfWeek, Instant } from '@js-joda/core';
 import { match, P } from 'ts-pattern';
 import type { ExerciseId } from '@/models/blueprint-models';
+import type { PlateSettings } from '@/models/plates';
 import type { PerUnit } from '@/models/weight';
 import { PROGRESS_TABS, type ProgressTab } from '@/store/stats/progress-tab';
 
@@ -109,6 +110,18 @@ export const isBarWeight = (value: unknown): value is number =>
 
 export const isPlateList = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every((plate) => typeof plate === 'number' && Number.isFinite(plate) && plate > 0);
+
+export const plateSettingsCodec: Codec<PlateSettings> = {
+  deserialize(raw) {
+    const plates = perUnitCodec(isPlateList).deserialize(raw);
+    if (!plates || !raw) return undefined;
+    const { confirmedUnits } = JSON.parse(raw) as { confirmedUnits?: unknown };
+    return Array.isArray(confirmedUnits) && confirmedUnits.every((unit) => unit === 'kilograms' || unit === 'pounds')
+      ? { ...plates, confirmedUnits }
+      : plates;
+  },
+  serialize: (value) => JSON.stringify(value),
+};
 
 /** A list of exercise ids as a JSON array, in its order. Anything else reads as absent. */
 export const exerciseIdListCodec: Codec<ExerciseId[]> = {

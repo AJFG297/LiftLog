@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ProgramBlueprint, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { RecordedWeightedExercise, Session } from '@/models/session-models';
 import { openAdaptiveExercise } from '@/models/session-models/adaptive-progression';
+import { withAddedSet } from '@/models/session-models/set-entry';
 import { buildProgressHistory } from './progress-history';
 import { previewVolumeEdit, trainingReview } from './training-review';
 import { day, kg } from './__test__/progress-fixtures';
@@ -55,6 +56,26 @@ describe('Training review in the active program', () => {
     const one = workout(1, [10, 9, 7]);
     expect(review([one])).toEqual({ enabled: true, lifts: [] });
     expect(review([one, workout(2, [10, 8, 7]), workout(3, [8])]).lifts).toEqual([]);
+  });
+  it('keeps the previous two planned attempts when only an added set was logged', () => {
+    const opening = openAdaptiveExercise(lift, [], 'kilograms')!;
+    const added = withAddedSet({ exercise: opening, drafts: {} }, 'kilograms').exercise;
+    const extraOnly = added.withRepCount(3, 10, OffsetDateTime.parse('2026-03-03T10:00:00Z'));
+    const third = workout(3, []).with({ recordedExercises: [extraOnly] });
+    const { lifts } = review([workout(1, [10, 9, 7]), workout(2, [10, 9, 7]), third]);
+    expect(lifts[0]).toMatchObject({ kind: 'miss', afterDate: day(3, 2) });
+    expect(opening.previousPerformanceIn([extraOnly])).toBeUndefined();
+  });
+  it('reviews a straight-set exercise that prescribes a final set to failure', () => {
+    const mixed = lift.with({
+      plannedSets: lift.plannedSets.map((set, i) => (i === 2 ? { ...set, kind: 'failure' } : set)),
+    });
+    const planned = routine.withExercise(0, mixed);
+    const result = review(
+      [workout(1, [10, 9, 7], mixed, planned), workout(2, [10, 9, 6], mixed, planned)],
+      program.withSessions([planned]),
+    );
+    expect(result.lifts[0]).toMatchObject({ kind: 'miss', before: [10, 9, 7], after: [10, 9, 6] });
   });
   it('excludes a different load, slot, baseline, routine, or older period', () => {
     const one = workout(1, [10, 9, 7]);

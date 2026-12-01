@@ -1,6 +1,6 @@
 import { openAdaptiveExercise } from './adaptive-progression';
 import BigNumber from 'bignumber.js';
-import { platesFor } from '@/models/plates';
+import { configuredPlates, platesFor, type PlateSettings } from '@/models/plates';
 import { equipmentClassOf } from '@/models/equipment';
 import type { ExerciseDescriptor } from '@/models/exercise-models';
 import {
@@ -40,7 +40,7 @@ export interface CarryOver extends CarryOverOptions {
 
 export interface CarryOverOptions {
   adaptiveHistory?: AdaptiveHistory;
-  availablePlates?: PerUnit<number[]>;
+  availablePlates?: PlateSettings;
   barWeight?: PerUnit<number>;
   catalog?: Readonly<Record<string, ExerciseDescriptor>>;
   excludeWorkoutId?: string;
@@ -97,7 +97,10 @@ export function nextRecordedExercise(
     const history = (rows ?? []).filter((row) => row.workoutId !== options.excludeWorkoutId);
     const equipment = equipmentClassOf(options.catalog?.[blueprint.exerciseId]?.equipment ?? null);
     const loadUnit = config.increment.unit;
-    const plates = equipment === 'barbell' && loadUnit !== 'nil' ? options.availablePlates?.[loadUnit] : undefined;
+    const plates =
+      equipment === 'barbell' && loadUnit !== 'nil' && options.availablePlates
+        ? configuredPlates(options.availablePlates, loadUnit)
+        : undefined;
     const bar = loadUnit === 'nil' ? undefined : options.barWeight?.[loadUnit];
     // The equipment catalog's keypad steps are defaults. Only configured plates establish a smaller loadable step.
     const constraints =

@@ -4,9 +4,17 @@ import { SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-
 import { PotentialSet, RecordedSet, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { makeWeightedBlueprint } from '@/models/session-models/__test__/helpers';
 import { Rpe } from '@/models/session-models/rpe';
+import { openAdaptiveExercise } from '@/models/session-models/adaptive-progression';
+import { sessionWithExerciseEdited } from '@/models/session-models/carry-over';
 import { withSetKind } from '@/models/session-models/set-entry';
 import { Weight } from '@/models/weight';
-import { DetailSetRow, routineFromSession, sessionSetRows, uniqueRoutineName } from '@/models/workout-detail';
+import {
+  DetailSetRow,
+  repeatBlueprint,
+  routineFromSession,
+  sessionSetRows,
+  uniqueRoutineName,
+} from '@/models/workout-detail';
 import { RecordLedger, sessionRecords } from '@/store/stats/personal-records';
 import { SessionService } from '@/services/session-service';
 
@@ -146,6 +154,24 @@ describe('routineFromSession', () => {
 
     expect(routine.exercises.map((x) => x.name)).toEqual(['Bench Press', 'Cable Fly']);
   });
+});
+
+it('compares edited targets to the opening assignment when repeating an older saved workout', () => {
+  const planned = bench.with({
+    adaptiveProgression: { slotId: 'bench', baselineId: 'original', startingWeight: kg(60), increment: kg(5) },
+  });
+  const json = openAdaptiveExercise(planned, [], 'kilograms')!.toJSON();
+  delete json.adaptiveAssignment!.plannedWorkingSetIds;
+  const session = workout('legacy', 23, [RecordedWeightedExercise.fromJSON(json)]);
+  const repeated = (s: Session) => repeatBlueprint(s).exercises[0] as WeightedExerciseBlueprint;
+  expect(repeated(session).adaptiveProgression).toEqual(planned.adaptiveProgression);
+  for (const edit of [planned.withSets(2), planned.with({ repsConfig: { type: 'fixed', reps: 6 } })]) {
+    const changed = sessionWithExerciseEdited(session, 0, edit, { latest: {}, unit: 'kilograms' });
+    const again = repeated(changed);
+    expect(again.plannedSets).toEqual(edit.plannedSets);
+    expect(again.adaptiveProgression!.baselineId).not.toBe('original');
+    expect(again.adaptiveProgression!.slotId).toBe('bench');
+  }
 });
 
 describe('SessionService.repeatSession', () => {

@@ -92,6 +92,8 @@ export const workoutExercisesSchema = sqliteTable(
     // cache is the latest of each, which the index below finds without walking the history.
     lineage: text().notNull().default(''),
     adaptiveBaseline: text('adaptive_baseline'),
+    adaptiveJumpLoad: text('adaptive_jump_load'),
+    adaptiveCompleteLoad: text('adaptive_complete_load'),
     adaptiveHistoryTimeMs: integer('adaptive_history_time_ms'),
     adaptiveAssignment: text('adaptive_assignment', { mode: 'json' }).$type<
       NonNullable<RecordedWeightedExerciseJSON['adaptiveAssignment']>
@@ -108,6 +110,12 @@ export const workoutExercisesSchema = sqliteTable(
     index('workout_exercise_adaptive')
       .on(table.adaptiveBaseline, table.adaptiveHistoryTimeMs)
       .where(sql`${table.adaptiveBaseline} is not null`),
+    index('workout_exercise_jump')
+      .on(table.adaptiveBaseline, table.adaptiveHistoryTimeMs)
+      .where(sql`${table.adaptiveJumpLoad} is not null`),
+    index('workout_exercise_complete_load')
+      .on(table.adaptiveBaseline, table.adaptiveCompleteLoad, table.adaptiveHistoryTimeMs)
+      .where(sql`${table.adaptiveCompleteLoad} is not null`),
     index('workout_exercise_lineage').on(table.lineage, table.latestTimeMs),
   ],
 );

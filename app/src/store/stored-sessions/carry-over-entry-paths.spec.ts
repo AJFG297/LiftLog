@@ -1,3 +1,4 @@
+import { DEFAULT_PLATES } from '@/models/plates';
 import { act, renderHook } from '@testing-library/react';
 import { useSessionExerciseDraft } from '@/components/smart/session-exercise-draft';
 import type { ExerciseEntry } from '@/store/stored-sessions/exercise-entry';
@@ -1151,7 +1152,34 @@ describe('adaptive workouts through SQLite', () => {
     expect(weighted(await service.repeatSession(finished)).adaptiveAssignment).toEqual(
       weighted(start()).adaptiveAssignment,
     );
+    const added = withAddedSet({ exercise: logged, drafts: {} }, 'kilograms').exercise;
+    const amended = finished.withExercise(0, added);
+    await app.workoutRepository.put(amended);
+    const repeat = weighted(await service.repeatSession(amended));
+    expect(repeat.adaptiveAssignment).toMatchObject({
+      reason: 'starting',
+      slotId: 'lunge-slot',
+      weight: new Weight(60, 'kilograms'),
+    });
+    expect(repeat.adaptiveAssignment!.plannedSetIds).toHaveLength(4);
+    expect(repeat.adaptiveAssignment!.baselineId).not.toBe('lunge-baseline');
+    expect(added.adaptiveAssignment).toEqual(logged.adaptiveAssignment);
     app.store.dispatch(setBuiltInExercises({ Lunge: { ...stubDescriptor('Lunge'), equipment: 'barbell' } }));
+    const microplateRoutine = routine.with({
+      exercises: [
+        plan.with({ adaptiveProgression: { ...plan.adaptiveProgression!, increment: new Weight(1, 'kilograms') } }),
+      ],
+    });
+    const microplate = () =>
+      weighted(service.hydrateSessionFromBlueprint(microplateRoutine, selectLatestExercises(app.getState())))
+        .adaptiveAssignment;
+    expect(microplate()).toMatchObject({ reason: 'increase', weight: new Weight(61, 'kilograms') });
+    app.store.dispatch(setAvailablePlates({ ...DEFAULT_PLATES, confirmedUnits: ['kilograms'] }));
+    expect(microplate()?.reason).toBe('equipmentLimit');
+    app.store.dispatch(setAvailablePlates({ kilograms: [20, 10, 5, 2.5, 2], pounds: [] }));
+    expect(weighted(start()).adaptiveAssignment?.reason).toBe('increase');
+    app.store.dispatch(setAvailablePlates({ kilograms: [], pounds: [] }));
+    expect(weighted(start()).adaptiveAssignment?.reason).toBe('equipmentLimit');
     app.store.dispatch(setAvailablePlates({ kilograms: [10], pounds: [10] }));
     expect(weighted(start()).adaptiveAssignment).toMatchObject({
       reason: 'equipmentLimit',

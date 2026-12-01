@@ -239,3 +239,40 @@ it('preserves adaptive identity on rename and step edits and isolates independen
   store.dispatch(savePlan({ programId: 'copy', programBlueprint: program() }));
   expect(adaptive(store.getState().program.savedPrograms['copy']!.sessions[0]!).slotId).not.toBe(first.slotId);
 });
+
+it('matches normalized unlinked movements and rechecks slot eligibility across a baseline change', () => {
+  const store = makeStore();
+  const saved = () => store.getState().program.savedPrograms[PLAN_A]!.sessions[0]!;
+  const save = (exercise: WeightedExerciseBlueprint) => {
+    store.dispatch(
+      setProgramSession({ programId: PLAN_A, sessionIndex: 0, sessionBlueprint: saved().withExercise(0, exercise) }),
+    );
+    return saved().exercises[0] as WeightedExerciseBlueprint;
+  };
+  const enabled = save(
+    makeWeightedBlueprint({ name: 'Bench Press' }).with({
+      adaptiveProgression: {
+        slotId: 'enable',
+        baselineId: 'start',
+        startingWeight: new Weight(60, 'kilograms'),
+        increment: new Weight(5, 'kilograms'),
+      },
+    }),
+  );
+  const config = enabled.adaptiveProgression!;
+  expect(save(enabled.with({ name: 'bench presses' })).adaptiveProgression).toEqual(config);
+  const squat = save(enabled.with({ name: 'Squat', adaptiveProgression: { ...config, baselineId: 'edited' } }));
+  expect(squat.adaptiveProgression!.slotId).not.toBe(config.slotId);
+  expect(squat.adaptiveProgression!.baselineId).not.toBe(config.baselineId);
+  const linked = save(squat.with({ exerciseId: 'catalog-squat' }));
+  expect(linked.adaptiveProgression).toEqual(squat.adaptiveProgression);
+  expect(save(linked.with({ name: 'Back Squat' })).adaptiveProgression).toEqual(linked.adaptiveProgression);
+  expect(
+    save(
+      linked.with({
+        resistance: 'bodyweight',
+        adaptiveProgression: { ...linked.adaptiveProgression!, baselineId: 'other' },
+      }),
+    ).adaptiveProgression,
+  ).toBeUndefined();
+});

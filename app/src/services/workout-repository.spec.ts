@@ -120,6 +120,13 @@ describe('WorkoutRepository', () => {
     );
     await repository.putMany(ignored);
     await repository.putMany(workouts);
+    // Earlier app versions indexed workouts even after their resistance changed during the session.
+    const unloaded = workouts[0].with({ id: 'legacy-unloaded' });
+    await repository.put(unloaded);
+    await Promise.resolve(
+      db.run(sql`update workout_exercise set blueprint = json_set(blueprint, '$.resistance', 'none')
+      where workout_id = ${unloaded.id} and position = 0`),
+    );
     await repository.setActive(workouts[13]);
     const history = await repository.adaptiveHistory(['baseline']);
     expect(history['baseline']?.map((row) => row.workoutId)).toEqual([
@@ -133,6 +140,69 @@ describe('WorkoutRepository', () => {
     expect(history['baseline']?.[0]?.exercise.getSet(0).plannedSetId).toBe(
       exercise.adaptiveAssignment!.plannedSetIds[0],
     );
+  });
+
+  it('retains the first complete result of each distinct jump across plateaus, imports and corrections', async () => {
+    const kg = (n: number) => new Weight(n, 'kilograms');
+    const plan = makeWeightedBlueprint({ sets: 3 }).with({
+      adaptiveProgression: { slotId: 's', baselineId: 'b', startingWeight: kg(60), increment: kg(5) },
+    });
+    const opened = openAdaptiveExercise(plan, [], 'kilograms')!;
+    const workouts: Session[] = [];
+    function record(load: number, jump: boolean, reps: number[]) {
+      const time = OffsetDateTime.parse('2026-03-01T10:00:00Z').plusDays(workouts.length);
+      const assigned = opened.with({
+        adaptiveAssignment: {
+          ...opened.adaptiveAssignment!,
+          weight: kg(load),
+          reason: jump ? 'increase' : 'buildReps',
+          appliedIncrement: jump ? kg(5) : undefined,
+        },
+      });
+      const logged = reps.reduce(
+        (exercise, count, i) => exercise.withWeight(i, kg(load), 'thisSet').withRepCount(i, count, time),
+        assigned,
+      );
+      const workout = makeSession([plan], time.toLocalDate()).withExercise(0, logged);
+      workouts.push(workout);
+      return workout;
+    }
+    const outcomes: Session[] = [];
+    for (const load of [65, 70]) {
+      record(load, true, [7, 7]);
+      for (let i = 0; i < 13; i++) record(load, false, [7]);
+      outcomes.push(record(load, false, [7, 7, 6]));
+      for (let i = 0; i < 14; i++) record(load, false, [10, 10, 10]);
+    }
+    await repository.prepareImport(workouts).write();
+    async function decision() {
+      const rows = (await repository.adaptiveHistory(['b'])).b!;
+      expect(rows.length).toBeLessThanOrEqual(16);
+      return openAdaptiveExercise(
+        plan,
+        rows.map((row) => row.exercise),
+        'kilograms',
+        { quantum: kg(2.5) },
+      )!.adaptiveAssignment;
+    }
+    expect(await decision()).toMatchObject({ reason: 'smallerIncrease', weight: kg(72.5) });
+    await db.update(workoutExercisesSchema).set({ adaptiveCompleteLoad: null, adaptiveJumpLoad: null });
+    await repository.backfillAdaptiveEvidence();
+    expect(await decision()).toMatchObject({ reason: 'smallerIncrease' });
+    const first = outcomes[0]!;
+    const exercise = first.recordedExercises[0] as RecordedWeightedExercise;
+    const time = exercise.getSet(0).set!.completionDateTime;
+    await repository.put(
+      first.withExercise(
+        0,
+        [0, 1, 2].reduce((ex, i) => ex.withRepCount(i, 10, time), exercise),
+      ),
+    );
+    expect(await decision()).toMatchObject({ reason: 'increase' });
+    await repository.put(first);
+    expect(await decision()).toMatchObject({ reason: 'smallerIncrease' });
+    await repository.delete(first.id);
+    expect(await decision()).toMatchObject({ reason: 'increase' });
   });
 
   it('replaces the session table with the workout tables on a fresh install', async () => {

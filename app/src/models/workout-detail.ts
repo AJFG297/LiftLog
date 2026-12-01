@@ -34,17 +34,30 @@ export function repeatBlueprint(session: Session): SessionBlueprint {
   return routine.with({
     exercises: routine.exercises.map((planned, index) => {
       const recorded = session.recordedExercises[index];
-      return planned instanceof WeightedExerciseBlueprint && recorded instanceof RecordedWeightedExercise
-        ? reconcileAdaptiveBlueprint(
-            planned,
-            planned.with({
-              plannedSets: recorded.potentialSets.map((slot) => ({
-                reps: slot.target,
-                kind: slot.kind === 'warmup' ? 'working' : slot.kind,
-              })),
+      if (!(planned instanceof WeightedExerciseBlueprint) || !(recorded instanceof RecordedWeightedExercise)) {
+        return planned;
+      }
+      const issued = recorded.adaptiveAssignment;
+      // Workout edits also update the session blueprint. The assignment still describes the sets at opening.
+      const original = issued
+        ? planned.with({
+            plannedSets: issued.plannedSetIds.map((id, i) => {
+              const workingIds = issued.plannedWorkingSetIds;
+              const legacyKind = planned.plannedSets[i]?.kind ?? 'working';
+              const issuedKind = workingIds?.includes(id) ? 'working' : 'failure';
+              return { reps: issued.reps, kind: workingIds ? issuedKind : legacyKind };
             }),
-          )
+          })
         : planned;
+      return reconcileAdaptiveBlueprint(
+        original,
+        planned.with({
+          plannedSets: recorded.potentialSets.map((slot) => ({
+            reps: slot.target,
+            kind: slot.kind === 'warmup' ? 'working' : slot.kind,
+          })),
+        }),
+      );
     }),
   });
 }

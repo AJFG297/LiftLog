@@ -3,7 +3,35 @@ import { sameRoutine } from '@/models/routine-identity';
 import { RecordedCardioExercise, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { setKindHas } from '@/models/session-models/set-kind';
 import { todaysTarget } from '@/models/session-models/todays-target';
+import { ADAPTIVE_HISTORY_LIMIT, type AdaptiveHistory } from '@/models/session-models/carry-over';
+import {
+  qualifyingAdaptiveReps,
+  sameAdaptivePrescription,
+  type AdaptiveAssignment,
+} from '@/models/session-models/adaptive-progression';
 import { Weight } from '@/models/weight';
+
+export function adaptiveSummaryComparison(
+  history: AdaptiveHistory,
+  issued: AdaptiveAssignment,
+  workoutId: string,
+  isActive: boolean,
+) {
+  const recent = (history[issued.baselineId] ?? []).slice(0, ADAPTIVE_HISTORY_LIMIT);
+  const position = recent.findIndex((row) => row.workoutId === workoutId);
+  // While Finish commits, the newest published attempt can still be the one that issued this workout.
+  const followsNewest = !!issued.sourceWorkoutId && issued.sourceWorkoutId === recent[0]?.workoutId;
+  const older = position >= 0 ? recent.slice(position + 1) : followsNewest ? recent : [];
+  for (const { exercise } of older) {
+    if (!exercise.adaptiveAssignment || !sameAdaptivePrescription(issued, exercise.adaptiveAssignment)) continue;
+    const previousReps = qualifyingAdaptiveReps(exercise);
+    if (previousReps !== undefined) return { previousReps, historyMayBeTruncated: false };
+  }
+  return {
+    previousReps: undefined,
+    historyMayBeTruncated: !isActive && recent.length === ADAPTIVE_HISTORY_LIMIT && (position >= 0 || !followsNewest),
+  };
+}
 
 /** Only a prescription derived from this workout belongs on its summary. */
 export function adaptiveSummaryTarget(nextRoutine: Session | undefined, slotId: string, workoutId: string) {

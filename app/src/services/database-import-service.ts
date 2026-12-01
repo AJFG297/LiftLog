@@ -70,6 +70,11 @@ export class DatabaseImportService implements DatabaseImporter {
       await linkRoutineIds(this.db, this.workoutRepository);
     }
 
+    if (!dataMigrationsRun.includes('INDEX_ADAPTIVE_JUMP_EVIDENCE')) {
+      await this.workoutRepository.backfillAdaptiveEvidence();
+      await this.db.insert(dataMigrationsSchema).values({ id: 'INDEX_ADAPTIVE_JUMP_EVIDENCE' });
+    }
+
     console.info('Imported old data to DB in ' + (performance.now() - now) + 'ms');
   }
 }

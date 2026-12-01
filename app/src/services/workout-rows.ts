@@ -1,3 +1,4 @@
+import { adaptiveEvidenceKeys } from '@/models/session-models/adaptive-progression';
 import {
   cardioSetsSchema,
   warmupSetsSchema,
@@ -52,6 +53,8 @@ export const readColumns = {
     'latestTimeMs',
     'adaptiveBaseline',
     'adaptiveHistoryTimeMs',
+    'adaptiveJumpLoad',
+    'adaptiveCompleteLoad',
   ]),
   weightedSet: omitColumns(weightedSetsSchema, ['weightKg', 'effectiveWeightKg', 'completedAtMs']),
   warmupSet: getTableColumns(warmupSetsSchema),
@@ -91,16 +94,7 @@ export function toWorkoutRows(session: Session): WorkoutRows {
   session.recordedExercises.forEach((exercise, exercisePosition) => {
     const exerciseJson = json.recordedExercises[exercisePosition]!;
     const assignment = exerciseJson.type === 'RecordedWeightedExercise' ? exerciseJson.adaptiveAssignment : undefined;
-    const attempted =
-      assignment &&
-      exerciseJson.type === 'RecordedWeightedExercise' &&
-      exerciseJson.potentialSets.some(
-        (set) =>
-          set.set &&
-          set.plannedSetId &&
-          assignment.plannedSetIds.includes(set.plannedSetId) &&
-          (set.kind === 'working' || set.kind === 'failure'),
-      );
+    const attempted = assignment && exercise instanceof RecordedWeightedExercise && exercise.hasLoggedAdaptiveSet;
     exercises.push({
       workoutId,
       position: exercisePosition,
@@ -108,6 +102,9 @@ export function toWorkoutRows(session: Session): WorkoutRows {
       movementKey: exercise.movementKey(),
       progressionKey: exercise.progressionKey(),
       adaptiveAssignment: assignment ?? null,
+      ...(attempted && exercise instanceof RecordedWeightedExercise
+        ? adaptiveEvidenceKeys(exercise)
+        : { adaptiveJumpLoad: null, adaptiveCompleteLoad: null }),
       adaptiveBaseline: attempted ? assignment.baselineId : null,
       adaptiveHistoryTimeMs: attempted ? referenceTimeMs : null,
       lineage: lineages[exercisePosition]!,

@@ -1,7 +1,6 @@
 import { useProgressHistory } from '@/hooks/useProgressHistory';
 import { comparableAttempts } from '@/store/stats/progress-history';
-import { ADAPTIVE_HISTORY_LIMIT } from '@/models/session-models/carry-over';
-import { qualifyingAdaptiveReps, sameAdaptivePrescription } from '@/models/session-models/adaptive-progression';
+import { qualifyingAdaptiveReps } from '@/models/session-models/adaptive-progression';
 import { AdaptiveSummaryCard } from '@/components/presentation/summary/adaptive-summary-card';
 import { RecordedWeightedExercise } from '@/models/session-models';
 import FullHeightScrollView from '@/components/layout/full-height-scroll-view';
@@ -27,6 +26,7 @@ import { SharedSession } from '@/models/feed-models';
 import { SESSION_FEELS, SessionFeel, Session } from '@/models/session-models';
 import { shortFormatWeightUnit, Weight, WeightUnit } from '@/models/weight';
 import {
+  adaptiveSummaryComparison,
   adaptiveSummaryTarget,
   BestSetComparison,
   bestSetComparisons,
@@ -211,24 +211,17 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
     ? session.recordedExercises.flatMap((exercise) => {
         if (!(exercise instanceof RecordedWeightedExercise) || !exercise.adaptiveAssignment) return [];
         const issued = exercise.adaptiveAssignment;
-        const history = adaptiveHistory[issued.baselineId] ?? [];
-        const position = history.findIndex((a) => a.workoutId === session.id);
-        const previous = (position < 0 ? [] : history.slice(position + 1)).find(
-          (a) =>
-            a.exercise.adaptiveAssignment &&
-            sameAdaptivePrescription(issued, a.exercise.adaptiveAssignment) &&
-            qualifyingAdaptiveReps(a.exercise) !== undefined,
+        const { previousReps, historyMayBeTruncated } = adaptiveSummaryComparison(
+          adaptiveHistory,
+          issued,
+          session.id,
+          activeSessionId === session.id,
         );
         const currentReps = qualifyingAdaptiveReps(exercise);
-        const previousReps = previous && qualifyingAdaptiveReps(previous.exercise);
         const target = adaptiveSummaryTarget(next, issued.slotId, session.id);
         const actual = exercise.potentialSets
           .filter((s) => s.set && s.plannedSetId && issued.plannedSetIds.includes(s.plannedSetId))
           .map((s) => s.set!.repsCompleted);
-        const historyMayBeTruncated =
-          activeSessionId !== session.id &&
-          history.length >= ADAPTIVE_HISTORY_LIMIT &&
-          (position >= 0 || issued.sourceWorkoutId !== history[0]?.workoutId);
         return [{ exercise, issued, currentReps, previousReps, target, actual, historyMayBeTruncated }];
       })
     : [];

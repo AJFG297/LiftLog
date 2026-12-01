@@ -5,6 +5,7 @@ import {
   type ProgramBlueprint,
 } from '@/models/blueprint-models';
 import {
+  adaptiveEligible,
   qualifyingAdaptiveReps,
   sameAdaptivePrescription,
   type AdaptiveAssignment,
@@ -25,7 +26,7 @@ export function trainingAttempts(session: Session): TrainingAttempt[] {
   const routineId = session.blueprint.id;
   if (!routineId) return [];
   return session.recordedExercises.flatMap((exercise) => {
-    if (exercise.type !== 'RecordedWeightedExercise' || !exercise.isStarted) return [];
+    if (exercise.type !== 'RecordedWeightedExercise' || !exercise.hasLoggedAdaptiveSet) return [];
     const a = exercise.adaptiveAssignment;
     if (!a) return [];
     const complete = qualifyingAdaptiveReps(exercise) !== undefined;
@@ -102,7 +103,7 @@ export function trainingReview(
     if (!routine.id) return;
     for (const exercise of routine.exercises) {
       if (!(exercise instanceof WeightedExerciseBlueprint) || !exercise.adaptiveProgression) continue;
-      if (!exercise.plannedSets.every((set) => set.kind === 'working')) continue;
+      if (!adaptiveEligible(exercise)) continue;
       enabled = true;
       const { slotId, baselineId } = exercise.adaptiveProgression;
       const [older, newer] = recent.get(slotId) ?? [];

@@ -123,6 +123,11 @@ export class RecordedWeightedExercise {
     warmupSets: PotentialSet[] = [],
     readonly adaptiveAssignment?: AdaptiveAssignment,
   ) {
+    // Resistance applies to the whole exercise. Once changed, its sets can no longer attest
+    // to the external-load assignment, including in older saved workouts that retained the IDs.
+    if (adaptiveAssignment && blueprint.resistance !== 'external' && potentialSets.some((set) => set.plannedSetId)) {
+      this.potentialSets = potentialSets.map((set) => set.with({ plannedSetId: undefined }));
+    }
     this.warmupSets = warmupSets.every((s) => s.kind === 'warmup')
       ? warmupSets
       : warmupSets.map((s) => s.with({ kind: 'warmup' }));
@@ -255,7 +260,7 @@ export class RecordedWeightedExercise {
         (x) =>
           x.adaptiveAssignment?.slotId === assignment.slotId &&
           x.adaptiveAssignment.baselineId === assignment.baselineId &&
-          x.isStarted,
+          x.hasLoggedAdaptiveSet,
       );
     }
     const key = this.progressionKey();
@@ -488,6 +493,21 @@ export class RecordedWeightedExercise {
    */
   get isStarted() {
     return this.potentialSets.some((x) => x.set !== undefined);
+  }
+
+  get hasLoggedAdaptiveSet(): boolean {
+    const assignment = this.adaptiveAssignment;
+    return (
+      !!assignment &&
+      this.blueprint.resistance === 'external' &&
+      this.potentialSets.some(
+        (slot) =>
+          !!slot.set &&
+          !!slot.plannedSetId &&
+          assignment.plannedSetIds.includes(slot.plannedSetId) &&
+          (slot.kind === 'working' || slot.kind === 'failure'),
+      )
+    );
   }
 
   /** Whether any set is logged, a warm-up included: the workout is under way, and rest is owed. */

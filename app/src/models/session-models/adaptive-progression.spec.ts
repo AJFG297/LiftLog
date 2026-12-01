@@ -4,6 +4,7 @@ import { getPlanDiff } from '@/store/program/helpers';
 import { ProgramBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { Weight } from '@/models/weight';
 import type { RecordedWeightedExerciseJSON } from '@/models/storage/versions/latest';
+import { sessionWithExerciseEdited } from './carry-over';
 import { makeSession } from './__test__/helpers';
 import { RecordedWeightedExercise } from './recorded-weighted-exercise';
 import { withAddedSet, withSetKind, withSetRemoved, withSetRestored, withSetLogged, withSetToggled } from './set-entry';
@@ -127,6 +128,41 @@ describe('adaptive prescriptions', () => {
     expect(open([changed]).adaptiveAssignment!.reason).toBe('starting');
   });
 
+  it.each(['bodyweight', 'none'] as const)('detaches assigned sets after editing resistance to %s', (resistance) => {
+    const issued = open();
+    const session = makeSession([plan]).withExercise(0, issued);
+    const carry = { latest: {}, unit: 'kilograms' } as const;
+    const edited = sessionWithExerciseEdited(session, 0, plan.with({ resistance }), carry);
+    const done = log(edited.recordedExercises[0] as RecordedWeightedExercise, 12, 12, 12);
+    const reverted = sessionWithExerciseEdited(edited.withExercise(0, done), 0, plan, carry);
+    const legacy = log(issued, 12, 12, 12).toJSON();
+    legacy.blueprint.resistance = resistance;
+    for (const ex of [
+      done,
+      reverted.recordedExercises[0] as RecordedWeightedExercise,
+      RecordedWeightedExercise.fromJSON(legacy),
+    ]) {
+      expect(ex.adaptiveAssignment).toEqual(issued.adaptiveAssignment);
+      expect(ex.potentialSets.map((s) => s.set?.repsCompleted)).toEqual([12, 12, 12]);
+      expect(qualifyingAdaptiveReps(ex)).toBeUndefined();
+      expect(open([ex]).adaptiveAssignment!.reason).toBe('starting');
+    }
+  });
+
+  it('keeps logged sets without their assigned identity when the exercise editor swaps movements', () => {
+    const done = log(open(), 12);
+    const swapped = sessionWithExerciseEdited(
+      makeSession([plan]).withExercise(0, done),
+      0,
+      copyAdaptiveBlueprint(plan.with({ name: 'Row', exerciseId: 'row' })),
+      { latest: {}, unit: 'kilograms' },
+    ).recordedExercises[0] as RecordedWeightedExercise;
+    expect(swapped.getSet(0).set).toEqual(done.getSet(0).set);
+    expect(swapped.getSet(0).plannedSetId).toBeUndefined();
+    expect(swapped.getSet(1).plannedSetId).toBe(swapped.adaptiveAssignment!.plannedSetIds[1]);
+    expect(open([log(swapped, 12, 12, 12)], swapped.blueprint).adaptiveAssignment!.reason).toBe('partial');
+  });
+
   it('gates only an opted-in effort target and handles conflicting failure logs', () => {
     const effortPlan = plan.with({
       adaptiveProgression: { ...plan.adaptiveProgression!, targetRir: 1 },
@@ -218,6 +254,7 @@ describe('adaptive prescriptions', () => {
     }
     expect(next(kg(2.5)).adaptiveAssignment).toMatchObject({ reason: 'smallerIncrease', weight: kg(72.5) });
     expect(next().adaptiveAssignment).toMatchObject({ reason: 'increase', weight: kg(75) });
+    expect(exact((weight) => weight.equals(kg(75)))).toBe('increase');
     const trial = next(kg(2.5));
     history.unshift(log(trial, 12, 12, 12));
     expect(next(kg(2.5)).adaptiveAssignment).toMatchObject({ reason: 'increase', weight: kg(77.5) });

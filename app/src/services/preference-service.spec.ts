@@ -1,3 +1,4 @@
+import { configuredPlates, DEFAULT_PLATES } from '@/models/plates';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PreferenceService } from '@/services/preference-service';
 import { KeyValueStore } from '@/services/key-value-store';
@@ -254,6 +255,18 @@ describe('PreferenceService - bar weight and plates', () => {
       kilograms: [25, 20, 15, 10, 5, 2.5, 1.25],
       pounds: [45, 35, 25, 10, 5, 2.5],
     });
+  });
+
+  it('distinguishes confirmed plate sizes per unit, including a return to the factory list', async () => {
+    const { service } = makeService();
+    expect(configuredPlates(await service.getPreference('availablePlates'), 'kilograms')).toBeUndefined();
+    await service.setPreference('availablePlates', { ...DEFAULT_PLATES, confirmedUnits: ['kilograms'] });
+    const confirmed = await service.getPreference('availablePlates');
+    expect(configuredPlates(confirmed, 'kilograms')).toEqual(DEFAULT_PLATES.kilograms);
+    expect(configuredPlates(confirmed, 'pounds')).toBeUndefined();
+    const legacy = { ...DEFAULT_PLATES, kilograms: [] };
+    expect(configuredPlates(legacy, 'kilograms')).toEqual([]);
+    expect(configuredPlates(legacy, 'pounds')).toBeUndefined();
   });
 
   it('writes JSON and reads it back', async () => {

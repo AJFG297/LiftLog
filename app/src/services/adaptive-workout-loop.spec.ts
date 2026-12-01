@@ -8,7 +8,7 @@ import { RecordedWeightedExercise, type Session } from '@/models/session-models'
 import { createAdaptiveProgression } from '@/models/session-models/adaptive-progression';
 import { nextTimeOf } from '@/models/session-models/next-exercise';
 import { todaysTarget } from '@/models/session-models/todays-target';
-import { adaptiveSummaryTarget } from '@/models/workout-summary';
+import { adaptiveSummaryComparison, adaptiveSummaryTarget } from '@/models/workout-summary';
 import { findRoutine } from '@/models/routine-identity';
 import { Weight } from '@/models/weight';
 import type { RootState } from '@/store';
@@ -68,8 +68,18 @@ it('keeps the routine preview, rep progress and saved workout consistent through
   const points = history.exercises.get(bench.movementKey())!.points;
   expect(comparableAttempts(points)).toMatchObject({ previous: { reps: 33 }, current: { reps: 35 } });
 
+  const beforeFinish = await repository.adaptiveHistory(baselines);
   const earned = await logRoutine(heavy, 3, [12, 12, 12]);
   const { service, adaptiveHistory } = await serviceForHistory();
+  const earnedAssignment = firstLift(earned).adaptiveAssignment!;
+  expect(adaptiveSummaryComparison(beforeFinish, earnedAssignment, earned.id, true)).toEqual({
+    previousReps: 35,
+    historyMayBeTruncated: false,
+  });
+  expect(adaptiveSummaryComparison(adaptiveHistory, earnedAssignment, earned.id, false).previousReps).toBe(35);
+  expect(
+    adaptiveSummaryComparison(adaptiveHistory, firstLift(earlier).adaptiveAssignment!, earlier.id, false).previousReps,
+  ).toBe(33);
   const preview = (routine: SessionBlueprint) =>
     nextTimeOf([routine], bench.movementKey(), {}, 'kilograms', { adaptiveHistory })!.target;
   expect(preview(light).weight).toEqual(kg(42.5));
@@ -112,4 +122,17 @@ it('keeps the routine preview, rep progress and saved workout consistent through
   const updatedHistory = await repository.adaptiveHistory(baselines);
   const corrected = nextTimeOf([heavy], bench.movementKey(), {}, 'kilograms', { adaptiveHistory: updatedHistory });
   expect(corrected?.target.weight).toEqual(kg(60));
+
+  for (let day = 4; day < 17; day++) await logRoutine(heavy, day, [12, 12, 10]);
+  const recent = await repository.adaptiveHistory(baselines);
+  expect(adaptiveSummaryComparison(recent, earnedAssignment, earned.id, false)).toEqual({
+    previousReps: undefined,
+    historyMayBeTruncated: true,
+  });
+  const olderWorkouts = (await repository.finishedBetween(start, earned.date)).reverse();
+  const olderPoints = buildProgressHistory(olderWorkouts).exercises.get(bench.movementKey())!.points;
+  expect(comparableAttempts(olderPoints, earnedAssignment)).toMatchObject({
+    previous: { workoutId: earlier.id, reps: 35 },
+    current: { workoutId: earned.id, reps: 34 },
+  });
 });

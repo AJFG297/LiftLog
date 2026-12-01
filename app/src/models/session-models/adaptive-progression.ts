@@ -42,6 +42,11 @@ export function copyAdaptiveBlueprint(blueprint: WeightedExerciseBlueprint): Wei
     : blueprint;
 }
 
+// Resolving a legacy name to a catalog ID can change its key without changing the movement.
+function changedAdaptiveMovement(before: WeightedExerciseBlueprint, after: WeightedExerciseBlueprint): boolean {
+  return before.isLinked === after.isLinked && before.movementKey() !== after.movementKey();
+}
+
 export function reconcileAdaptiveBlueprint(
   before: WeightedExerciseBlueprint,
   after: WeightedExerciseBlueprint,
@@ -51,7 +56,7 @@ export function reconcileAdaptiveBlueprint(
   if (!config) return after;
   if (!adaptiveEligible(after)) return after.with({ adaptiveProgression: undefined });
   if (!previous || previous.slotId !== config.slotId) return after;
-  if (before.isLinked && after.isLinked && before.exerciseId !== after.exerciseId) return copyAdaptiveBlueprint(after);
+  if (changedAdaptiveMovement(before, after)) return copyAdaptiveBlueprint(after);
   if (previous.baselineId !== config.baselineId) return after;
   if (sharesAdaptiveBaseline(before, after)) return after;
   return after.with({ adaptiveProgression: { ...config, baselineId: uuid() } });
@@ -65,7 +70,7 @@ export function sharesAdaptiveBaseline(before: WeightedExerciseBlueprint, after:
     !!config &&
     previous.slotId === config.slotId &&
     previous.baselineId === config.baselineId &&
-    !(before.isLinked && after.isLinked && before.exerciseId !== after.exerciseId) &&
+    !changedAdaptiveMovement(before, after) &&
     before.resistance === after.resistance &&
     plannedSetsEqual(before.plannedSets, after.plannedSets) &&
     sameLoad(previous.startingWeight, config.startingWeight) &&
@@ -145,6 +150,22 @@ export function qualifyingAdaptiveReps(exercise: RecordedWeightedExercise): numb
   return result.complete && !result.differentLoad ? result.reps.reduce((a, b) => a + b, 0) : undefined;
 }
 
+/** Sparse lookup keys for the transition and its first complete assigned-load outcome. */
+export function adaptiveEvidenceKeys(exercise: RecordedWeightedExercise) {
+  const assignment = exercise.adaptiveAssignment;
+  if (assignment) {
+    const result = observe(exercise, assignment);
+    if (result.attempted && !result.differentLoad) {
+      const load = JSON.stringify(assignment.weight.toJSON());
+      return {
+        adaptiveJumpLoad: assignment.appliedIncrement ? load : null,
+        adaptiveCompleteLoad: result.complete ? load : null,
+      };
+    }
+  }
+  return { adaptiveJumpLoad: null, adaptiveCompleteLoad: null };
+}
+
 export interface AdaptiveEquipment {
   canLoad?: ((weight: Weight) => boolean) | undefined;
   quantum?: Weight | undefined;
@@ -215,18 +236,27 @@ function nextDecision(
     positiveLoad(quantum) &&
     increment.isGreaterThan(quantum) &&
     recentJumps.length === 2 &&
-    recentJumps.every((a) => a.complete && a.belowFloor && sameLoad(a.assignment.appliedIncrement!, increment));
-  const step = smaller ? quantum : increment;
-  const base = entryIn(last.assignment.weight, step.unit);
-  const proposed = base.plus(step);
-  if (
-    !validAdaptiveLoad(proposed, unit) ||
-    !entryIn(proposed, unit).isGreaterThan(entryIn(last.assignment.weight, unit))
-  )
-    return { reason: 'equipmentLimit' };
-  if ((maximum && proposed.isGreaterThan(maximum)) || (canLoad && !canLoad(proposed)))
-    return { reason: 'equipmentLimit' };
-  return { reason: smaller ? 'smallerIncrease' : 'increase', weight: proposed, appliedIncrement: step };
+    recentJumps.every((jump) => {
+      if (!sameLoad(jump.assignment.appliedIncrement!, increment)) return false;
+      // A partial log leaves the outcome open until the first complete attempt at the issued load.
+      for (let i = attempts.indexOf(jump); i >= 0; i--) {
+        const outcome = attempts[i]!;
+        if (!sameAdaptivePrescription(jump.assignment, outcome.assignment)) return false;
+        if (outcome.complete && !outcome.differentLoad) return outcome.belowFloor;
+      }
+      return false;
+    });
+  for (const step of smaller ? [quantum, increment] : [increment]) {
+    const proposed = entryIn(last.assignment.weight, step.unit).plus(step);
+    if (
+      !validAdaptiveLoad(proposed, unit) ||
+      !entryIn(proposed, unit).isGreaterThan(entryIn(last.assignment.weight, unit))
+    )
+      continue;
+    if ((maximum && proposed.isGreaterThan(maximum)) || (canLoad && !canLoad(proposed))) continue;
+    return { reason: step === increment ? 'increase' : 'smallerIncrease', weight: proposed, appliedIncrement: step };
+  }
+  return { reason: 'equipmentLimit' };
 }
 
 /** History and optional workout IDs are aligned and in descending workout order. */

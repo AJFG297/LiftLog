@@ -1,3 +1,4 @@
+import { adaptiveEvidenceKeys } from '@/models/session-models/adaptive-progression';
 import { ADAPTIVE_HISTORY_LIMIT, type AdaptiveHistory } from '@/models/session-models/carry-over';
 import { mapSessionExercises } from '@/models/map-exercise-blueprints';
 import type { ExerciseBlueprint } from '@/models/blueprint-models';
@@ -445,21 +446,75 @@ export class WorkoutRepository {
     });
   }
 
-  /** Newest twelve attempted prescriptions for each requested baseline, ordered by finished workout time. */
+  /** Rebuild derived columns for attempts written before the jump indexes existed. */
+  async backfillAdaptiveEvidence() {
+    await this.inOrder(async () => {
+      let cursor = 0;
+      for (;;) {
+        const refs = await Promise.resolve(
+          this.db.all<ExerciseRef & { rowId: number }>(sql`
+          select rowid as rowId, workout_id as workoutId, position from workout_exercise
+          where rowid > ${cursor} and adaptive_baseline is not null order by rowid limit 64
+        `),
+        );
+        if (!refs.length) break;
+        const exercises = await this.exercises(refs);
+        await writeAtomically(this.db, (tx) =>
+          refs.flatMap((ref) => {
+            const exercise = exercises.get(refKey(ref));
+            return exercise instanceof RecordedWeightedExercise
+              ? [
+                  tx
+                    .update(workoutExercisesSchema)
+                    .set(adaptiveEvidenceKeys(exercise))
+                    .where(sql`rowid = ${ref.rowId}`),
+                ]
+              : [];
+          }),
+        );
+        cursor = refs[refs.length - 1]!.rowId;
+      }
+    });
+  }
+
+  /** Twelve recent attempts plus the last two distinct jumps and their first complete outcomes. */
   adaptiveHistory(baselineIds: readonly string[]): Promise<AdaptiveHistory> {
     return this.inOrder(async () => {
       const groups = await Promise.all(
-        [...new Set(baselineIds)].map(async (id) => ({
-          id,
-          refs: await Promise.resolve(
+        [...new Set(baselineIds)].map(async (id) => {
+          const eligible = sql`e.adaptive_baseline = ${id} and w.active = 0
+            and coalesce(json_extract(e.blueprint, '$.resistance'), 'external') = 'external'`;
+          const rows = (index: SQL) => sql`select e.rowid as ref, e.adaptive_history_time_ms as time,
+              e.workout_id as workoutId, e.position, e.adaptive_jump_load as jumpLoad
+            from workout_exercise e ${index} join workout w on w.id = e.workout_id where ${eligible}`;
+          const newest = sql`order by time desc, workoutId, position`;
+          const recent = rows(sql`indexed by workout_exercise_adaptive`);
+          const jumps = sql`${rows(sql`indexed by workout_exercise_jump`)} and e.adaptive_jump_load is not null`;
+          const refs = await Promise.resolve(
             this.db.all<ExerciseRef>(sql`
-          select e.workout_id as workoutId, e.position from workout_exercise e
-          join workout w on w.id = e.workout_id
-          where e.adaptive_baseline = ${id} and w.active = 0
-          order by e.adaptive_history_time_ms desc, e.workout_id, e.position limit ${ADAPTIVE_HISTORY_LIMIT}
-        `),
-          ),
-        })),
+            with recent as (${recent} ${newest} limit ${ADAPTIVE_HISTORY_LIMIT}),
+            latest_jump as (${jumps} ${newest} limit 1),
+            previous_jump as (${jumps} and e.adaptive_jump_load != (select jumpLoad from latest_jump) ${newest} limit 1),
+            transitions as (select * from latest_jump union all select * from previous_jump),
+            outcomes as (
+              select (select e.rowid from workout_exercise e indexed by workout_exercise_complete_load
+                join workout w on w.id = e.workout_id
+                where ${eligible} and e.adaptive_complete_load = j.jumpLoad
+                  and e.adaptive_history_time_ms >= j.time
+                  and (e.adaptive_history_time_ms > j.time or e.workout_id < j.workoutId
+                    or (e.workout_id = j.workoutId and e.position <= j.position))
+                order by e.adaptive_history_time_ms, e.workout_id desc, e.position desc limit 1) as ref from transitions j
+            ),
+            evidence as (
+              select ref from recent union select ref from transitions union select ref from outcomes
+            )
+            select e.workout_id as workoutId, e.position from evidence
+            join workout_exercise e on e.rowid = evidence.ref
+            order by e.adaptive_history_time_ms desc, e.workout_id, e.position
+          `),
+          );
+          return { id, refs };
+        }),
       );
       const exercises = await this.exercises(groups.flatMap((group) => group.refs));
       return Object.fromEntries(
