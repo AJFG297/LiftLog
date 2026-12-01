@@ -30,7 +30,7 @@ function prebuildManifest(): Manifest {
                 {
                   action: [named('android.intent.action.VIEW')],
                   category: [named('android.intent.category.DEFAULT'), named('android.intent.category.BROWSABLE')],
-                  data: [{ $: { 'android:scheme': 'forza' } }, { $: { 'android:scheme': 'exp+liftlog' } }],
+                  data: [{ $: { 'android:scheme': 'forza' } }, { $: { 'android:scheme': 'exp+forza' } }],
                 },
                 {
                   action: [named('android.intent.action.VIEW')],

@@ -9,14 +9,13 @@
 // oxlint-disable-next-line typescript/no-unsafe-member-access
 const keepNativeVersionExpressions = process.env.GITHUB_ACTIONS === 'true';
 
-const projectId = '9afe290c-7b5c-40d9-b867-72c891d69c88';
+const projectId = 'aff35f4c-1bc7-4d67-b985-d952e0b0a201';
 
 /** @param {{ config: import('expo/config').ExpoConfig }} context */
 module.exports = ({ config }) => {
   const linked = {
     ...config,
     owner: 'ajfg297-org',
-    // Bound to app.json's `slug: "liftlog"` on expo.dev until renamed on expo.dev.
     extra: {
       ...config.extra,
       eas: {

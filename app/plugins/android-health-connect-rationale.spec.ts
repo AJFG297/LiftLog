@@ -9,7 +9,7 @@ const launcher = { action: [{ $: { 'android:name': 'android.intent.action.MAIN' 
 
 async function applyRationaleMod(manifest: AndroidManifest, afterExpoHealthConnect: boolean) {
   const projectRoot = process.cwd();
-  const base: ExportedConfig = { name: 'Forza', slug: 'liftlog' };
+  const base: ExportedConfig = { name: 'Forza', slug: 'forza' };
   const config: ExportedConfig = withStaticPlugin(
     afterExpoHealthConnect ? withStaticPlugin(base, { plugin: 'expo-health-connect', projectRoot }) : base,
     { plugin: './plugins/android-health-connect-rationale.js', projectRoot },

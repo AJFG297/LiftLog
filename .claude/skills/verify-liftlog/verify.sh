@@ -72,8 +72,8 @@ set_target() { # set_target <avd> <emu port> <metro port>
   EMU_PORT="$2"
   METRO_PORT="$3"
   SERIAL="emulator-$EMU_PORT"
-  # Follows expo.slug in app/app.json ("liftlog"), which stays bound to the EAS project until renamed on expo.dev.
-  DEV_URL="exp+liftlog://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A$METRO_PORT"
+  # Follows expo.slug in app/app.json ("forza").
+  DEV_URL="exp+forza://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A$METRO_PORT"
 }
 
 # Sets SLOT, AVD, EMU_PORT, METRO_PORT, SERIAL and DEV_URL for slot <n>: what the slot recorded at `up`, or

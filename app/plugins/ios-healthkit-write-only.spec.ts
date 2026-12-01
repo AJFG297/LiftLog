@@ -11,7 +11,7 @@ it('removes the HealthKit read description after the upstream plugin adds it', a
   expect(plugins[healthKitIndex + 1]).toBe('./plugins/ios-healthkit-write-only.js');
 
   const projectRoot = process.cwd();
-  const base: ExportedConfig = { name: 'Forza', slug: 'liftlog', _internal: { projectRoot } };
+  const base: ExportedConfig = { name: 'Forza', slug: 'forza', _internal: { projectRoot } };
   const upstream: ExportedConfig = withStaticPlugin(base, {
     plugin: ['@kingstinct/react-native-healthkit', { NSHealthShareUsageDescription: false }],
     projectRoot,
