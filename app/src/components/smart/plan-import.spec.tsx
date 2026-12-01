@@ -297,7 +297,7 @@ describe('share deep-link handoff', () => {
     if (canGoBack) {
       expect(ui.router.back).toHaveBeenCalledOnce();
     } else {
-      expect(ui.router.replace).toHaveBeenCalledExactlyOnceWith('/(tabs)');
+      expect(ui.router.replace).toHaveBeenCalledExactlyOnceWith('/');
     }
 
     ui.pathname = canGoBack ? '/routine-exercise-editor' : '/';
