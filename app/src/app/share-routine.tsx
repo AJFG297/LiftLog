@@ -22,7 +22,7 @@ export function ShareRoutineRoute() {
   const params = useLocalSearchParams<{ id?: string }>();
   const [target] = useState(() => ({ id: params.id, payload: getRoutineShareTarget(params.id) }));
   useOnDismiss(() => clearRoutineShareTarget(target.id));
-  return target.payload ? <ShareRoutineSheet payload={target.payload} /> : <Redirect href="/(tabs)" />;
+  return target.payload ? <ShareRoutineSheet payload={target.payload} /> : <Redirect href="/" />;
 }
 
 export default ShareRoutineRoute;

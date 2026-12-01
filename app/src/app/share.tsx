@@ -21,7 +21,7 @@ export function ReceiveShare() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/(tabs)');
+      router.replace('/');
     }
   }, [d, dispatch, isFocused, router]);
 

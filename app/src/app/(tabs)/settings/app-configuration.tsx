@@ -1,6 +1,8 @@
 import ThemeChooser from '@/components/presentation/foundation/editors/theme-chooser';
 import { RootState, useAppSelector } from '@/store';
+import { isAppIconSupported } from '~/modules/native-lib/src/ForzaAppIconModule';
 import {
+  setAppIcon,
   setColorSchemeSeed,
   setKeepScreenAwakeDuringWorkout,
   setNotesExpandedByDefault,
@@ -98,6 +100,9 @@ export default function AppConfigurationPage() {
         setTrueBlack={(b) => dispatch(setTrueBlackDarkTheme(b))}
         themeMode={settings.themeMode}
         setThemeMode={(m) => dispatch(setThemeMode(m))}
+        appIcon={settings.appIcon}
+        appIconSupported={isAppIconSupported()}
+        onUpdateAppIcon={(icon) => dispatch(setAppIcon(icon))}
       />
 
       <SegmentedGroup>

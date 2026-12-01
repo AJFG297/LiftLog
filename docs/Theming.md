@@ -70,6 +70,26 @@ tokens by `paperSchemeFromTokens`, so old screens get the new palette. A few thi
   rings. `faint` would be too light.
 - New code reads `tokens`, not `colors`.
 
+## App icon
+
+You → App configuration → App icon offers nine launcher icons: the seven accent presets plus Obsidian
+and Paper. It is separate from the accent, so the app and its icon can differ.
+
+- **One list.** `app/brand-icons.json` holds each icon's key, background, mark colour, Android alias and
+  iOS icon name. `scripts/generate-brand-assets.mjs` draws the PNGs into `app/assets/app-icons/`,
+  `plugins/app-icon-variants.js` turns them into native resources at prebuild, and
+  `ForzaAppIconModule.kt` / `.swift` restate the key map. `app-icon.spec.ts` fails if any of them drift.
+- **Android** switches launcher `<activity-alias>`es of MainActivity; only the default is enabled in the
+  manifest. MainActivity keeps its deep-link, file and Health Connect filters. Changing an alias can drop
+  the app's task, so the module waits until the user leaves Forza to apply it (hence the row's note).
+- **iOS** uses alternate icons (`setAlternateIconName`), and the system shows its own confirmation alert.
+- **The OS is the source of truth.** The `appIcon` setting isn't stored: it's read from the launcher on
+  start, and a declined or failed change resets it to what the launcher shows. Builds without the native
+  module (web, older binaries) hide the row.
+
+To add an icon, add it to `brand-icons.json`, both native maps, `APP_ICON_KEYS` and a label, then run
+`node scripts/generate-brand-assets.mjs` from `app/` and make a new build.
+
 ## expo-ui hosts
 
 `colors.seedColor` feeds expo-ui `Host`s (see the `expo-ui-migration` skill). On Android it's the accent

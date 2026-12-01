@@ -52,4 +52,4 @@ jobs:
             -scheme Forza \
             -sdk iphonesimulator \
             -configuration Debug \
-            -destination 'platform=iOS Simulator,name=iPhone 17'
+            -destination 'generic/platform=iOS Simulator'

@@ -9,6 +9,7 @@ on:
       - backend/**
       - .github/**
       - tests/**
+      - global.json
 
 permissions:
   contents: read

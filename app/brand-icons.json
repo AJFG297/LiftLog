@@ -1,0 +1,68 @@
+{
+  "defaultKey": "vermilion",
+  "variants": [
+    {
+      "key": "vermilion",
+      "background": "#C2451E",
+      "foreground": "#F5F4F0",
+      "androidAlias": ".MainActivityIconVermilion",
+      "iosIconName": null
+    },
+    {
+      "key": "forest",
+      "background": "#2E6B3F",
+      "foreground": "#F5F4F0",
+      "androidAlias": ".MainActivityIconForest",
+      "iosIconName": "AppIconForest"
+    },
+    {
+      "key": "blue",
+      "background": "#2F5BD3",
+      "foreground": "#F5F4F0",
+      "androidAlias": ".MainActivityIconBlue",
+      "iosIconName": "AppIconBlue"
+    },
+    {
+      "key": "violet",
+      "background": "#6D4AD8",
+      "foreground": "#F5F4F0",
+      "androidAlias": ".MainActivityIconViolet",
+      "iosIconName": "AppIconViolet"
+    },
+    {
+      "key": "rose",
+      "background": "#C2366B",
+      "foreground": "#F5F4F0",
+      "androidAlias": ".MainActivityIconRose",
+      "iosIconName": "AppIconRose"
+    },
+    {
+      "key": "teal",
+      "background": "#0F7A7A",
+      "foreground": "#F5F4F0",
+      "androidAlias": ".MainActivityIconTeal",
+      "iosIconName": "AppIconTeal"
+    },
+    {
+      "key": "amber",
+      "background": "#A86A00",
+      "foreground": "#F5F4F0",
+      "androidAlias": ".MainActivityIconAmber",
+      "iosIconName": "AppIconAmber"
+    },
+    {
+      "key": "obsidian",
+      "background": "#17160F",
+      "foreground": "#F5F4F0",
+      "androidAlias": ".MainActivityIconObsidian",
+      "iosIconName": "AppIconObsidian"
+    },
+    {
+      "key": "paper",
+      "background": "#F5F4F0",
+      "foreground": "#C2451E",
+      "androidAlias": ".MainActivityIconPaper",
+      "iosIconName": "AppIconPaper"
+    }
+  ]
+}

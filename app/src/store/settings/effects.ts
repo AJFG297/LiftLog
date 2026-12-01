@@ -2,6 +2,7 @@ import { RemoteData } from '@/models/remote';
 import { AddEffectFn } from '@/store/store';
 import {
   initializeSettingsStateSlice,
+  setAppIcon,
   setExportToHealthAggregator,
   setIsHydrated,
   setLastBackup,
@@ -49,7 +50,7 @@ async function hydrateGenericPreferences(
 export function applySettingsEffects(addEffect: AddEffectFn) {
   addEffect(
     initializeSettingsStateSlice,
-    async (_, { cancelActiveListeners, dispatch, extra: { preferenceService, logger } }) => {
+    async (_, { cancelActiveListeners, dispatch, extra: { preferenceService, appIconService, logger } }) => {
       const start = performance.now();
       cancelActiveListeners();
 
@@ -57,6 +58,13 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
 
       // Bespoke hydration: sync read, composite keys, and composed values.
       dispatch(setPreferredLanguage(preferenceService.getPreferredLanguage()));
+      try {
+        if (appIconService.isSupported()) {
+          dispatch(setAppIcon(appIconService.getIcon()));
+        }
+      } catch (err) {
+        logger.error('Failed to read the app icon', err);
+      }
 
       const [lastSuccessfulRemoteBackupHash, lastBackupTime, lastBackupBackendId] = await Promise.all([
         preferenceService.getLastSuccessfulRemoteBackupHash(),
@@ -146,6 +154,51 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
       }
     },
   );
+
+  // The launcher is the source of truth. Requests are serialized so an older failure cannot
+  // overwrite a newer selection; only the latest request reconciles Redux back to the launcher.
+  let appIconQueue = Promise.resolve();
+  let latestAppIconRequest = 0;
+
+  addEffect(setAppIcon, async (action, { stateAfterReduce, getState, dispatch, extra: { appIconService, logger } }) => {
+    if (!stateAfterReduce.settings.isHydrated) {
+      return;
+    }
+    const requestId = ++latestAppIconRequest;
+    let reconcileTo: typeof action.payload | null = null;
+    const run = async () => {
+      if (requestId !== latestAppIconRequest) {
+        return;
+      }
+      if (!appIconService.isSupported()) {
+        const actual = appIconService.getIcon();
+        if (getState().settings.appIcon !== actual) {
+          reconcileTo = actual;
+        }
+        return;
+      }
+      if (action.payload === appIconService.getIcon()) {
+        return;
+      }
+      try {
+        await appIconService.setIcon(action.payload);
+      } catch (err) {
+        logger.error('Failed to change the app icon', err);
+      }
+      if (requestId === latestAppIconRequest) {
+        const actual = appIconService.getIcon();
+        if (getState().settings.appIcon !== actual) {
+          reconcileTo = actual;
+        }
+      }
+    };
+    const pending = appIconQueue.then(run, run);
+    appIconQueue = pending;
+    await pending;
+    if (reconcileTo !== null && requestId === latestAppIconRequest && getState().settings.appIcon !== reconcileTo) {
+      dispatch(setAppIcon(reconcileTo));
+    }
+  });
 
   addEffect(setProToken, async (action, { stateAfterReduce, extra: { preferenceService } }) => {
     if (stateAfterReduce.settings.isHydrated) {

@@ -4,6 +4,7 @@ import { DEFAULT_BAR_WEIGHT, DEFAULT_PLATES } from '@/models/plates';
 import type { PerUnit } from '@/models/weight';
 import { RemoteData } from '@/models/remote';
 import { DayOfWeek, Instant } from '@js-joda/core';
+import { AppIconKey, DEFAULT_APP_ICON } from '@/models/app-icon';
 import type { ProgressTab } from '@/store/stats/progress-tab';
 import { ActionCreatorWithPreparedPayload, createAction, UnknownAction } from '@reduxjs/toolkit';
 import {
@@ -114,6 +115,9 @@ export const preferenceRegistry = {
     persist: false,
     hydrate: 'manual',
   }),
+
+  // The OS owns it: read from the launcher on start, written back through AppIconService, never stored.
+  appIcon: pref<AppIconKey>({ default: DEFAULT_APP_ICON, persist: false, hydrate: 'manual' }),
 
   backupIncludeFeedAccount: pref({ default: false, codec: boolCodec }),
 
