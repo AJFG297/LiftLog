@@ -90,10 +90,11 @@ Nothing to configure. It works as soon as the server is running. See [FeedProces
 | --------------------- | ------------------------------------------ | --------------------- |
 | `Auth__ApiKey`        | `X-API-Key: <value>`                       | `/backup`, AI planner |
 | `Auth__ForwardAuth`   | whatever `UserHeader` names                | `/backup`, AI planner |
-| `Auth__PurchaseToken` | `Authorization: Bearer RevenueCat <token>` | AI planner            |
 
-`Auth__PurchaseToken` verifies App Store / Play Store purchases through RevenueCat, which a
-self-hosted deployment has no way to issue - so **a shared API key is the one you want**:
+Forza no longer sends RevenueCat purchase tokens. For a self-hosted AI planner, use an API key
+or forward auth. Add the server as a custom backend in **You → Backends**, configure the required
+request headers, and assign it to the AI planner. The built-in `EXPO_PUBLIC_BACKEND_URL` backend
+has no editable headers in the app.
 
 ```yaml
 Auth__ApiKey__Value: some-long-random-key

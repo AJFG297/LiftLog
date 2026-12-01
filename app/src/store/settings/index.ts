@@ -82,7 +82,6 @@ export const {
   setShowFeed,
   setRestNotifications,
   setRestTimersEnabled,
-  setCrashReportsEnabled,
   setWelcomeWizardCompleted,
   setBackupIncludeFeedAccount,
   setLastBackup,

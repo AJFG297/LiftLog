@@ -89,6 +89,8 @@ work to find the docs relevant to your area, and update it whenever you add, rem
 
 - [PrivacyPolicy.md](./PrivacyPolicy.md) - local workout storage, Health Connect and Apple Health write-only
   export, data sent by optional features, and how to contact the maintainers about privacy.
+- [delete-account.html](../site/delete-account.html) - the public feed account deletion instructions
+  for people who have Forza installed or have already uninstalled it.
 
 ## Running it yourself
 

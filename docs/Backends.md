@@ -48,7 +48,10 @@ screen.
 
 ### AI planner
 
-The AI planner uses the headers configured for its assigned backend.
+Forza sends the headers configured for the AI planner's assigned backend. The app no longer sends
+RevenueCat purchase tokens. If your self-hosted planner uses `X-API-Key` or forward auth, add the
+server as a custom backend in **You → Backends**, set the required headers, and assign it to the AI
+planner. The built-in `EXPO_PUBLIC_BACKEND_URL` backend has no editable headers in the app.
 
 ### Feed - moving it destroys your account
 

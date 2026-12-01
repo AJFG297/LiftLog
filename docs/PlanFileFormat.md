@@ -13,8 +13,9 @@ routine. **Send file** exports a routine as a one-routine `.forzaplan` program. 
 one-routine file, the preview offers **Add to my plans** and, when there is an active program,
 **Add to {program name}**. The second action adds just the routine and offers **Undo**.
 
-You can also scan the QR code, open a `forza://share` link (legacy `liftlog://share` links still open), or copy a message containing the link
-and use **Routines → Import a plan → Paste share link**. QR codes and links carry compressed plan data
+You can scan the QR code or tap a `forza://share` link. To open a legacy `liftlog://share` link,
+copy the link and go to **Routines → Import a plan → Paste share link**. You can paste a message
+containing either kind of share link. QR codes and links carry compressed plan data
 on the device. They leave out local routine and exercise IDs, and the receiver resolves exercise names
 against its own library. The `.forzaplan` option remains available for larger programs.
 

@@ -52,7 +52,6 @@ const booleanPrefs: BoolPref[] = [
   { key: 'showFeed', default: true },
   { key: 'restNotifications', default: true },
   { key: 'restTimersEnabled', default: true },
-  { key: 'crashReportsEnabled', default: true },
   { key: 'welcomeWizardCompleted', default: false },
   { key: 'notesExpandedByDefault', default: true },
   { key: 'keepScreenAwakeDuringWorkout', default: true },
