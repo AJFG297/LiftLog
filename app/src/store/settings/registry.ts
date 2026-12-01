@@ -108,14 +108,6 @@ export const preferenceRegistry = {
     sync: true,
   }),
 
-  // Write-back is a no-op in __DEV__; hydration carries the RevenueCat migration.
-  proToken: pref<string | undefined>({
-    default: undefined,
-    codec: stringCodec,
-    persist: false,
-    hydrate: 'manual',
-  }),
-
   // The OS owns it: read from the launcher on start, written back through AppIconService, never stored.
   appIcon: pref<AppIconKey>({ default: DEFAULT_APP_ICON, persist: false, hydrate: 'manual' }),
 

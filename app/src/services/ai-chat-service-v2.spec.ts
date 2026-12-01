@@ -5,15 +5,13 @@ import { RootState } from '@/store';
 import { HubConnection, HubConnectionState } from '@microsoft/signalr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('react-native-purchases', () => ({ default: { syncPurchases: () => Promise.resolve() } }));
-
 const backendA: Backend = { id: 'a', name: 'A', url: 'https://a.example.com', kind: 'liftlog', headers: [] };
 const backendB: Backend = { id: 'b', name: 'B', url: 'https://b.example.com', kind: 'liftlog', headers: [] };
 
 function stateWith(assignedId: string, backends: Backend[] = [backendA, backendB]): RootState {
   return {
     backends: { backends, assignments: { aiPlanner: assignedId }, isHydrated: true },
-    settings: { proToken: undefined, preferredWeightUnit: 'kilograms' },
+    settings: { preferredWeightUnit: 'kilograms' },
   } as unknown as RootState;
 }
 

@@ -1,8 +1,6 @@
 {
   "ai.planner.subtitle": "Usa l'IA per generare piani di allenamento in base ai tuoi obiettivi",
   "ai.restart_chat.button": "Riavvia chat",
-  "ai.upgrade_to_pro.button": "Aggiorna alla versione Pro",
-  "ai.upgrade_to_pro.explanation": "Questo sblocchera il pianificatore AI, che genererà un piano di allenamento personalizzato per te e i tuoi obiettivi. <br> Consiste in un singolo acquisto di:",
   "backup.api_key.label": "Chiave API",
   "backup.automatic_remote.subtitle": "Invia i backup ad un server remoto. Per utenti avanzati",
   "backup.automatic_remote.title": "Backup remoti automatici",
@@ -149,7 +147,6 @@
   "generic.undo.button": "Annulla",
   "generic.unlock.button": "Sblocca",
   "generic.update.button": "Aggiorna",
-  "generic.upgrade.button": "Aggiorna",
   "generic.yes.button": "Si",
   "muscles.arms.label": "Braccia",
   "muscles.back.label": "Schiena",

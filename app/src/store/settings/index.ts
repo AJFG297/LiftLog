@@ -88,7 +88,6 @@ export const {
   setLastBackup,
   setColorSchemeSeed,
   setFirstDayOfWeek,
-  setProToken,
   setPlansSortOrder,
   setProgressTab,
   setPinnedLifts,
