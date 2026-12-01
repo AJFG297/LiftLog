@@ -328,11 +328,14 @@ describe('parsePlanImport from a plan file', () => {
     LocalDate.of(2026, 10, 1),
   );
 
-  it.each([{ name: 'Shared plan.liftlogplan' }, {}])('still imports a .liftlogplan (%j)', (file) => {
-    const result = parsePlanImport({ ...file, bytes: serializeProgramBlueprint(plan) });
+  it.each([{ name: 'Shared plan.forzaplan' }, { name: 'Shared plan.liftlogplan' }, {}])(
+    'imports .forzaplan, legacy .liftlogplan, and unnamed plan files (%j)',
+    (file) => {
+      const result = parsePlanImport({ ...file, bytes: serializeProgramBlueprint(plan) });
 
-    expect(result.ok && result.blueprint.toJSON()).toEqual(plan.toJSON());
-  });
+      expect(result.ok && result.blueprint.toJSON()).toEqual(plan.toJSON());
+    },
+  );
 
   it('keeps the plan file messages for a file that is not a plan', () => {
     expect(parsePlanImport({ name: 'notes.txt', bytes: strToU8('hello') })).toMatchObject({

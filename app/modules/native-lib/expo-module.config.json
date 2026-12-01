@@ -1,9 +1,9 @@
 {
   "platforms": ["apple", "android"],
   "apple": {
-    "modules": ["LiftLogHapticsModule", "ReactNativeFileSystemModule", "ForzaAppIconModule"]
+    "modules": ["ForzaHapticsModule", "ReactNativeFileSystemModule", "ForzaAppIconModule"]
   },
   "android": {
-    "modules": ["expo.modules.nativelib.LiftLogHapticsModule", "expo.modules.nativelib.ForzaAppIconModule"]
+    "modules": ["expo.modules.nativelib.ForzaHapticsModule", "expo.modules.nativelib.ForzaAppIconModule"]
   }
 }

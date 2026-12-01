@@ -26,5 +26,9 @@
       "description": "How hard the set felt, 6-10 in half steps. Lives on the slot rather than the recorded set so it can be picked before the set is logged."
     }
   },
-  "required": ["target", "kind", "weight"]
+  "required": [
+    "target",
+    "kind",
+    "weight"
+  ]
 }

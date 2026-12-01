@@ -1,4 +1,4 @@
-appId: com.ajfg297.liftlog
+appId: com.ajfg297.forza
 ---
 # From Home: starts ROUTINE from the Up next card, failing if the plan offers a different one next.
 - tapOn: 'Home'

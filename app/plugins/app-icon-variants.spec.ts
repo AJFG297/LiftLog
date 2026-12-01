@@ -30,12 +30,12 @@ function prebuildManifest(): Manifest {
                 {
                   action: [named('android.intent.action.VIEW')],
                   category: [named('android.intent.category.DEFAULT'), named('android.intent.category.BROWSABLE')],
-                  data: [{ $: { 'android:scheme': 'liftlog' } }, { $: { 'android:scheme': 'exp+liftlog' } }],
+                  data: [{ $: { 'android:scheme': 'forza' } }, { $: { 'android:scheme': 'exp+liftlog' } }],
                 },
                 {
                   action: [named('android.intent.action.VIEW')],
                   category: [named('android.intent.category.DEFAULT')],
-                  data: [{ $: { 'android:scheme': 'content', 'android:pathPattern': '.*\\.liftlogplan' } }],
+                  data: [{ $: { 'android:scheme': 'content', 'android:pathPattern': '.*\\.forzaplan' } }],
                 },
                 { action: [named('androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE')] },
               ],

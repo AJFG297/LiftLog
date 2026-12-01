@@ -67,7 +67,7 @@ jobs:
       - name: Put keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > liftlog.keystore
+        run: echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > forza.keystore
         working-directory: ./app/android/app
 
       - uses: mlilback/build-number@81a5eb0abae9b77d036138284ba1094d49acbc32 # v1
@@ -85,8 +85,8 @@ jobs:
           BUILD_NUMBER: ${{ steps.buildNumber.outputs.build-number }}
         run: ./gradlew bundleRelease
           -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
-          -PANDROID_UPLOAD_STORE_FILE=liftlog.keystore
-          -PANDROID_UPLOAD_KEY_ALIAS=liftlog
+          -PANDROID_UPLOAD_STORE_FILE=forza.keystore
+          -PANDROID_UPLOAD_KEY_ALIAS=forza
           "-PDISPLAY_VERSION=$DISPLAY_VERSION"
           "-PBUILD_NUMBER=$BUILD_NUMBER"
         working-directory: ./app/android
@@ -108,7 +108,7 @@ jobs:
       - name: Upload Android Release to Play Store
         uses: r0adkll/upload-google-play@935ef9c68bb393a8e6116b1575626a7f5be3a7fb # v1.1.3
         with:
-          packageName: com.limajuice.liftlog
+          packageName: com.ajfg297.forza
           releaseFiles: app/android/app/build/outputs/bundle/release/app-release.aab
           track: internal
           status: completed
@@ -123,8 +123,8 @@ jobs:
           BUILD_NUMBER: ${{ steps.buildNumber.outputs.build-number }}
         run: ./gradlew assembleRelease
           -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
-          -PANDROID_UPLOAD_STORE_FILE=liftlog.keystore
-          -PANDROID_UPLOAD_KEY_ALIAS=liftlog
+          -PANDROID_UPLOAD_STORE_FILE=forza.keystore
+          -PANDROID_UPLOAD_KEY_ALIAS=forza
           "-PDISPLAY_VERSION=$DISPLAY_VERSION"
           "-PBUILD_NUMBER=$BUILD_NUMBER"
         working-directory: ./app/android

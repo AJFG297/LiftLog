@@ -383,7 +383,7 @@
   "plan.import.button": "Importa",
   "plan.import.choose_file.button": "Scegli file",
   "plan.import.error.message": "Quel file non è un piano di allenamento valido.",
-  "plan.import.explanation": "I piani sono condivisi come file .liftlogplan. Aprine uno dal tuo dispositivo per aggiungerlo ai tuoi piani, o usa un assistente AI per costruire un piano per te.",
+  "plan.import.explanation": "I piani sono condivisi come file .forzaplan. Aprine uno dal tuo dispositivo per aggiungerlo ai tuoi piani, o usa un assistente AI per costruire un piano per te.",
   "plan.import.save.button": "Aggiungi ai miei piani",
   "plan.import.title": "Importa piano",
   "plan.new.button": "Nuovo piano",

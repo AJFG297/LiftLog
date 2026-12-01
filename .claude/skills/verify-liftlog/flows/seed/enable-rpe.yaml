@@ -1,4 +1,4 @@
-appId: com.ajfg297.liftlog
+appId: com.ajfg297.forza
 ---
 # You -> App configuration -> Log RPE on, so working sets get an RPE chip row on the number pad.
 - tapOn: 'You'

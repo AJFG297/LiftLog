@@ -18,7 +18,10 @@
           "type": "string"
         }
       },
-      "required": ["name", "notes"]
+      "required": [
+        "name",
+        "notes"
+      ]
     },
     "recordedExercises": {
       "type": "array",
@@ -33,5 +36,11 @@
       "$ref": "./Weight.json"
     }
   },
-  "required": ["blueprint", "date", "id", "recordedExercises", "version"]
+  "required": [
+    "blueprint",
+    "date",
+    "id",
+    "recordedExercises",
+    "version"
+  ]
 }

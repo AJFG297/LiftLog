@@ -1,4 +1,4 @@
-appId: com.ajfg297.liftlog
+appId: com.ajfg297.forza
 ---
 # From Home: moves the newest workout DAYS_AGO days into the past in All history's editor. A workout just
 # finished is dated today, the newest date, so it is the first card in All history.

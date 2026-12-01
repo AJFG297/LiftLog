@@ -1,9 +1,9 @@
 import ExpoModulesCore
 import UIKit
 
-public class LiftLogHapticsModule: Module {
+public class ForzaHapticsModule: Module {
   public func definition() -> ModuleDefinition {
-    Name("LiftLogHaptics")
+    Name("ForzaHaptics")
 
     AsyncFunction("triggerClickHaptic") { () -> Void in
       let generator = UIImpactFeedbackGenerator(style: .heavy)

@@ -25,5 +25,10 @@
       "$ref": "./Duration.json"
     }
   },
-  "required": ["type", "workout", "totalWeightLifted", "workoutDuration"]
+  "required": [
+    "type",
+    "workout",
+    "totalWeightLifted",
+    "workoutDuration"
+  ]
 }

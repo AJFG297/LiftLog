@@ -13,7 +13,7 @@ export function addExportBackupEffects(addEffect: AddEffectFn) {
       .replaceAll('T', '_')
       .replaceAll('-', '');
     await fileExportService.exportBytes(
-      `export.liftlogbackup.${now}.sqlite.gz`,
+      `export.forzabackup.${now}.sqlite.gz`,
       await getBackupBytes({ includeFeed, expoDb }),
       'application/octet-stream',
     );

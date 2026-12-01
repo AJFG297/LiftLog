@@ -94,7 +94,7 @@ if (!version) {
 }
 
 // Write notes to a temp file
-const tmpFile = join(tmpdir(), `liftlog-release-notes-${version}.md`);
+const tmpFile = join(tmpdir(), `forza-release-notes-${version}.md`);
 writeFileSync(tmpFile, notes.stdout);
 
 console.log("Created temp file " + tmpFile + ". Opening..");
@@ -112,7 +112,7 @@ console.log("Generating app store release notes...");
 const generatedStoreNotes = await generateStoreNotes(rawNotes);
 
 // Write store notes to a temp file for editing
-const storeNotesFile = join(tmpdir(), `liftlog-store-notes-${version}.txt`);
+const storeNotesFile = join(tmpdir(), `forza-store-notes-${version}.txt`);
 writeFileSync(storeNotesFile, generatedStoreNotes);
 
 console.log("Opening store notes for editing...");
