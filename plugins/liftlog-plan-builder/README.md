@@ -1,6 +1,6 @@
 # Forza Plan Builder
 
-A Claude skill that builds Forza workout plans. Describe the training you want - "a 4-day upper/lower split for an intermediate lifter, dumbbells only" - and it writes a `.liftlogplan` file you can import into the app.
+A Claude skill that builds Forza workout plans. Describe the training you want - "a 4-day upper/lower split for an intermediate lifter, dumbbells only" - and it writes a `.forzaplan` file you can import into the app.
 
 The plan is validated against Forza's own schema before you get it, so it will import cleanly.
 
@@ -33,7 +33,7 @@ When it's done, get the file onto your phone (AirDrop, email, or Files) and tap 
 
 ## Editing a plan you already have
 
-You don't have to describe your current plan - send it. In Forza, open **Plans**, tap the `⋮` next to the plan and choose **Export to file**; the share sheet lets you save it to Files/Drive or mail it to yourself. Hand that `.liftlogplan` to Claude along with what you want changed, and you get the same plan back with the change made.
+You don't have to describe your current plan - send it. In Forza, open **Plans**, tap the `⋮` next to the plan and choose **Export to file**; the share sheet lets you save it to Files/Drive or mail it to yourself. Hand that `.forzaplan` to Claude along with what you want changed, and you get the same plan back with the change made.
 
 Importing the result adds a _new_ plan rather than overwriting the old one, so delete the original once the replacement is in. Your workout history is stored separately and isn't affected.
 

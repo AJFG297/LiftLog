@@ -87,19 +87,44 @@ read it. Publish a fix on top instead.
 
 ## Make a build
 
-The Forza rebrand changes the native display name, launcher and splash assets, and link associations.
-Install the signed Forza build over the existing app to keep workouts. Future updates can target the
-Forza build's native runtime.
+Cutting the Android application ID from `com.ajfg297.liftlog` to `com.ajfg297.forza` installs Forza
+side by side with older `com.ajfg297.liftlog` preview builds. Move an existing phone over once
+without losing history:
+
+1. In the older `com.ajfg297.liftlog` app, open **You → Export, backup, and restore** and save a
+   backup file.
+2. Install the signed `com.ajfg297.forza` build side by side.
+3. Open Forza, restore that backup file, and verify your workouts.
+4. Uninstall the older `com.ajfg297.liftlog` app.
 
 ```bash
 npx eas-cli build --platform android --profile preview
 ```
 
-It takes 15 to 45 minutes and ends with an install link. Open it on each phone and install over the
-existing app. Never uninstall first: that deletes the workouts. EAS keeps the signing key, so every
-`preview` build installs over the last one. Builds from the `preview` profile listen on the `preview`
-channel and target `arm64-v8a` only (for modern physical Android phones, keeping the APK much smaller
-than a universal build; `development` builds keep emulator architectures like `x86_64`).
+It takes 15 to 45 minutes and ends with an install link. Every subsequent `com.ajfg297.forza` build
+keeps the EAS signing key and installs over the last Forza build. Never uninstall Forza first, because
+that deletes on-device workouts. Builds from the `preview` profile listen on the `preview` channel
+and target `arm64-v8a` only (for modern physical Android phones, keeping the APK much smaller than a
+universal build; `development` builds keep emulator architectures like `x86_64`).
+
+### Google Play Internal Testing
+
+Use the `production` EAS profile to build and upload the signed Android App Bundle (`.aab`) for
+`com.ajfg297.forza`:
+
+```bash
+npx eas-cli build --platform android --profile production
+```
+
+The `production` profile listens on the `production` channel, builds an `.aab` targeting `arm64-v8a`
+and `armeabi-v7a`, and increments remote `versionCode` values automatically via
+`appVersionSource: "remote"` and `autoIncrement: true` in `app/eas.json`. Upload the first `.aab`
+manually in Google Play Console to create the listing. For later releases, submit directly to the
+`internal` track:
+
+```bash
+npx eas-cli submit --platform android --profile production
+```
 
 ### Prompt older preview installs in the app
 

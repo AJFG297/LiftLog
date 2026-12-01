@@ -48,7 +48,7 @@ screen.
 
 ### AI planner
 
-The built-in planner requires Pro. A self-hosted planner uses the credentials configured for its backend.
+The AI planner uses the headers configured for its assigned backend.
 
 ### Feed - moving it destroys your account
 
@@ -61,5 +61,5 @@ Changing the feed backend:
 The app confirms before doing any of this. If the old server cannot be reached the switch still goes
 through, and your data will be deleted off the old server after it expires.
 
-Share links use the `liftlog://` scheme. Recipients need Forza installed and the same feed backend
+Share links use the `forza://` scheme. Recipients need Forza installed and the same feed backend
 as the sender.
