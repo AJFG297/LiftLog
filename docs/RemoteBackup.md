@@ -23,7 +23,7 @@ Then assign it to your remote backend.
 
 ## The backup protocol
 
-The endpoint which is being hit should simply accept a `POST` request where the body will be the raw bytes of a `liftlogbackup.gz` file. It MUST NOT decompress the gzipped data, the Forza app only understands gzipped files.
+The endpoint which is being hit should simply accept a `POST` request where the body will be the raw bytes of a `forzabackup.sqlite.gz` file (legacy `.liftlogbackup` files also restore). It MUST NOT decompress the gzipped data, the Forza app only understands gzipped files.
 
 An example implementation which stores the backups as files on disk can be found [here](../examples/remote-backup/LiftLog.BackupServer/). Note that this server requires a reverse proxy for HTTPS termination.
 
@@ -36,7 +36,7 @@ sent with your normal auth headers, so it checks the address, the credentials an
 uploading your database.
 
 Honour it if you can: authenticate the request as usual, then answer `200` and store nothing. A server
-that ignores the header stores an empty `liftlogbackup.gz`, which is harmless but untidy. Our backend
+that ignores the header stores an empty `forzabackup.sqlite.gz`, which is harmless but untidy. Our backend
 and both reference implementations do this.
 
 ## AWS Lambda S3 Deployable Backup Server

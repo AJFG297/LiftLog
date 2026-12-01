@@ -43,11 +43,11 @@ Using this identity, the client can create a `SHARE_URL`. This url consists of 2
 An example share url could look like this (note this is non functional):
 
 ```
-liftlog://feed/share?id=aDf00f&name=Bob
+forza://feed/share?id=aDf00f&name=Bob
 ```
 
 The structure of the url being:
-`liftlog://feed/share?id=USER_ID&name=Name`
+`forza://feed/share?id=USER_ID&name=Name`
 
 The link opens Forza on a device with the app installed. Both users must use the same feed backend. The app parses out the 2 parameters and displays a message asking if they would like to request to subscribe to the feed. The public key of the client will be fetched with the specified UserID. Note the follower must also have an identity setup prior to making the request. If they accept they create an `InboxMessage` (of type `FollowRequest`) payload consisting of:
 

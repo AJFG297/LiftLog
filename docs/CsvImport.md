@@ -1,20 +1,20 @@
 # Import from other apps
 
-You can bring workout history from another app into LiftLog by importing a CSV export. Imported
-workouts are added to History. Nothing already in LiftLog is deleted or overwritten.
+You can bring workout history from another app into Forza by importing a CSV export. Imported
+workouts are added to History. Nothing already in Forza is deleted or overwritten.
 
-This is not the same as [plaintext export](./PlaintextExport.md). LiftLog’s own CSV and JSON
+This is not the same as [plaintext export](./PlaintextExport.md). Forza's own CSV and JSON
 exports cannot be imported back in.
 
 ## How to import
 
 1. In the other app, export your workout history as a CSV (see [Supported formats](#supported-formats)
    for what the file should look like).
-2. In LiftLog, go to **You → Export, backup, and restore → Import from other apps**.
+2. In Forza, go to **You → Export, backup, and restore → Import from other apps**.
 3. Choose the matching **Format**, tap **Import**, and pick the file.
 
 After a successful import, the workouts show up in History. If every workout in the file is already
-there, LiftLog tells you nothing new was added.
+there, Forza tells you nothing new was added.
 
 ## What to expect
 
@@ -46,7 +46,7 @@ and **Reps**. A typical FitNotes CSV export also includes Category, Distance, Di
 Comment.
 
 - All sets on the same calendar day become one workout. 
-- Weight units come from the file when present; otherwise LiftLog uses your app unit preference.
+- Weight units come from the file when present; otherwise Forza uses your app unit preference.
 - **Imported:** date, exercise name, weight, weight unit, reps, comment.
 - **Not imported:** category, distance, and time (cardio). Those columns can still be in the file.
 
@@ -61,12 +61,12 @@ is taken from those headers.
 
 - Each date plus workout letter (A or B) is a separate session, so A and B on the same day stay
   separate.
-- The workout name in the file becomes the session name in LiftLog.
+- The workout name in the file becomes the session name in Forza.
 - Sets with empty or **0 reps** are skipped (StrongLifts uses 0 for unused slots and failed sets).
 
 | Imported | Not imported |
 |----------|----------------|
-| Date | Program name (not linked to a LiftLog plan) |
+| Date | Program name (not linked to a Forza plan) |
 | Workout name → session name | Sets×Reps / Sets×Time summaries |
 | Exercise name | Top set, e1RM, total reps/volume |
 | Set reps + weight (per Set N columns) | Duration, start/end time |

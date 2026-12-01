@@ -119,7 +119,7 @@ Leaving `UserHeader` unset disables the whole scheme.
 
 ### Remote backup
 
-Accepts a `POST /backup` of a `.liftlogbackup.gz` body, authenticated with an `X-API-Key` header
+Accepts a `POST /backup` of a `.forzabackup.sqlite.gz` body, authenticated with an `X-API-Key` header
 (see [Authentication](#authentication)). See
 [RemoteBackup.md](./RemoteBackup.md) for the app-side settings.
 Backups can be stored in different locations:

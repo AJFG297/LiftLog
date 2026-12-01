@@ -5,7 +5,7 @@ The redesign's own primitives (ADR-0002, [redesign plan](./plans/redesign.md) ph
 [Theming.md](./Theming.md)), and look the same on iOS and Android. Reach for these before building a
 control of your own on a redesigned screen.
 
-To see them all, in light and dark and with any accent, open `liftlog://dev/components` in a dev build. The
+To see them all, in light and dark and with any accent, open `forza://dev/components` in a dev build. The
 screen isn't linked from the app. Its theme controls change the real theme settings.
 
 ## What there is
