@@ -119,6 +119,8 @@ work to find the docs relevant to your area, and update it whenever you add, rem
 
 ## Plans
 
+- [plans/progression-and-progress.md](./plans/progression-and-progress.md) - the proposed workout
+  loop, routine-specific targets, comparable progress, and the first preset's acceptance cases.
 - [plans/agent-friendly-architecture.md](./plans/agent-friendly-architecture.md) - approved transaction,
   import and workout-entry ownership boundaries, their contracts, verification and rollback.
 - [plans/agent-friendly-architecture-evidence.md](./plans/agent-friendly-architecture-evidence.md) - the
