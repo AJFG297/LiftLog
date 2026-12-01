@@ -5,6 +5,8 @@ import {
   addUnpublishedSessionId,
   clearFeedState,
   createFeedIdentity,
+  deleteFeedAccount,
+  feedAccountDeleted,
   feedApiError,
   fetchInboxItems,
   initializeFeedStateSlice,
@@ -20,6 +22,7 @@ import {
   removeUnpublishedSessionId,
   resetFeedAccount,
   revokeFollowSecrets,
+  selectFeedAccountId,
   selectFeedIdentityRemote,
   setFollowRequests,
   setIdentity,
@@ -69,14 +72,20 @@ import { toRecord } from '@/utils/reduce';
 import { FeedUserJSON } from '@/models/storage/versions/latest';
 import { sessionUserEventMigrations } from '@/models/storage/versions/migrations';
 import { setBackendAssignment, switchFeedBackend } from '@/store/backends';
+import { setShowFeed } from '@/store/settings';
 
 export function applyFeedEffects(addEffect: AddEffectFn) {
+  let deletingAccount = false;
   addEffect(
     initializeFeedStateSlice,
-    async (_, { cancelActiveListeners, getState, dispatch, extra: { db, logger, encryptionService } }) => {
+    async (
+      _,
+      { cancelActiveListeners, getState, dispatch, extra: { db, logger, encryptionService, preferenceService } },
+    ) => {
       cancelActiveListeners();
       const sw = performance.now();
       try {
+        const showFeed = await preferenceService.getPreference('showFeed');
         const identity = (await db.select().from(feedIdentitySchema)).at(0);
         dispatch(
           patchFeedState({
@@ -131,7 +140,7 @@ export function applyFeedEffects(addEffect: AddEffectFn) {
               ),
           }),
         );
-        if (!identity) {
+        if (!identity && showFeed) {
           dispatch(
             createFeedIdentity({
               name: undefined,
@@ -141,7 +150,7 @@ export function applyFeedEffects(addEffect: AddEffectFn) {
               fromUserAction: false,
             }),
           );
-        } else {
+        } else if (identity) {
           await fixIosBadRSAKey(getState, dispatch, encryptionService, logger);
         }
 
@@ -158,6 +167,21 @@ export function applyFeedEffects(addEffect: AddEffectFn) {
       }
     },
   );
+  addEffect(setShowFeed, (action, { stateAfterReduce, dispatch }) => {
+    const { feed, settings } = stateAfterReduce;
+    if (action.payload && settings.isHydrated && feed.isHydrated && feed.identity.isNotAsked()) {
+      dispatch(
+        createFeedIdentity({
+          name: undefined,
+          publishBodyweight: false,
+          publishPlan: false,
+          publishWorkouts: false,
+          fromUserAction: true,
+        }),
+      );
+    }
+  });
+
   addEffect(setIdentity, async (action, { extra: { db } }) => {
     if (!action.payload.isSuccess()) {
       return;
@@ -385,6 +409,56 @@ export function applyFeedEffects(addEffect: AddEffectFn) {
     );
   });
 
+  addEffect(deleteFeedAccount, async (action, { dispatch, stateAfterReduce, extra: { db, feedIdentityService } }) => {
+    if (deletingAccount) return;
+    deletingAccount = true;
+    try {
+      const identity = selectFeedIdentityRemote(stateAfterReduce).unwrapOr(undefined);
+      if (identity) {
+        const result = await feedIdentityService.deleteFeedIdentityAsync(identity);
+        if (result.isError() && result.error.type !== ApiErrorType.NotFound) {
+          dispatch(feedApiError({ message: 'Failed to delete account', error: result.error, action }));
+          return;
+        }
+      }
+
+      await writeAtomically(
+        db,
+        (tx) => [
+          tx.delete(feedIdentitySchema),
+          tx.delete(feedItemsSchema),
+          tx.delete(feedFollowedUsersSchema),
+          tx.delete(feedPendingUsersSchema),
+          tx.delete(feedFollowerUsersSchema),
+          tx.delete(feedFollowRequestsSchema),
+          tx.delete(feedReactionsSchema),
+          tx.delete(feedSentReactionsSchema),
+          tx.delete(feedRevokedFollowSecretsSchema),
+          tx.delete(feedUnpublishedSessionsSchema),
+        ],
+        () => {
+          dispatch(clearFeedState());
+          dispatch(setShowFeed(false));
+          dispatch(feedAccountDeleted());
+        },
+      );
+    } catch (exception) {
+      dispatch(
+        feedApiError({
+          message: 'Failed to delete account',
+          error: {
+            type: ApiErrorType.Unknown,
+            message: exception instanceof Error ? exception.message : String(exception),
+            exception,
+          },
+          action,
+        }),
+      );
+    } finally {
+      deletingAccount = false;
+    }
+  });
+
   addEffect(
     updateFeedIdentity,
     async (
@@ -393,7 +467,7 @@ export function applyFeedEffects(addEffect: AddEffectFn) {
     ) => {
       cancelActiveListeners();
       const oldFeedIdentity = selectFeedIdentityRemote(stateAfterReduce);
-      if (!oldFeedIdentity.isSuccess()) {
+      if (deletingAccount || !oldFeedIdentity.isSuccess()) {
         return;
       }
       dispatch(setIdentity(oldFeedIdentity.map((x) => x.with(action.payload.updates))));
@@ -416,7 +490,7 @@ export function applyFeedEffects(addEffect: AddEffectFn) {
         identity.publishWorkouts,
         stateAfterReduce.program.isHydrated ? selectActiveProgram(stateAfterReduce) : undefined,
       );
-      if (signal.aborted) {
+      if (signal.aborted || deletingAccount || selectFeedAccountId(getState()) !== identity.id) {
         return;
       }
 

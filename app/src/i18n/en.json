@@ -404,6 +404,8 @@
   "feed.remove_follower.button": "Remove follower",
   "feed.remove_follower.confirm.body_part1": "This will stop",
   "feed.remove_follower.confirm.body_part2": "from following you and remove all your content from their device.",
+  "feed.delete_account.button": "Delete account",
+  "feed.delete_account.confirm.body": "This permanently deletes your feed account, encrypted feed items, followers, and follow links, and turns off the social feed. Your local workouts stay on your device.",
   "feed.reset_account.button": "Reset account",
   "feed.reset_account.confirm.body": "This will delete your data on the servers and unsubscribe you from all feeds. You will need to resubscribe and share a new link if you want to share your workouts again.",
   "feed.share_link_to_get_followers.body": "Share your link with friends to get followers",

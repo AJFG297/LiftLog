@@ -5,6 +5,7 @@ import {
   feedApiError,
   fetchFeedItems,
   setIsFetching,
+  selectFeedAccountId,
   putFollowedUser,
   removeFeedItems,
   upsertFeedItems,
@@ -37,6 +38,7 @@ export function addFeedItemEffects(addEffect: AddEffectFn) {
     if (state.feed.isFetching) {
       return;
     }
+    const accountId = selectFeedAccountId(state);
     dispatch(publishUnpublishedSessions());
 
     try {
@@ -122,6 +124,7 @@ export function addFeedItemEffects(addEffect: AddEffectFn) {
         .concat(Object.values(originalFollowedUsers).filter((user) => user.type === 'PendingFeedUser'))
         .filter((user) => user.type === 'PendingFeedUser' || !invalidFollowSecrets.has(user.followSecret || ''));
 
+      if (selectFeedAccountId(getState()) !== accountId) return;
       newUsers.forEach((user) => dispatch(putFollowedUser(user)));
 
       // Decrypt and process feed events
@@ -175,10 +178,11 @@ export function addFeedItemEffects(addEffect: AddEffectFn) {
         return b.timestamp.compareTo(a.timestamp);
       });
 
+      if (selectFeedAccountId(getState()) !== accountId) return;
       if (removedIds.length) dispatch(removeFeedItems(removedIds));
       dispatch(upsertFeedItems(sorted as SessionUserEvent[]));
     } finally {
-      dispatch(setIsFetching(false));
+      if (selectFeedAccountId(getState()) === accountId) dispatch(setIsFetching(false));
     }
   });
 

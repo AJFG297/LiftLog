@@ -158,6 +158,7 @@ const feedSlice = createSlice({
     ),
     selectFeedSessionItems: (state: FeedState) => state.feed,
     selectFeedIdentityRemote: (state: FeedState) => state.identity,
+    selectFeedAccountId: (state: FeedState) => state.identity.unwrapOr(undefined)?.id,
     selectOwnFeedUserId: (state: FeedState) => state.identity.unwrapOr(undefined)?.id,
     selectReceivedReactionsByEvent: createSelector(
       (state: FeedState) => state.receivedReactions,
@@ -225,6 +226,7 @@ export const {
   selectFeedFollowers,
   selectFeedFollowRequests,
   selectFeedIdentityRemote,
+  selectFeedAccountId,
   selectOwnFeedUserId,
   selectReceivedReactionsByEvent,
   selectSentReactionsByEvent,
@@ -294,6 +296,9 @@ export const revokeFollowSecretAndRemoveFollower = createAction<{ userId: string
 export const revokeFollowSecrets = createAction<FeedAction>('revokeFollowSecrets');
 
 export const publishUnpublishedSessions = createAction('publishUnpublishedSessions');
+
+export const deleteFeedAccount = createAction<FeedAction>('deleteFeedAccount');
+export const feedAccountDeleted = createAction('feedAccountDeleted');
 
 export const resetFeedAccount = createAction<FeedAction & { newIdentity?: FeedIdentity; createNewIdentity?: false }>(
   'resetFeedAccount',
