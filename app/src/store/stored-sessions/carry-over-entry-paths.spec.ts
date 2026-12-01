@@ -45,7 +45,7 @@ import {
 import { stubDescriptor } from '@/models/exercise-resolver';
 import { setAvailablePlates, setIsHydrated as setSettingsIsHydrated } from '@/store/settings';
 import { SessionService } from '@/services/session-service';
-import { withAddedSet } from '@/models/session-models/set-entry';
+import { withAddedSet, withSetKind } from '@/models/session-models/set-entry';
 import { carriedFrom, todaysTarget } from '@/models/session-models/todays-target';
 import { repeatBlueprint } from '@/models/workout-detail';
 
@@ -1152,6 +1152,15 @@ describe('adaptive workouts through SQLite', () => {
     expect(weighted(await service.repeatSession(finished)).adaptiveAssignment).toEqual(
       weighted(start()).adaptiveAssignment,
     );
+    const marked = withSetKind({ exercise: logged, drafts: {} }, { list: 'working', index: 2 }, 'failure').exercise;
+    await app.workoutRepository.put(finished.withExercise(0, marked));
+    const afterFailure = weighted(await doAgain(app, finished.id));
+    expect(afterFailure.blueprint.plannedSets[2]?.kind).toBe('working');
+    expect(afterFailure.adaptiveAssignment).toMatchObject({
+      baselineId: 'lunge-baseline',
+      weight: new Weight(65, 'kilograms'),
+      sourceWorkoutId: finished.id,
+    });
     const added = withAddedSet({ exercise: logged, drafts: {} }, 'kilograms').exercise;
     const amended = finished.withExercise(0, added);
     await app.workoutRepository.put(amended);

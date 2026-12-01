@@ -328,13 +328,7 @@ export function withSetKind(
   const { blueprint } = exercise;
   if (position.list === 'working' && kind !== 'warmup') {
     const updated = exercise.withSet(position.index, (s) => s.with({ kind }));
-    if (
-      kind === 'failure' &&
-      blueprint.plannedSets[position.index]?.kind === 'working' &&
-      slot.plannedSetId &&
-      exercise.adaptiveAssignment?.plannedSetIds.includes(slot.plannedSetId)
-    ) {
-      // Failure on an assigned working set records today's effort.
+    if (kind === 'failure' && exercise.isAssignedWorkingSet(position.index)) {
       return { ...state, exercise: updated };
     }
     const plannedSets = blueprint.plannedSets.map((planned, index) =>

@@ -176,6 +176,9 @@ describe('adaptive prescriptions', () => {
     expect(reason(done.withAllSets((s) => s.with({ rpe: 9.5 })))).toBe('effortLow');
     const failurePlan = effortPlan.with({ plannedSets: plan.plannedSets.map((s) => ({ ...s, kind: 'failure' })) });
     const failure = log(open([], failurePlan), 12, 12, 12);
+    const changedKind = withSetKind({ exercise: failure, drafts: {} }, first, 'working');
+    const restoredKind = withSetKind(changedKind, first, 'failure');
+    expect(restoredKind.exercise.blueprint.plannedSets[0]?.kind).toBe('failure');
     expect(reason(failure, failurePlan)).toBe('effortMissing');
     expect(
       reason(

@@ -281,6 +281,18 @@ export class RecordedWeightedExercise {
     return set;
   }
 
+  /** A failure mark on a set still prescribed as working records effort for this workout only. */
+  isAssignedWorkingSet(index: number): boolean {
+    const id = this.potentialSets[index]?.plannedSetId;
+    const assignment = this.adaptiveAssignment;
+    return (
+      !!id &&
+      !!assignment &&
+      this.blueprint.plannedSets[index]?.kind === 'working' &&
+      (assignment.plannedWorkingSetIds ?? assignment.plannedSetIds).includes(id)
+    );
+  }
+
   equals(other: RecordedExercise | undefined) {
     if (!other) {
       return false;

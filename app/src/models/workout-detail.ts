@@ -52,9 +52,12 @@ export function repeatBlueprint(session: Session): SessionBlueprint {
       return reconcileAdaptiveBlueprint(
         original,
         planned.with({
-          plannedSets: recorded.potentialSets.map((slot) => ({
+          plannedSets: recorded.potentialSets.map((slot, i) => ({
             reps: slot.target,
-            kind: slot.kind === 'warmup' ? 'working' : slot.kind,
+            kind:
+              slot.kind === 'warmup' || (slot.kind === 'failure' && recorded.isAssignedWorkingSet(i))
+                ? 'working'
+                : slot.kind,
           })),
         }),
       );
