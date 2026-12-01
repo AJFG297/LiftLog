@@ -76,13 +76,37 @@ describe('settings effects - generic persistence', () => {
 });
 
 describe('settings effects - exportToHealthAggregator gate', () => {
-  it('reverts and does not persist when export is unavailable', async () => {
-    const healthExportService = { canExport: vi.fn(() => false), requestPermission: vi.fn() };
-    const { testBed, preferenceService } = makeTestBed(true, { healthExportService });
-    await testBed.dispatchHandled(setExportToHealthAggregator(true));
-    expect(testBed.getDispatchedAction(setExportToHealthAggregator).payload).toBe(false);
-    expect(preferenceService.setPreference).not.toHaveBeenCalled();
-  });
+  it.each(['unavailable', 'denied', 'throws'] as const)(
+    'reverts and persists false when export is %s',
+    async (outcome) => {
+      const failure = new Error('Permission request failed');
+      const requestPermission = vi.fn(async () => {
+        if (outcome === 'throws') throw failure;
+        return false;
+      });
+      const healthExportService = { canExport: () => outcome !== 'unavailable', requestPermission };
+      const preferenceService = { setPreference: vi.fn(async () => {}) };
+      const testBed = createAddEffectTestBed({
+        reducer: combineReducers({ settings: settingsReducer }),
+        initialState: { settings: { isHydrated: true } },
+        services: { preferenceService, healthExportService },
+        runDispatchedEffects: true,
+      });
+      applySettingsEffects(testBed.addEffect);
+
+      await testBed.dispatchHandled(setExportToHealthAggregator(true));
+
+      expect(testBed.getState().settings.exportToHealthAggregator).toBe(false);
+      expect(testBed.getDispatchedAction(setExportToHealthAggregator).payload).toBe(false);
+      expect(preferenceService.setPreference).toHaveBeenCalledExactlyOnceWith('exportToHealthAggregator', false);
+      if (outcome === 'throws') {
+        expect(testBed.mockServices.logger.error).toHaveBeenCalledWith(
+          'Failed to request health export permissions',
+          failure,
+        );
+      }
+    },
+  );
 });
 
 // Stands in for the launcher: `current` is what the OS shows.

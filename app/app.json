@@ -20,6 +20,7 @@
         }
       ],
       "expo-health-connect",
+      "./plugins/android-health-connect-rationale.js",
       [
         "@kingstinct/react-native-healthkit",
         {
@@ -28,6 +29,7 @@
           "background": false
         }
       ],
+      "./plugins/ios-healthkit-write-only.js",
       "expo-localization",
       "expo-sharing",
       "./plugins/override-health-connect-min-version.js",
@@ -120,10 +122,18 @@
           "action": "VIEW",
           "category": ["DEFAULT", "BROWSABLE"],
           "data": [
-            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\.forzaplan" },
-            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\.forzaplan" },
-            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\.liftlogplan" },
-            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\.liftlogplan" }
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\.forzaplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\.forzaplan" },
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\.forzaplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\.forzaplan" },
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\..*\\\\.forzaplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\..*\\\\.forzaplan" },
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\.liftlogplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\.liftlogplan" },
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\.liftlogplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\.liftlogplan" },
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\..*\\\\.liftlogplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\..*\\\\.liftlogplan" }
           ]
         }
       ],

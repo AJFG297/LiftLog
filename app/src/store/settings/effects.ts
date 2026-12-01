@@ -112,19 +112,30 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
     I18nManager.forceRTL(!!languageSettings?.isRTL);
   });
 
+  let latestHealthExportRequest = 0;
   addEffect(
     setExportToHealthAggregator,
-    async (action, { stateAfterReduce, dispatch, extra: { preferenceService, healthExportService } }) => {
-      if (action.payload && !healthExportService.canExport()) {
-        dispatch(setExportToHealthAggregator(false));
+    async (action, { stateAfterReduce, dispatch, extra: { preferenceService, healthExportService, logger } }) => {
+      if (!stateAfterReduce.settings.isHydrated) {
+        if (action.payload && !healthExportService.canExport()) dispatch(setExportToHealthAggregator(false));
         return;
       }
-      if (stateAfterReduce.settings.isHydrated) {
-        if (action.payload) {
-          await healthExportService.requestPermission();
+
+      const requestId = ++latestHealthExportRequest;
+      if (action.payload) {
+        let granted = false;
+        try {
+          granted = healthExportService.canExport() && (await healthExportService.requestPermission());
+        } catch (error) {
+          logger.error('Failed to request health export permissions', error);
         }
-        await preferenceService.setPreference('exportToHealthAggregator', action.payload);
+        if (requestId !== latestHealthExportRequest) return;
+        if (!granted) {
+          dispatch(setExportToHealthAggregator(false));
+          return;
+        }
       }
+      await preferenceService.setPreference('exportToHealthAggregator', action.payload);
     },
   );
 
