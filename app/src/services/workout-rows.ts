@@ -44,7 +44,15 @@ export interface WorkoutRows {
  */
 export const readColumns = {
   workout: omitColumns(workoutsSchema, ['referenceTimeMs', 'volumeKg']),
-  exercise: omitColumns(workoutExercisesSchema, ['kind', 'movementKey', 'progressionKey', 'lineage', 'latestTimeMs']),
+  exercise: omitColumns(workoutExercisesSchema, [
+    'kind',
+    'movementKey',
+    'progressionKey',
+    'lineage',
+    'latestTimeMs',
+    'adaptiveBaseline',
+    'adaptiveHistoryTimeMs',
+  ]),
   weightedSet: omitColumns(weightedSetsSchema, ['weightKg', 'effectiveWeightKg', 'completedAtMs']),
   warmupSet: getTableColumns(warmupSetsSchema),
   cardioSet: omitColumns(cardioSetsSchema, ['completedAtMs']),
@@ -53,7 +61,7 @@ export const readColumns = {
 /** What {@link fromWorkoutRows} needs: {@link WorkoutRows} without the query columns. */
 export interface StoredWorkoutRows {
   workout: Omit<WorkoutRow, 'referenceTimeMs' | 'volumeKg'>;
-  exercises: Omit<WorkoutExerciseRow, 'kind' | 'movementKey' | 'progressionKey' | 'lineage' | 'latestTimeMs'>[];
+  exercises: Pick<WorkoutExerciseRow, keyof typeof readColumns.exercise>[];
   weightedSets: Omit<WeightedSetRow, 'weightKg' | 'effectiveWeightKg' | 'completedAtMs'>[];
   warmupSets: WarmupSetRow[];
   cardioSets: Omit<CardioSetRow, 'completedAtMs'>[];

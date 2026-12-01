@@ -1,7 +1,8 @@
 import { useWorkoutQuery } from '@/hooks/useWorkoutQuery';
-import { MovementKey, ProgressionKey } from '@/models/blueprint-models';
+import { ProgressionKey } from '@/models/blueprint-models';
 import { findRoutine } from '@/models/routine-identity';
-import { RecordedExercise, Session } from '@/models/session-models';
+import { RecordedExercise, RecordedWeightedExercise, Session } from '@/models/session-models';
+import { previousAdaptivePerformance } from '@/services/workout-repository';
 import { useAppSelector } from '@/store';
 import { selectActiveProgram, selectLiveRoutineIds } from '@/store/program';
 import { createContext, ReactNode, useContext } from 'react';
@@ -11,8 +12,8 @@ const PREVIOUS_PERFORMANCES_LIMIT = 10;
 
 /** What a workout's exercises came after, read from the workout tables for one session. */
 export interface PreviousPerformances {
-  /** Earlier performances of a movement, newest first. Empty for one never done, and until the query answers. */
-  ofMovement(movement: MovementKey): RecordedExercise[];
+  /** An adaptive exercise's issued source, or recent performances of an ordinary movement, newest first. */
+  ofExercise(exercise: RecordedExercise): RecordedExercise[];
   /** The latest performance of each lineage before this session, keyed as `latestExercises` is. */
   byLineage: Readonly<Record<ProgressionKey, RecordedExercise | undefined>>;
   /** False until the query has answered: nothing to show rather than "first time". */
@@ -38,28 +39,41 @@ export function PreviousPerformancesProvider({ session, children }: { session: S
   const progressionKeys = [
     ...new Set([...session.recordedExercises, ...(routine?.exercises ?? [])].map((x) => x.progressionKey())),
   ];
+  const sourceIds = session.recordedExercises.flatMap((exercise) =>
+    exercise instanceof RecordedWeightedExercise && exercise.adaptiveAssignment?.sourceWorkoutId
+      ? [exercise.adaptiveAssignment.sourceWorkoutId]
+      : [],
+  );
   const result = useWorkoutQuery(
     async (repository) => {
-      const [byMovement, latest] = await Promise.all([
+      const [byMovement, latest, adaptive] = await Promise.all([
         repository.previousPerformances(movements, {
           excludeWorkoutId: session.id,
           limit: PREVIOUS_PERFORMANCES_LIMIT,
         }),
         repository.latestPerLineage({ progressionKeys, excludeWorkoutId: session.id }),
+        repository.adaptivePrevious(sourceIds, session.id),
       ]);
       return {
         byMovement,
+        adaptive,
         byLineage: Object.fromEntries(Object.entries(latest).map(([key, x]) => [key, x.exercise])) as Record<
           ProgressionKey,
           RecordedExercise
         >,
       };
     },
-    [session.id, movements.join('\n'), progressionKeys.join('\n')],
+    [session.id, movements.join('\n'), progressionKeys.join('\n'), JSON.stringify(sourceIds)],
     { ignoreWrite: (write) => !write.activeChanged && write.workoutIds.every((id) => id === session.id) },
   );
   const value: PreviousPerformances = {
-    ofMovement: (movement) => result?.byMovement.get(movement) ?? noPerformances,
+    ofExercise: (exercise) => {
+      if (exercise instanceof RecordedWeightedExercise && exercise.adaptiveAssignment) {
+        const previous = previousAdaptivePerformance(exercise, result?.adaptive);
+        return previous ? [previous] : noPerformances;
+      }
+      return result?.byMovement.get(exercise.movementKey()) ?? noPerformances;
+    },
     byLineage: result?.byLineage ?? {},
     loaded: result !== undefined,
   };

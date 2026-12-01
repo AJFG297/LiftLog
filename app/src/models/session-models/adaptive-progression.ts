@@ -53,14 +53,24 @@ export function reconcileAdaptiveBlueprint(
   if (!previous || previous.slotId !== config.slotId) return after;
   if (before.isLinked && after.isLinked && before.exerciseId !== after.exerciseId) return copyAdaptiveBlueprint(after);
   if (previous.baselineId !== config.baselineId) return after;
-  if (
+  if (sharesAdaptiveBaseline(before, after)) return after;
+  return after.with({ adaptiveProgression: { ...config, baselineId: uuid() } });
+}
+
+export function sharesAdaptiveBaseline(before: WeightedExerciseBlueprint, after: WeightedExerciseBlueprint): boolean {
+  const previous = before.adaptiveProgression;
+  const config = after.adaptiveProgression;
+  return (
+    !!previous &&
+    !!config &&
+    previous.slotId === config.slotId &&
+    previous.baselineId === config.baselineId &&
+    !(before.isLinked && after.isLinked && before.exerciseId !== after.exerciseId) &&
     before.resistance === after.resistance &&
     plannedSetsEqual(before.plannedSets, after.plannedSets) &&
     sameLoad(previous.startingWeight, config.startingWeight) &&
     previous.targetRir === config.targetRir
-  )
-    return after;
-  return after.with({ adaptiveProgression: { ...config, baselineId: uuid() } });
+  );
 }
 
 function sameLoad(left: Weight, right: Weight): boolean {
@@ -191,15 +201,9 @@ function nextDecision(
   if (last.effortMissing) return { reason: 'effortMissing' };
   const { quantum, maximum, canLoad } = equipment;
   if (!canLoad && quantum && !usableIncrement(increment, quantum)) return { reason: 'equipmentLimit' };
-  // Two independent jumps of this size that both missed the floor support trying one equipment step.
+  // Check size after selecting transitions so a smaller trial supersedes the older misses.
   const recentJumps = attempts
-    .filter(
-      (a) =>
-        a.complete &&
-        !a.differentLoad &&
-        a.assignment.appliedIncrement &&
-        sameLoad(a.assignment.appliedIncrement, increment),
-    )
+    .filter((a) => !a.differentLoad && a.assignment.appliedIncrement)
     // Parallel or imported attempts can share one issued increase. Count that transition once.
     .filter(
       (jump, index, jumps) =>
@@ -211,7 +215,7 @@ function nextDecision(
     positiveLoad(quantum) &&
     increment.isGreaterThan(quantum) &&
     recentJumps.length === 2 &&
-    recentJumps.every((a) => a.belowFloor);
+    recentJumps.every((a) => a.complete && a.belowFloor && sameLoad(a.assignment.appliedIncrement!, increment));
   const step = smaller ? quantum : increment;
   const base = entryIn(last.assignment.weight, step.unit);
   const proposed = base.plus(step);

@@ -1,3 +1,4 @@
+import { adaptiveEligible } from '@/models/session-models/adaptive-progression';
 import { AdaptiveEditor, type AdaptiveEditorProps } from '@/components/presentation/workout-editor/adaptive-editor';
 import { Chip } from '@/components/presentation/foundation/chip';
 import { RadioMark } from '@/components/presentation/foundation/radio-mark';
@@ -60,7 +61,10 @@ export function ProgressionSheetContent(props: ProgressionSheetContentProps) {
   const { exercise } = props;
   const choice = progressionChoiceOf(exercise.progression);
   const presets = offersProgressionPresets(exercise);
-  const preview = exercise.adaptiveProgression ? [] : progressionPreview(props.nextExercise, props.unit);
+  const preview =
+    exercise.adaptiveProgression && adaptiveEligible(exercise)
+      ? []
+      : progressionPreview(props.nextExercise, props.unit);
 
   return (
     <View style={{ gap: spacing[4] }}>
@@ -68,7 +72,7 @@ export function ProgressionSheetContent(props: ProgressionSheetContentProps) {
         <SurfaceText font="text-sm">{t('adaptive.workout_edit.body')}</SurfaceText>
       ) : null}
       {props.onAdaptiveChange ? <AdaptiveEditor {...props} onAdaptiveChange={props.onAdaptiveChange} /> : null}
-      {exercise.adaptiveProgression ? null : (
+      {exercise.adaptiveProgression && adaptiveEligible(exercise) ? null : (
         <>
           {presets ? (
             <View

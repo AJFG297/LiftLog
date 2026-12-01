@@ -1,6 +1,7 @@
 import { OffsetDateTime } from '@js-joda/core';
 import { describe, expect, it } from 'vitest';
-import { WeightedExerciseBlueprint } from '@/models/blueprint-models';
+import { getPlanDiff } from '@/store/program/helpers';
+import { ProgramBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { Weight } from '@/models/weight';
 import type { RecordedWeightedExerciseJSON } from '@/models/storage/versions/latest';
 import { makeSession } from './__test__/helpers';
@@ -153,6 +154,14 @@ describe('adaptive prescriptions', () => {
     const logged = log(withSetLogged(marked, first, at).exercise, 12, 12, 12);
     const restored = RecordedWeightedExercise.fromJSON(logged.toJSON());
     expect(restored.equals(logged)).toBe(true);
+    const session = makeSession([effortPlan]);
+    const program = new ProgramBlueprint('Strength', [session.blueprint], session.date);
+    expect(getPlanDiff(program, session.withExercise(0, restored), 'program')).toBeUndefined();
+    const deliberateEdit = session.withEditedExercise(0, failurePlan, false);
+    expect(getPlanDiff(program, deliberateEdit, 'program')).toBeDefined();
+    expect(reconcileAdaptiveBlueprint(effortPlan, failurePlan).adaptiveProgression!.baselineId).not.toBe(
+      effortPlan.adaptiveProgression!.baselineId,
+    );
     expect(reason(restored)).toBe('effortLow');
     const legacy = restored.toJSON();
     delete legacy.adaptiveAssignment!.plannedWorkingSetIds;
@@ -209,6 +218,12 @@ describe('adaptive prescriptions', () => {
     }
     expect(next(kg(2.5)).adaptiveAssignment).toMatchObject({ reason: 'smallerIncrease', weight: kg(72.5) });
     expect(next().adaptiveAssignment).toMatchObject({ reason: 'increase', weight: kg(75) });
+    const trial = next(kg(2.5));
+    history.unshift(log(trial, 12, 12, 12));
+    expect(next(kg(2.5)).adaptiveAssignment).toMatchObject({ reason: 'increase', weight: kg(77.5) });
+    history[0] = log(trial, 7);
+    history.unshift(log(next(kg(2.5)), 12, 12, 12));
+    expect(next(kg(2.5)).adaptiveAssignment).toMatchObject({ reason: 'increase', weight: kg(77.5) });
   });
 
   it('checks both entry units, stored inputs and the sum before consulting equipment', () => {

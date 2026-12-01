@@ -63,6 +63,7 @@ import {
   isRoutineDraftChanged,
   markRoutineDraftSaved,
   newExerciseKey,
+  adaptiveDraftHistory,
   openRoutineDraft,
   routineDraftAt,
   type RoutineDraftLocation,
@@ -90,7 +91,7 @@ import { RecordedWeightedExercise } from '@/models/session-models';
 import { setLabels } from '@/models/session-models/set-kind';
 import { type LoadUnit, Weight } from '@/models/weight';
 import { useAppSelector } from '@/store';
-import { updateProgram } from '@/store/program';
+import { updateProgram, fetchUpcomingSessions } from '@/store/program';
 
 import { selectAdaptiveOptions, selectLatestExercises } from '@/store/stored-sessions';
 import { formatTimeSpan } from '@/utils/format-time-span';
@@ -204,7 +205,10 @@ export function RoutineEditor({ programId, sessionIndex, isNew, volumeEdit }: Ro
     }
   }, [leaving, router]);
 
-  const nextSession = sessionService.hydrateSessionFromBlueprint(routine, latestExercises, adaptiveOptions);
+  const nextSession = sessionService.hydrateSessionFromBlueprint(routine, latestExercises, {
+    ...adaptiveOptions,
+    adaptiveHistory: adaptiveDraftHistory(adaptiveOptions.adaptiveHistory, routine.exercises, saved?.exercises ?? []),
+  });
   const current = () => routineDraftAt(location) ?? draft;
 
   const equipmentOf = (exercise: ExerciseBlueprint) =>
@@ -505,6 +509,7 @@ export function RoutineEditor({ programId, sessionIndex, isNew, volumeEdit }: Ro
           }),
       }),
     );
+    dispatch(fetchUpcomingSessions());
     markRoutineDraftSaved(location, toSave);
     setEditing(undefined);
     setLeaving(true);

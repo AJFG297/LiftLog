@@ -13,6 +13,7 @@ import programReducer, {
   moveSessionBlueprintDownInProgram,
   moveSessionBlueprintUpInProgram,
   removeSessionFromProgram,
+  restoreDeletedRoutine,
   reopenPendingPlanDiff,
   savePlan,
   setPendingPlanDiff,
@@ -226,6 +227,15 @@ it('preserves adaptive identity on rename and step edits and isolates independen
   expect(adaptive(routine()).baselineId).not.toBe(first.baselineId);
   store.dispatch(addProgramSession({ programId: PLAN_A, sessionBlueprint: routine() }));
   expect(adaptive(program().sessions.at(-1)!).slotId).not.toBe(first.slotId);
+  const deleted = routine();
+  store.dispatch(removeSessionFromProgram({ programId: PLAN_A, sessionBlueprint: deleted }));
+  save(routine().withName('Edited during Undo'));
+  const undo = restoreDeletedRoutine({ programId: PLAN_A, sessionIndex: 0, routine: deleted });
+  store.dispatch(undo);
+  store.dispatch(undo);
+  expect(program().sessions[0]).toBe(deleted);
+  expect(program().sessions[1]?.name).toBe('Edited during Undo');
+  expect(program().sessions.length).toBe(3);
   store.dispatch(savePlan({ programId: 'copy', programBlueprint: program() }));
   expect(adaptive(store.getState().program.savedPrograms['copy']!.sessions[0]!).slotId).not.toBe(first.slotId);
 });

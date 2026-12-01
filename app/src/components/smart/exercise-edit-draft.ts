@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
  */
 interface ExerciseEdit {
   exercise: ExerciseBlueprint;
-  onChange: (exercise: ExerciseBlueprint) => void;
+  onChange: (exercise: ExerciseBlueprint) => ExerciseBlueprint | void;
 }
 
 type Listener = () => void;
@@ -34,7 +34,7 @@ function notify() {
 export function openExerciseEdit(
   id: string,
   exercise: ExerciseBlueprint,
-  onChange: (exercise: ExerciseBlueprint) => void,
+  onChange: (exercise: ExerciseBlueprint) => ExerciseBlueprint | void,
 ): () => void {
   edits.set(id, { exercise, onChange });
   notify();
@@ -60,9 +60,9 @@ export function updateExerciseEdit(id: string, update: (exercise: ExerciseBluepr
   if (exercise === edit.exercise) {
     return;
   }
-  edits.set(id, { ...edit, exercise });
+  const committed = edit.onChange(exercise);
+  edits.set(id, { ...edit, exercise: committed ?? exercise });
   notify();
-  edit.onChange(exercise);
 }
 
 /**
@@ -71,7 +71,7 @@ export function updateExerciseEdit(id: string, update: (exercise: ExerciseBluepr
  */
 export function useOwnedExerciseEdit(
   initial: ExerciseBlueprint,
-  onChange: (exercise: ExerciseBlueprint) => void,
+  onChange: (exercise: ExerciseBlueprint) => ExerciseBlueprint | void,
 ): {
   editId: string;
   exercise: ExerciseBlueprint;

@@ -1,4 +1,4 @@
-import type { AdaptiveHistory } from '@/models/session-models/carry-over';
+import { ADAPTIVE_HISTORY_LIMIT, type AdaptiveHistory } from '@/models/session-models/carry-over';
 import { mapSessionExercises } from '@/models/map-exercise-blueprints';
 import type { ExerciseBlueprint } from '@/models/blueprint-models';
 import { ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
@@ -74,6 +74,16 @@ export interface WorkoutWrite {
   workoutIds: readonly string[];
   /** True for `setActive`: the set of finished workouts changed even where no content did. */
   activeChanged: boolean;
+}
+
+/** Select only the source workout and routine slot recorded when this exercise was prescribed. */
+export function previousAdaptivePerformance(
+  exercise: RecordedWeightedExercise,
+  sources: ReadonlyMap<string, RecordedWeightedExercise[]> | undefined,
+) {
+  const id = exercise.adaptiveAssignment?.sourceWorkoutId;
+  const candidates = id ? sources?.get(id) : undefined;
+  return candidates && exercise.previousPerformanceIn(candidates);
 }
 
 /** The latest performance of a lineage, and the workout it was done in. */
@@ -409,6 +419,32 @@ export class WorkoutRepository {
     });
   }
 
+  /** Read the finished attempts that supplied these prescriptions, even after they age out of recent history. */
+  async adaptivePrevious(sourceIds: readonly string[], excludeWorkoutId: string) {
+    const ids = [...new Set(sourceIds)].filter((id) => id !== excludeWorkoutId);
+    if (!ids.length) return new Map<string, RecordedWeightedExercise[]>();
+    return this.inOrder(async () => {
+      const refs = await children(ids, workoutExercisesSchema.workoutId, (where) =>
+        this.db
+          .select({ workoutId: workoutExercisesSchema.workoutId, position: workoutExercisesSchema.position })
+          .from(workoutExercisesSchema)
+          .innerJoin(workoutsSchema, eq(workoutsSchema.id, workoutExercisesSchema.workoutId))
+          .where(and(where, finished, isNotNull(workoutExercisesSchema.adaptiveBaseline))),
+      );
+      const exercises = await this.exercises(refs);
+      const sources = new Map<string, RecordedWeightedExercise[]>();
+      for (const ref of refs) {
+        const exercise = exercises.get(refKey(ref));
+        if (exercise instanceof RecordedWeightedExercise) {
+          const list = sources.get(ref.workoutId);
+          if (list) list.push(exercise);
+          else sources.set(ref.workoutId, [exercise]);
+        }
+      }
+      return sources;
+    });
+  }
+
   /** Newest twelve attempted prescriptions for each requested baseline, ordered by finished workout time. */
   adaptiveHistory(baselineIds: readonly string[]): Promise<AdaptiveHistory> {
     return this.inOrder(async () => {
@@ -420,7 +456,7 @@ export class WorkoutRepository {
           select e.workout_id as workoutId, e.position from workout_exercise e
           join workout w on w.id = e.workout_id
           where e.adaptive_baseline = ${id} and w.active = 0
-          order by e.adaptive_history_time_ms desc, e.workout_id, e.position limit 12
+          order by e.adaptive_history_time_ms desc, e.workout_id, e.position limit ${ADAPTIVE_HISTORY_LIMIT}
         `),
           ),
         })),

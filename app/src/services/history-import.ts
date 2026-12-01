@@ -8,6 +8,7 @@ import { applyHistoryImport, reconcileHistoryMerge } from '@/store/history-impor
 import { loadBuiltInExerciseNames } from '@/services/exercise-catalog';
 import { linkRoutineIds } from '@/services/data-migrations/link-routine-ids';
 import { mergeExerciseNames, repointProgram, repointSession } from '@/services/data-migrations/merge-exercise-names';
+import { refreshAdaptiveCache } from '@/store/stored-sessions/adaptive-cache';
 import { setLatestExercisesFor } from '@/store/stored-sessions';
 import type { ProgramWriter } from '@/services/program-writer';
 import type { DescriptorWriter } from '@/services/descriptor-writer';
@@ -161,6 +162,7 @@ export class HistoryImport {
             (key) => current[key as ProgressionKey] === snapshot[key as ProgressionKey],
           ) as ProgressionKey[];
           store.dispatch(setLatestExercisesFor({ keys, latest }));
+          await refreshAdaptiveCache(store, services.workoutRepository);
           return workouts.length || request.kind === 'backup'
             ? { kind: 'complete', count: workouts.length }
             : { kind: 'unchanged' };

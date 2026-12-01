@@ -16,7 +16,7 @@ import { buildProgressHistory, comparableAttempts } from '@/store/stats/progress
 import { storedSessionsReducer } from '@/store/stored-sessions';
 import { DatabaseMigrationService } from './database-migration-service';
 import { SessionService } from './session-service';
-import { WorkoutRepository } from './workout-repository';
+import { previousAdaptivePerformance, WorkoutRepository } from './workout-repository';
 
 function firstLift(session: Session) {
   const exercise = session.recordedExercises[0];
@@ -61,7 +61,7 @@ it('keeps the routine preview, rep progress and saved workout consistent through
     await repository.put(finished);
     return finished;
   }
-  await logRoutine(heavy, 0, [12, 11, 10]);
+  const first = await logRoutine(heavy, 0, [12, 11, 10]);
   await logRoutine(light, 1, [12, 12, 12]);
   const earlier = await logRoutine(heavy, 2, [12, 12, 11]);
   const history = buildProgressHistory((await repository.finishedBetween(start, start.plusDays(2))).reverse());
@@ -87,6 +87,23 @@ it('keeps the routine preview, rep progress and saved workout consistent through
   expect(issued).toEqual(preview(heavy));
   expect(issued).toMatchObject({ weight: kg(62.5), reason: { assignment: { sourceWorkoutId: earned.id } } });
   await repository.setActive(active);
+
+  async function previous(session: Session) {
+    const exercise = firstLift(session);
+    const source = exercise.adaptiveAssignment!.sourceWorkoutId;
+    const refs = await repository.adaptivePrevious(source ? [source] : [], session.id);
+    return previousAdaptivePerformance(exercise, refs);
+  }
+  expect((await previous(active))?.toJSON()).toEqual(firstLift(earned).toJSON());
+  expect((await previous(earlier))?.toJSON()).toEqual(firstLift(first).toJSON());
+  const target = firstLift(active);
+  for (const mismatch of [{ slotId: 'other-slot' }, { baselineId: 'other-baseline' }]) {
+    const changed = target.with({ adaptiveAssignment: { ...target.adaptiveAssignment!, ...mismatch } });
+    expect(await previous(active.withExercise(0, changed))).toBeUndefined();
+  }
+  expect(await previous(first)).toBeUndefined();
+  await repository.delete(first.id);
+  expect(await previous(earlier)).toBeUndefined();
 
   const time = firstLift(earned).potentialSets[2]!.set!.completionDateTime;
   await repository.put(earned.withExercise(0, firstLift(earned).withRepCount(2, 10, time)));

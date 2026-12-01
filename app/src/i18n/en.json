@@ -1,7 +1,9 @@
 {
   "adaptive.workout_edit.body": "This exercise uses adaptive training. Edit its starting load in the routine. Change a set’s weight in the workout to adjust today only.",
+  "adaptive.ineligible.body": "Saving this exercise turns off adaptive training. To keep it, use external weight and working or failure sets that all share one rep target.",
+  "adaptive.ineligible.tag": "Adaptive training turns off on save",
   "adaptive.invalid.body": "Enter a positive starting load and increase. For effort, enter 0–4 or leave it empty.",
-  "adaptive.rir.body": "With an effort goal, log RPE on each working set so the next workout can use it.",
+  "adaptive.rir.body": "Log how hard each working set felt. RPE 8 means you had two reps left. RPE 10 means you had none.",
   "adaptive.title": "Adaptive training",
   "adaptive.enable.button": "Set up adaptive training",
   "adaptive.edit.button": "Edit adaptive training",

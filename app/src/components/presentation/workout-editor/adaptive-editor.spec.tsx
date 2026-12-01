@@ -2,9 +2,9 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import BigNumber from 'bignumber.js';
-import { makeWeightedBlueprint } from '@/models/session-models/__test__/helpers';
+import { makeSession, makeRecordedExercise, makeWeightedBlueprint } from '@/models/session-models/__test__/helpers';
 import { Weight } from '@/models/weight';
-import { AdaptiveEditor } from './adaptive-editor';
+import { AdaptiveEditor, suggestedStartingLoad } from './adaptive-editor';
 
 vi.mock('react-native', () => ({
   View: ({ children }: PropsWithChildren) => <div>{children}</div>,
@@ -83,4 +83,32 @@ it('offers a correctable suggested load, discards unconfirmed edits and validate
       targetRir: 2,
     }),
   );
+});
+
+it('suggests a logged working load and ignores the weight in a skipped slot', () => {
+  const exercise = makeWeightedBlueprint();
+  const weight = new Weight(60, 'kilograms');
+  const session = makeSession([exercise]);
+  const routine = session.with({ blueprint: session.blueprint.with({ id: 'push' }) });
+  const result = (reps: (number | undefined)[]) =>
+    suggestedStartingLoad(routine.withExercise(0, makeRecordedExercise(exercise, reps, weight)), 'push', exercise);
+  expect(result([undefined])).toBeUndefined();
+  expect(result([8])).toEqual(weight);
+});
+
+it('explains why saving an ineligible draft switches it to manual progression', () => {
+  const exercise = makeWeightedBlueprint().with({
+    resistance: 'bodyweight',
+    adaptiveProgression: {
+      slotId: 's',
+      baselineId: 'b',
+      startingWeight: new Weight(60, 'kilograms'),
+      increment: new Weight(5, 'kilograms'),
+    },
+  });
+  const ui = render(
+    <AdaptiveEditor exercise={exercise} unit="kilograms" fallbackStep={new BigNumber(5)} onAdaptiveChange={vi.fn()} />,
+  );
+  expect(ui.getByText('adaptive.ineligible.body')).toBeTruthy();
+  expect(ui.queryByText('adaptive.edit.button')).toBeNull();
 });

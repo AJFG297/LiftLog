@@ -13,6 +13,7 @@ import {
   WeightedExerciseBlueprint,
 } from '@/models/blueprint-models';
 import { ExerciseDescriptor, musclesOf } from '@/models/exercise-models';
+import { adaptiveEligible } from '@/models/session-models/adaptive-progression';
 import { Session } from '@/models/session-models';
 import { exerciseMetaLabel, translateExerciseMeta } from '@/utils/exercise-meta';
 import type { TranslationKey } from '@tolgee/react';
@@ -182,7 +183,7 @@ export function progressionSummaryOf(
   exercise: WeightedExerciseBlueprint,
   formatStep: (step: BigNumber) => string,
 ): string {
-  if (exercise.adaptiveProgression) return t('adaptive.title');
+  if (exercise.adaptiveProgression) return t(adaptiveEligible(exercise) ? 'adaptive.title' : 'adaptive.ineligible.tag');
   const choice = progressionChoiceOf(exercise.progression);
   const step = () => formatStep(exercise.progression.find((rule) => rule.axis === 'load')!.step);
   const reps = sharedWorkingTopReps(exercise);

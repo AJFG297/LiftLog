@@ -57,7 +57,7 @@ export function RecordedExerciseView(props: RecordedExerciseViewProps) {
   const { push } = useRouter();
   const logRpe = useAppSelector((x) => x.settings.logRpe);
   const scaleWarmupsWithWorkingWeight = useAppSelector((x) => x.settings.scaleWarmupsWithWorkingWeight);
-  const { ofMovement: recentlyCompletedExercises } = usePreviousPerformances();
+  const { ofExercise: recentlyCompletedExercises } = usePreviousPerformances();
   const isReadonly = !props.updateSession;
   const updateSession = (reducer: (session: Session) => Session) => props.updateSession?.(reducer);
   const onEditExercise = isReadonly ? undefined : () => push(getSessionExerciseEditorHref(session.id, exerciseIndex));
@@ -87,7 +87,7 @@ export function RecordedExerciseView(props: RecordedExerciseViewProps) {
         rpeEnabled={logRpe}
         scaleWarmupsWithWorkingWeight={scaleWarmupsWithWorkingWeight}
         showPreviousButton={!!isActiveWorkout}
-        previousRecordedExercises={recentlyCompletedExercises(item.movementKey()) as RecordedWeightedExercise[]}
+        previousRecordedExercises={recentlyCompletedExercises(item) as RecordedWeightedExercise[]}
         variant={props.variant}
       />
     );
@@ -112,7 +112,7 @@ export function RecordedExerciseView(props: RecordedExerciseViewProps) {
         onRemoveExercise={onRemoveExercise}
         isReadonly={isReadonly}
         showPreviousButton={!!isActiveWorkout}
-        previousRecordedExercises={recentlyCompletedExercises(item.movementKey()) as RecordedCardioExercise[]}
+        previousRecordedExercises={recentlyCompletedExercises(item) as RecordedCardioExercise[]}
         variant={props.variant}
       />
     );

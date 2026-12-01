@@ -166,10 +166,17 @@ Adaptive training applies to straight sets with one shared full-rep target or ra
 An optional reps-in-reserve goal makes effort part of the decision. Choosing a goal shows
 the RPE control for this exercise, even if general RPE logging is off. RPE 8 records two
 reps in reserve. Marking a working set as failure during the workout records zero reserve
-once you log it. For a set already prescribed to failure, log how hard it actually felt.
+once you log it. The set stays a working set in your routine. For a set already prescribed to failure, log how hard it actually felt.
 Today keeps the assigned target visible even if you lift a different weight. Changing the
 starting load, effort goal or planned sets in the routine starts a new baseline. Editing
 only the increase keeps the existing baseline.
+
+For a barbell, LiftLog checks the next load against your bar and plate settings. If your last
+two distinct increases attempted at the assigned load were both full-size jumps, and you
+completed both workouts with a set below the rep range, LiftLog can try a smaller plate
+increment. Once you attempt that smaller jump, the next earned increase returns to the
+planned size. Two new difficult full-size jumps can trigger another smaller step. Other
+equipment uses the increment you enter for the exercise.
 
 The workout summary shows the assigned target, the full reps logged and the next target for
 that routine, even when a different routine is scheduled next. A reopened summary shows a next

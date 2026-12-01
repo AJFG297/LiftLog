@@ -41,7 +41,7 @@ interface ExerciseEditorSheetProps {
   /** The exercise after this one, named by Superset with next. */
   nextExerciseName: string | undefined;
   /** Each change, as it is made. The caller decides when it lands: at once, or when the sheet closes. */
-  onChange: (exercise: ExerciseBlueprint) => void;
+  onChange: (exercise: ExerciseBlueprint) => ExerciseBlueprint | void;
   /** Today's heaviest working set, which the Warm-ups sheet resolves percentages against. None in a routine. */
   workingWeight?: Weight;
   /** Anything the entry point adds under the cards, such as the routine's "Copy to another routine". */

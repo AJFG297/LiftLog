@@ -1,5 +1,6 @@
 import { useProgressHistory } from '@/hooks/useProgressHistory';
 import { comparableAttempts } from '@/store/stats/progress-history';
+import { ADAPTIVE_HISTORY_LIMIT } from '@/models/session-models/carry-over';
 import { qualifyingAdaptiveReps, sameAdaptivePrescription } from '@/models/session-models/adaptive-progression';
 import { AdaptiveSummaryCard } from '@/components/presentation/summary/adaptive-summary-card';
 import { RecordedWeightedExercise } from '@/models/session-models';
@@ -224,7 +225,11 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
         const actual = exercise.potentialSets
           .filter((s) => s.set && s.plannedSetId && issued.plannedSetIds.includes(s.plannedSetId))
           .map((s) => s.set!.repsCompleted);
-        return [{ exercise, issued, currentReps, previousReps, target, actual }];
+        const historyMayBeTruncated =
+          activeSessionId !== session.id &&
+          history.length >= ADAPTIVE_HISTORY_LIMIT &&
+          (position >= 0 || issued.sourceWorkoutId !== history[0]?.workoutId);
+        return [{ exercise, issued, currentReps, previousReps, target, actual, historyMayBeTruncated }];
       })
     : [];
 
@@ -295,7 +300,7 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
 
       <StatCards session={session} usual={usual} previous={previous} records={records} unit={unit} t={t} />
 
-      {adaptiveRows.map(({ exercise, issued, currentReps, previousReps, target, actual }) => (
+      {adaptiveRows.map(({ exercise, issued, currentReps, previousReps, target, actual, historyMayBeTruncated }) => (
         <AdaptiveSummaryCard
           key={issued.slotId}
           exerciseName={exercise.blueprint.name}
@@ -307,7 +312,9 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
           target={target}
           actual={actual}
           unit={unit}
-          olderComparison={<OlderComparison session={session} exercise={exercise} unit={unit} />}
+          olderComparison={
+            historyMayBeTruncated && <OlderComparison session={session} exercise={exercise} unit={unit} />
+          }
         />
       ))}
       {records.length ? (

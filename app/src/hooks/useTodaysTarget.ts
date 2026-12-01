@@ -8,7 +8,7 @@ import { selectActiveProgram, selectLiveRoutineIds } from '@/store/program';
 export interface PreviousPerformance {
   /** The performance an exercise of the session carries on from (see {@link carriedFrom}). */
   previous: RecordedWeightedExercise | undefined;
-  /** Every recent performance of the same movement, newest first. */
+  /** The issued source for adaptive exercises, or recent performances of the movement, newest first. */
   candidates: RecordedWeightedExercise[];
 }
 
@@ -20,7 +20,7 @@ export interface PreviousPerformance {
 export function usePreviousPerformance(
   session: Session,
 ): ((exercise: RecordedWeightedExercise) => PreviousPerformance) | undefined {
-  const { ofMovement, byLineage, loaded } = usePreviousPerformances();
+  const { ofExercise, byLineage, loaded } = usePreviousPerformances();
   const program = useAppSelector(selectActiveProgram);
   const liveRoutineIds = useAppSelector(selectLiveRoutineIds);
   const routine = findRoutine(program.sessions, session.blueprint, new Set(liveRoutineIds));
@@ -28,8 +28,10 @@ export function usePreviousPerformance(
     return undefined;
   }
   return (exercise: RecordedWeightedExercise) => {
-    const candidates = ofMovement(exercise.movementKey()) as RecordedWeightedExercise[];
-    const previous = carriedFrom(exercise, session.recordedExercises, routine?.exercises ?? [], byLineage);
+    const candidates = ofExercise(exercise) as RecordedWeightedExercise[];
+    const previous = exercise.adaptiveAssignment
+      ? candidates[0]
+      : carriedFrom(exercise, session.recordedExercises, routine?.exercises ?? [], byLineage);
     return { previous, candidates };
   };
 }

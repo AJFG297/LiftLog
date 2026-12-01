@@ -23,6 +23,7 @@ export type LatestByLineage = Readonly<Record<ProgressionKey, RecordedExercise |
 
 /** Finished occurrences keyed by baseline, newest first. */
 export type AdaptiveHistory = Record<string, { workoutId: string; exercise: RecordedWeightedExercise }[]>;
+export const ADAPTIVE_HISTORY_LIMIT = 12;
 
 export function adaptiveBaselineIds(exercises: readonly ExerciseBlueprint[]): string[] {
   return exercises.flatMap((exercise) =>

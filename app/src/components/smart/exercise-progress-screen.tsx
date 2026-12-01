@@ -34,7 +34,7 @@ import { useProgressHistory } from '@/hooks/useProgressHistory';
 import { useToday } from '@/hooks/useToday';
 import { ExerciseId, movementKeyFor } from '@/models/blueprint-models';
 import { ExerciseDescriptor } from '@/models/exercise-models';
-import { nextTimeOf } from '@/models/session-models/next-exercise';
+import { nextTimeOf, upcomingRoutineOrder } from '@/models/session-models/next-exercise';
 import { shortFormatWeightUnit } from '@/models/weight';
 import { useAppSelector, useAppSelectorWithArg } from '@/store';
 import { selectActiveProgram } from '@/store/program';
@@ -136,7 +136,7 @@ export function ExerciseProgressScreen({ exerciseId }: { exerciseId: ExerciseId 
   const pinned = pinnedLifts.includes(exerciseId);
 
   // Upcoming sessions are in the order the plan comes up; until they load, the plan's own order stands in.
-  const routines = upcoming.isSuccess() ? upcoming.data.map((session) => session.blueprint) : program.sessions;
+  const routines = upcoming.isSuccess() ? upcomingRoutineOrder(program.sessions, upcoming.data) : program.sessions;
   const nextTime = nextTimeOf(routines, key, latestExercises, unit, adaptiveOptions);
   const assignment = nextTime?.target.reason.kind === 'adaptive' ? nextTime.target.reason.assignment : undefined;
   const comparison = exercise && comparableAttempts(exercise.points, assignment);

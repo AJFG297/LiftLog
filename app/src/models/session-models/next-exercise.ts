@@ -3,6 +3,7 @@ import { CarryOverOptions, LatestByLineage, nextRecordedExercise } from '@/model
 import type { RecordedExercise } from '@/models/session-models/recorded-exercise';
 import { RecordedWeightedExercise } from '@/models/session-models/recorded-weighted-exercise';
 import { carriedFrom, TodaysTarget, todaysTarget } from '@/models/session-models/todays-target';
+import { findRoutineIndex } from '@/models/routine-identity';
 import { WeightUnit } from '@/models/weight';
 
 /** Each planned exercise opened through the carry-over logic shared by routine start, add, swap and Do again. */
@@ -16,6 +17,18 @@ export function nextSessionExercises(
   return routine.exercises.map((planned, index) =>
     nextRecordedExercise(planned, lineages[index]!, latest, unit, options),
   );
+}
+
+/** The cache supplies the next routine's position. Edits and additions come from the current program. */
+export function upcomingRoutineOrder(
+  routines: readonly SessionBlueprint[],
+  upcoming: readonly { blueprint: SessionBlueprint }[],
+): readonly SessionBlueprint[] {
+  for (const { blueprint } of upcoming) {
+    const index = findRoutineIndex(routines, blueprint);
+    if (index >= 0) return [...routines.slice(index), ...routines.slice(0, index)];
+  }
+  return routines;
 }
 
 /** What the next session that plans an exercise opens it on, and why. */

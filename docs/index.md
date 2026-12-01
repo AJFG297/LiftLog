@@ -58,7 +58,7 @@ work to find the docs relevant to your area, and update it whenever you add, rem
   tap order, optionally as a superset) and swap (one), how the pick comes back through the store, the list
   (Similar when swapping, Recent, how search matches and ranks, muscle and equipment chips), creating a
   custom exercise, and the catalog's limits.
-- [Progress.md](./Progress.md) - the Progress tab, Records, All exercises and the exercise page (its chart,
+- [Progress.md](./Progress.md) - training volume and recovery review, Records, All exercises and the exercise page (its chart,
   record dots, Next time, best weight by reps, and where it opens from), pinned lifts, and the model they share:
   `buildProgressHistory`'s one walk over the finished history (points per movement and workout, dated
   records), the `RecordLedger` that is the one implementation of the record rules, `progressSince` for a
@@ -89,8 +89,9 @@ work to find the docs relevant to your area, and update it whenever you add, rem
 
 ## Running it yourself
 
-- [BrowserVerification.md](./BrowserVerification.md) - the emulator-free shared workout prototype for
-  Codex cloud agents: Regular and Large viewport checks, commands, evidence, adapters, coverage, long-press strip reordering, and native exclusions.
+- [BrowserVerification.md](./BrowserVerification.md) - browser verification for set entry, exercise
+  reordering, adaptive prescriptions, and recovery review. Covers two phone sizes, disk persistence,
+  commands, screenshots, and native exclusions.
 
 - [PhoneBuilds.md](./PhoneBuilds.md) - getting a change onto the two Android phones: when a change needs a
   new build and when an EAS Update is enough (including tooling-only fingerprint mismatches), the

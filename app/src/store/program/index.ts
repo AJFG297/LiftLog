@@ -130,6 +130,16 @@ const programSlice = createSlice({
       );
     },
 
+    restoreDeletedRoutine(state, action: PayloadAction<ProgramSessionLocation & { routine: SessionBlueprint }>) {
+      const { programId, sessionIndex, routine } = action.payload;
+      const program = state.savedPrograms[programId];
+      if (!(program instanceof ProgramBlueprint) || program.sessions.some((session) => session.id === routine.id))
+        return;
+      const sessions = [...program.sessions];
+      sessions.splice(sessionIndex, 0, routine);
+      state.savedPrograms[programId] = program.withSessions(sessions);
+    },
+
     /** Applies an arbitrary edit to a plan, addressed by id so it cannot land on the wrong one. */
     updateProgram(
       state,
@@ -364,6 +374,7 @@ export const {
   moveSessionBlueprintDownInProgram,
   moveSessionBlueprintUpInProgram,
   removeSessionFromProgram,
+  restoreDeletedRoutine,
   savePlan,
   setActivePlan,
   setProgramSession,

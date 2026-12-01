@@ -18,7 +18,8 @@ import {
   addProgramSession,
   moveSessionBlueprintDownInProgram,
   moveSessionBlueprintUpInProgram,
-  setProgramSessions,
+  restoreDeletedRoutine,
+  removeSessionFromProgram,
   setSavedPlanName,
 } from '@/store/program';
 import { uuid } from '@/utils/uuid';
@@ -183,7 +184,6 @@ function ProgramRoutineCard(props: {
   const dispatch = useDispatch();
   const toast = useToast();
   const router = useRouter();
-  const sessions = useAppSelector((x) => x.program.savedPrograms[props.programId]?.sessions ?? []);
   const [copyOpen, setCopyOpen] = useState(false);
   const { routine, programId } = props;
   const exercises = routine.exercises.length;
@@ -194,32 +194,29 @@ function ProgramRoutineCard(props: {
     ...(exercises ? [t('routines.routine.minutes.label', { minutes: estimatedMinutesOf(routine) })] : []),
   ].join(' · ');
 
-  const restore = (before: SessionBlueprint[]) =>
-    dispatch(setProgramSessions({ programId, sessionBlueprints: before }));
-
   const remove = () => {
-    const before = sessions;
-    dispatch(setProgramSessions({ programId, sessionBlueprints: before.filter((_, i) => i !== props.index) }));
+    dispatch(removeSessionFromProgram({ programId, sessionBlueprint: routine }));
     toast.show({
       message: t('workout.removed.message'),
-      action: { label: t('generic.undo.button'), onPress: () => restore(before) },
+      action: {
+        label: t('generic.undo.button'),
+        onPress: () => dispatch(restoreDeletedRoutine({ programId, routine, sessionIndex: props.index })),
+      },
     });
   };
 
   const duplicate = () => {
-    const before = sessions;
-    dispatch(
-      addProgramSession({
-        programId,
-        sessionBlueprint: routine.with({
-          id: uuid(),
-          name: t('routines.program_editor.copy_name.label', { name: routine.name }),
-        }),
-      }),
-    );
+    const copy = routine.with({
+      id: uuid(),
+      name: t('routines.program_editor.copy_name.label', { name: routine.name }),
+    });
+    dispatch(addProgramSession({ programId, sessionBlueprint: copy }));
     toast.show({
       message: t('workout.duplicated.message'),
-      action: { label: t('generic.undo.button'), onPress: () => restore(before) },
+      action: {
+        label: t('generic.undo.button'),
+        onPress: () => dispatch(removeSessionFromProgram({ programId, sessionBlueprint: copy })),
+      },
     });
   };
 

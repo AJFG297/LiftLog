@@ -1,3 +1,4 @@
+import { adaptiveDraftHistory } from './routine-draft';
 import { HeaderPillButton } from '@/components/presentation/foundation/header-pill-button';
 import { SurfaceText } from '@/components/presentation/foundation/surface-text';
 import { ProgressionSheetContent } from '@/components/presentation/workout-editor/progression-sheet';
@@ -49,6 +50,7 @@ export function ExerciseProgressionSheet() {
   const { unit, formatWeight } = usePreferredWeightFormat();
   const catalog = useAppSelector(selectExercises);
   const adaptiveOptions = useAppSelector(selectAdaptiveOptions);
+  const programs = useAppSelector((state) => state.program.savedPrograms);
   const latest = useAppSelector(selectLatestExercises);
   const exercise = useExerciseEdit(editId ?? '');
   const weighted = exercise instanceof WeightedExerciseBlueprint ? exercise : undefined;
@@ -61,10 +63,25 @@ export function ExerciseProgressionSheet() {
   }
 
   const last = latest[weighted.progressionKey()];
-  const nextExercise = nextRecordedExercise(weighted, weighted.progressionKey(), latest, unit, adaptiveOptions);
+  const config = weighted.adaptiveProgression;
+  let options = adaptiveOptions;
+  if (routine === '1' && config && Object.hasOwn(adaptiveOptions.adaptiveHistory, config.baselineId)) {
+    const savedRoutine = Object.values(programs)
+      .flatMap((program) => program.sessions)
+      .find((session) =>
+        session.exercises.some(
+          (e) => e instanceof WeightedExerciseBlueprint && e.adaptiveProgression?.slotId === config.slotId,
+        ),
+      );
+    options = {
+      ...adaptiveOptions,
+      adaptiveHistory: adaptiveDraftHistory(adaptiveOptions.adaptiveHistory, [weighted], savedRoutine?.exercises ?? []),
+    };
+  }
+  const nextExercise = nextRecordedExercise(weighted, weighted.progressionKey(), latest, unit, options);
   const weightKnown = weighted.resistance !== 'none' && last instanceof RecordedWeightedExercise && !!last.bestSet;
-  const startWeight = weighted.adaptiveProgression
-    ? nextExercise.adaptiveAssignment?.weight.convertTo(unit).value
+  const startWeight = nextExercise.adaptiveAssignment
+    ? nextExercise.adaptiveAssignment.weight.convertTo(unit).value
     : weightKnown
       ? nextExercise.maxWeight.convertTo(unit).value
       : undefined;

@@ -1,3 +1,4 @@
+import { adaptiveEligible } from '@/models/session-models/adaptive-progression';
 import { AdaptiveEditor, type AdaptiveEditorProps } from '@/components/presentation/workout-editor/adaptive-editor';
 import { MsIconSrc } from '@/components/presentation/foundation/ms-icon-source';
 import { SegmentedControl, type SegmentedOption } from '@/components/presentation/foundation/segmented-control';
@@ -65,7 +66,7 @@ export function RoutineProgressionEditor(props: RoutineProgressionEditorProps) {
     <View style={{ gap: spacing[2] }}>
       <RoutineCardSectionLabel>{t('routine_editor.progression.title')}</RoutineCardSectionLabel>
       <AdaptiveEditor {...props} />
-      {exercise.adaptiveProgression ? null : (
+      {exercise.adaptiveProgression && adaptiveEligible(exercise) ? null : (
         <>
           {presets ? (
             <>
@@ -137,7 +138,7 @@ export function progressionTagOf(
   formatStep: (step: BigNumber) => string,
   unitLabel: string,
 ): string | undefined {
-  if (exercise.adaptiveProgression) return t('adaptive.title');
+  if (exercise.adaptiveProgression) return t(adaptiveEligible(exercise) ? 'adaptive.title' : 'adaptive.ineligible.tag');
   const choice = progressionChoiceOf(exercise.progression);
   switch (choice) {
     case 'off':
