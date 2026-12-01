@@ -133,9 +133,9 @@ if (["n", "no"].includes(releaseAnswer.toLocaleLowerCase())) {
 
 // Create the release using gh CLI, passing notes file
 if (prereleaseFlag) {
-  await $`gh release create ${version} --title ${version} --notes-file ${tmpFile} --prerelease`;
+  await $`gh release create ${version} --target ${localHash} --title ${version} --notes-file ${tmpFile} --prerelease`;
 } else {
-  await $`gh release create ${version} --title ${version} --notes-file ${tmpFile}`;
+  await $`gh release create ${version} --target ${localHash} --title ${version} --notes-file ${tmpFile}`;
 }
 
 // Clean up temp files
@@ -165,7 +165,7 @@ for (const { name, inputs } of workflows) {
     `${key}=${value}`,
   ]);
   try {
-    await $`gh workflow run ${name} ${inputArgs}`;
+    await $`gh workflow run ${name} --ref ${version} -f commit_sha=${localHash} ${inputArgs}`;
     console.log(`  ✓ Triggered ${name}`);
   } catch (err) {
     console.error(`  ✗ Failed to trigger ${name}:`, err);

@@ -34,11 +34,21 @@ function getScreenshotUrl(coords: string) {
 }
 
 async function goToScreenshotUrlIos(coords: string, simulatorId: string) {
-  await $`xcrun simctl openurl ${simulatorId} ${getScreenshotUrl(coords)}`;
+  const url = getScreenshotUrl(coords);
+  if (dryRun) {
+    console.log(`[dry-run] xcrun simctl openurl ${simulatorId} ${url}`);
+    return;
+  }
+  await $`xcrun simctl openurl ${simulatorId} ${url}`;
 }
 
 async function goToScreenshotUrlAndroid(coords: string) {
-  await $`adb shell am start -a android.intent.action.VIEW -d ${getScreenshotUrl(coords)}`;
+  const url = getScreenshotUrl(coords);
+  if (dryRun) {
+    console.log(`[dry-run] adb shell am start -a android.intent.action.VIEW -d ${url}`);
+    return;
+  }
+  await $`adb shell am start -a android.intent.action.VIEW -d ${url}`;
 }
 
 async function startSimulator(device: string) {
@@ -99,9 +109,9 @@ for (const device of iosDevices) {
   }
   const simulatorId = dryRun ? device : await getIosSimulatorId(device);
   for (const coords of screenshotCoords) {
-    goToScreenshotUrlIos(coords, simulatorId);
-    await sleep(10000);
-    collectIosScreenshot(getFileName(coords, device), simulatorId);
+    await goToScreenshotUrlIos(coords, simulatorId);
+    if (!dryRun) await sleep(10000);
+    await collectIosScreenshot(getFileName(coords, device), simulatorId);
   }
 }
 
@@ -119,8 +129,8 @@ for (const device of androidDevices) {
   }
 
   for (const coords of screenshotCoords) {
-    goToScreenshotUrlAndroid(coords);
-    await sleep(10000);
-    collectAndroidScreenshot(getFileName(coords, device));
+    await goToScreenshotUrlAndroid(coords);
+    if (!dryRun) await sleep(10000);
+    await collectAndroidScreenshot(getFileName(coords, device));
   }
 }

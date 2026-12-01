@@ -65,10 +65,21 @@ function main() {
   if (build.platform !== 'ANDROID' || build.status !== 'FINISHED') {
     throw new Error(`Expected a FINISHED ANDROID build, got platform=${build.platform} status=${build.status}`);
   }
+  if (build.buildProfile && build.buildProfile !== 'preview') {
+    throw new Error(`Expected an EAS preview build, got profile=${build.buildProfile}`);
+  }
+  const appId = build.applicationIdentifier ?? build.appIdentifier;
+  if (appId != null && appId !== 'com.ajfg297.forza') {
+    throw new Error(`Expected Android application ID com.ajfg297.forza, got ${appId}`);
+  }
   const apkUrl = build.artifacts?.buildUrl ?? build.artifacts?.applicationArchiveUrl;
   const targetRuntimeVersion = build.runtime?.version ?? build.fingerprint?.hash;
   if (!apkUrl || !targetRuntimeVersion) {
     throw new Error('EAS build metadata is missing the APK URL or runtime version');
+  }
+
+  if (!new URL(apkUrl).pathname.toLowerCase().endsWith('.apk')) {
+    throw new Error('Expected an .apk artifact URL. Android App Bundles (.aab) cannot be installed directly.');
   }
 
   const eligibleRuntimeVersions = args.eligible
@@ -131,7 +142,9 @@ function main() {
       `- Target runtime: \`${targetRuntimeVersion}\``,
       `- EAS build: \`${build.id}\``,
       '',
-      'Install the APK over the existing Forza app without uninstalling to keep your workouts.',
+      'If you already use Forza (`com.ajfg297.forza`), install the APK over the existing app to keep your workouts.',
+      '',
+      'If you use an older `com.ajfg297.liftlog` build, save a backup in the old app, install Forza side by side, and restore the backup in Forza. The Forza APK cannot replace the old app in place.',
     ].join('\n');
 
     if (!releaseExists) {
