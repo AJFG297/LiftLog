@@ -61,18 +61,16 @@ export function ProgressionSheetContent(props: ProgressionSheetContentProps) {
   const { exercise } = props;
   const choice = progressionChoiceOf(exercise.progression);
   const presets = offersProgressionPresets(exercise);
-  const preview =
-    exercise.adaptiveProgression && adaptiveEligible(exercise)
-      ? []
-      : progressionPreview(props.nextExercise, props.unit);
+  const usesAdaptiveTraining = !!exercise.adaptiveProgression && adaptiveEligible(exercise);
+  const preview = usesAdaptiveTraining ? [] : progressionPreview(props.nextExercise, props.unit);
 
   return (
     <View style={{ gap: spacing[4] }}>
-      {exercise.adaptiveProgression && !props.onAdaptiveChange ? (
+      {usesAdaptiveTraining && !props.onAdaptiveChange ? (
         <SurfaceText font="text-sm">{t('adaptive.workout_edit.body')}</SurfaceText>
       ) : null}
       {props.onAdaptiveChange ? <AdaptiveEditor {...props} onAdaptiveChange={props.onAdaptiveChange} /> : null}
-      {exercise.adaptiveProgression && adaptiveEligible(exercise) ? null : (
+      {usesAdaptiveTraining ? null : (
         <>
           {presets ? (
             <View
