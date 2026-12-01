@@ -41,7 +41,7 @@ That imports as two routines, Push and Pull.
 - **Sets** is a number. **Reps** is `8`, a range `8-12`, or a list per set, `12, 10, 8`. **Sets x Reps** is `3x8`, `3 x 8-12`, `5X5` or `4 sets of 10`, and can go in the Sets or Reps column too.
 - **Reps Forza can't hold exactly**, such as `AMRAP`, `8+` or `10 each side`, are imported as the number they start with (or the default of 10), and the original text is kept in the exercise's notes so nothing is lost.
 - **Rest** is `90` or `90s` (seconds), `2 min`, `1:30`, or a range like `2-3 min` (its lower end). A bare number under 10 is read as minutes; put the unit in the header, `Rest (sec)` or `Rest (min)`, to say otherwise.
-- **Weight** goes into the exercise's notes (`Weight (kg): 80`), since a routine has no starting weight. Log it on the first workout and progression carries it from there.
+- **Weight** goes into the exercise's notes (`Weight (kg): 80`) on a regular spreadsheet import. To use it as an adaptive starting load, choose **Set up adaptive training** in the routine editor.
 - **Missing or unreadable cells** get the defaults of a new exercise: 3 sets of 10, 90 seconds' rest, and "Add weight" progression. A row with an exercise is always imported, whatever else it holds.
 - **Exercises** are matched to yours and the built-in ones by name, exactly as for a plan file (see [Exercises](#exercises)).
 
@@ -51,7 +51,7 @@ If no sheet has a header Forza recognises, it says so and nothing is imported. O
 
 When no table is recognised, the message offers **Convert with AI**. That opens the AI planner on a new chat whose first message is the spreadsheet, and the planner replies with a plan you add with **Save new plan**, then edit like any other. Fixing the header and importing again still works.
 
-The planner gets every sheet as CSV (empty rows dropped), with your locale and weight unit, and is asked for one routine per training day with the exercise names as written; what a plan can't hold, such as percentages or weights, goes into the exercise's notes. The CSV is cut at about 24 KB, at the end of a row, so it stays under the backend's 32 KB message limit; the planner is told when that happens. The text is built by `describeSpreadsheetForAi` in `app/src/services/plan-import/`.
+The planner gets every sheet as CSV (empty rows dropped), with your locale and weight unit, and is asked for one routine per training day with the exercise names as written; percentages and per-session weights go into the exercise’s notes by default. The CSV is cut at about 24 KB, at the end of a row, so it stays under the backend's 32 KB message limit; the planner is told when that happens. The text is built by `describeSpreadsheetForAi` in `app/src/services/plan-import/`.
 
 The authoritative definition of the format is the JSON Schema at [`docs/schemas/program-blueprint/ProgramBlueprint.json`](./schemas/program-blueprint/ProgramBlueprint.json). It is generated from the app's own models, so it is always in step with what the app will accept.
 

@@ -6,7 +6,7 @@ A `.liftlogplan` file is a single JSON object. `ProgramBlueprint.json` in this d
 
 Read these first. They are the reason most generated plans fail to import.
 
-1. **Assume every field is required.** Only seven are optional - `ceiling` and `onCeiling` on a progression rule, `restBetweenSets` on a cardio set, `load` on a warm-up set, `exerciseId` on an exercise, and `color` and `id` on a session. Everything else must be present, including `notes` and `link` when empty - use `""`. Leave `exerciseId` and `id` out: the app links each exercise to the user's own by its `name` and assigns each session a stable `id` on import.
+1. **Check the schema’s required fields.** Include `notes` and `link` even when empty. Use `""`. Leave `exerciseId` and session `id` out when creating a plan. The app links exercises by name and assigns routine IDs on import.
 2. **`"version": 3`** goes on the root object, and **`"version": 11`** on every session. These are not the plan's own version number; they are the format's, and they differ from each other. Leave `id` off a session. The app assigns one on import, and that is what keeps a routine's history when it is renamed.
 3. **Weights and steps are strings, not numbers.** `"step": "2.5"`, never `"step": 2.5`. Rep counts (`min`, `max`) are the exception: those are plain integers.
 4. **Rests and times are ISO-8601 durations.** `"PT3M"` is three minutes, `"PT90S"` is ninety seconds, `"PT1M30S"` also works. A bare `"90"` or `90` is invalid.
@@ -91,6 +91,25 @@ Read these first. They are the reason most generated plans fail to import.
 | `resistance`       | string  | Where the load comes from. See below.                                                                                   |
 | `progression`      | array   | Automatic progression rules, possibly empty. See below.                                                                 |
 | `warmupSets`       | array   | Warm-up sets done before the working sets, possibly empty. See below.                                                   |
+
+### Adaptive training
+
+When the lifter asks for adaptive progression, use it for an externally loaded exercise with straight sets at the same rep target. Use the lifter’s starting load and equipment increment. Both weights use a unit and a decimal string. Each exercise gets its own slot and baseline IDs. The app assigns fresh IDs to independently imported routines. An empty `progression` array leaves adaptive training in charge of the target.
+
+For three sets of 8–12 reps starting at 60 kg with a 2.5 kg increase, set the three entries in `plannedSets` to the range and add this property to the weighted exercise.
+
+```json
+{
+  "adaptiveProgression": {
+    "slotId": "bench-heavy",
+    "baselineId": "bench-heavy-start",
+    "startingWeight": { "unit": "kilograms", "value": "60" },
+    "increment": { "unit": "kilograms", "value": "2.5" }
+  }
+}
+```
+
+Set `targetRir` to a number from 0 to 4 when the lifter specifies an effort goal. Omit it to progress on logged reps and load alone.
 
 ### Planned sets
 

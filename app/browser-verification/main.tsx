@@ -1,3 +1,4 @@
+import { AdaptiveSurfaces } from './adaptive-surfaces';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ExerciseStrip } from '@/components/presentation/live-workout/exercise-strip';
 import { exerciseGroupsOf, exerciseLabelOf, setProgressOf } from '@/models/session-models/exercise-groups';
@@ -343,6 +344,14 @@ function WorkoutPrototype(props: { session: Session; saveState: SaveState }) {
   const saveLabel =
     saveState.kind === 'saving' ? 'Saving workout' : saveState.kind === 'saved' ? 'Workout saved' : 'Save failed';
 
+  const table = (
+    <SetTable
+      weightHeader="kg"
+      showsWeight
+      rows={tableRows}
+      onAddSet={() => applyEntry(withAddedSet(entry, 'kilograms'))}
+    />
+  );
   return (
     <main className="prototype-page" style={{ backgroundColor: tokens.bg, color: tokens.ink }}>
       <section className="phone-shell" style={{ backgroundColor: tokens.bg, borderColor: tokens.line2 }}>
@@ -392,28 +401,32 @@ function WorkoutPrototype(props: { session: Session; saveState: SaveState }) {
           />
         ) : null}
         <div className="workout-content">
-          <div className="exercise-heading">
-            <div>
-              <p className="exercise-meta" style={{ color: tokens.muted }}>
-                Barbell · {rows.length} working sets
-              </p>
-              <h2>{exercise.blueprint.name}</h2>
-            </div>
-            <span
-              className="exercise-count"
-              style={{ backgroundColor: tokens.accentSoft, color: tokens.accentSoftInk }}
-            >
-              {rows.filter((row) => row.logged).length}/{rows.length}
-            </span>
-          </div>
-          <div className="set-card" style={{ backgroundColor: tokens.card, borderColor: tokens.line }}>
-            <SetTable
-              weightHeader="kg"
-              showsWeight
-              rows={tableRows}
-              onAddSet={() => applyEntry(withAddedSet(entry, 'kilograms'))}
-            />
-          </div>
+          {session.blueprint.id === 'adaptive-routine' ? (
+            <AdaptiveSurfaces session={session} exercise={exercise} saved={saveState.kind === 'saved'}>
+              {table}
+            </AdaptiveSurfaces>
+          ) : (
+            <>
+              {' '}
+              <div className="exercise-heading">
+                <div>
+                  <p className="exercise-meta" style={{ color: tokens.muted }}>
+                    Barbell · {rows.length} working sets
+                  </p>
+                  <h2>{exercise.blueprint.name}</h2>
+                </div>
+                <span
+                  className="exercise-count"
+                  style={{ backgroundColor: tokens.accentSoft, color: tokens.accentSoftInk }}
+                >
+                  {rows.filter((row) => row.logged).length}/{rows.length}
+                </span>
+              </div>
+              <div className="set-card" style={{ backgroundColor: tokens.card, borderColor: tokens.line }}>
+                {table}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="keypad-container">

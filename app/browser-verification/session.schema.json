@@ -326,6 +326,9 @@
     "RecordedWeightedExerciseJSON": {
       "type": "object",
       "properties": {
+        "adaptiveAssignment": {
+          "$ref": "#/definitions/AdaptiveAssignmentJSON"
+        },
         "type": {
           "type": "string",
           "const": "RecordedWeightedExercise"
@@ -353,9 +356,104 @@
       },
       "required": ["type", "blueprint", "potentialSets", "warmupSets"]
     },
+    "AdaptiveAssignmentJSON": {
+      "type": "object",
+      "properties": {
+        "slotId": {
+          "type": "string"
+        },
+        "baselineId": {
+          "type": "string"
+        },
+        "weight": {
+          "$ref": "#/definitions/WeightJSON"
+        },
+        "reps": {
+          "$ref": "#/definitions/RepsTargetJSON"
+        },
+        "plannedSetIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "plannedWorkingSetIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Opening working slots, before the lifter could mark any as taken to failure."
+        },
+        "targetRir": {
+          "type": "number"
+        },
+        "sourceWorkoutId": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "starting",
+            "partial",
+            "differentLoad",
+            "buildReps",
+            "effortMissing",
+            "effortConflict",
+            "effortLow",
+            "increase",
+            "smallerIncrease",
+            "equipmentLimit",
+            "repeatedMiss"
+          ]
+        },
+        "logged": {
+          "type": "number"
+        },
+        "atCeiling": {
+          "type": "number"
+        },
+        "previousReps": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "appliedIncrement": {
+          "$ref": "#/definitions/WeightJSON",
+          "description": "Actual increase over the source prescription, used to compare past jump outcomes."
+        }
+      },
+      "required": [
+        "slotId",
+        "baselineId",
+        "weight",
+        "reps",
+        "plannedSetIds",
+        "reason",
+        "logged",
+        "atCeiling",
+        "previousReps"
+      ]
+    },
+    "RepsTargetJSON": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        }
+      },
+      "required": ["min", "max"],
+      "description": "Always a band; `min === max` is a point target."
+    },
     "WeightedExerciseBlueprintJSON": {
       "type": "object",
       "properties": {
+        "adaptiveProgression": {
+          "$ref": "#/definitions/AdaptiveProgressionJSON"
+        },
         "type": {
           "type": "string",
           "const": "WeightedExerciseBlueprint"
@@ -420,6 +518,29 @@
         "warmupSets"
       ]
     },
+    "AdaptiveProgressionJSON": {
+      "type": "object",
+      "properties": {
+        "slotId": {
+          "type": "string"
+        },
+        "baselineId": {
+          "type": "string"
+        },
+        "startingWeight": {
+          "$ref": "#/definitions/WeightJSON"
+        },
+        "increment": {
+          "$ref": "#/definitions/WeightJSON"
+        },
+        "targetRir": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        }
+      },
+      "required": ["slotId", "baselineId", "startingWeight", "increment"]
+    },
     "PlannedSetJSON": {
       "type": "object",
       "properties": {
@@ -432,19 +553,6 @@
       },
       "required": ["reps", "kind"],
       "description": "What the plan asks for on one set."
-    },
-    "RepsTargetJSON": {
-      "type": "object",
-      "properties": {
-        "min": {
-          "type": "integer"
-        },
-        "max": {
-          "type": "integer"
-        }
-      },
-      "required": ["min", "max"],
-      "description": "Always a band; `min === max` is a point target."
     },
     "PlannedSetKindJSON": {
       "type": "string",
@@ -639,6 +747,9 @@
     "PotentialSetJSON": {
       "type": "object",
       "properties": {
+        "plannedSetId": {
+          "type": "string"
+        },
         "partialReps": {
           "type": "integer",
           "minimum": 0,

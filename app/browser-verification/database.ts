@@ -1,3 +1,4 @@
+import { beginNextAdaptiveFixture, finishAdaptiveFixture, startAdaptiveFixture } from './adaptive-database';
 import { createClient } from '@libsql/client';
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -28,6 +29,9 @@ const ACTIVE_WORKOUT_QUERY = `
 `.trim();
 
 export interface VerificationDatabase {
+  startAdaptive(template: Session): Promise<void>;
+  finishAdaptive(): ReturnType<typeof finishAdaptiveFixture>;
+  beginNextAdaptive(): Promise<void>;
   load(): Promise<Session>;
   save(session: Session): Promise<void>;
   evidence(): Promise<unknown>;
@@ -51,6 +55,9 @@ export async function openVerificationDatabase(databasePath: string): Promise<Ve
   }
 
   return {
+    startAdaptive: (template) => startAdaptiveFixture(repository, template),
+    finishAdaptive: () => finishAdaptiveFixture(repository),
+    beginNextAdaptive: () => beginNextAdaptiveFixture(repository),
     async load() {
       const activeSession = await repository.active();
       if (!activeSession) {

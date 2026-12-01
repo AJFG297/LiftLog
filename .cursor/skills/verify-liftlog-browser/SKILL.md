@@ -48,7 +48,7 @@ npx playwright install --with-deps chromium
 npm run verify:browser
 ```
 
-The default command runs the classic scenarios and the reorder scenario in separate fresh instances at Regular 390 × 844 and Large 430 × 932, with a fresh
+The default command runs the classic scenarios, reorder scenario and adaptive training scenario in separate fresh instances at Regular 390 × 844 and Large 430 × 932, with a fresh
 run and database for each size. Each drive prints JSON with `result: "pass"`, `scenario`, `viewport`, and
 `evidence`. The command exits with code 0 only when all drives pass.
 A failure exits with a nonzero code. Every drive retains proof artifacts.
@@ -94,6 +94,7 @@ npm run verify:browser -- workout
 npm run verify:browser -- sets
 npm run verify:browser -- themes
 npm run verify:browser -- reorder
+npm run verify:browser -- adaptive
 ```
 
 The [feature map](features/README.md) gives each scenario's user actions and observable results. The
@@ -108,7 +109,7 @@ node browser-verification/control.mjs drive workout
 node browser-verification/control.mjs drive workout large
 ```
 
-Replace `workout` with `sets`, `themes`, `reorder`, or `all` as needed. The reorder scenario seeds its separate ten-exercise fixture before loading the page. An optional `regular` or `large` selects one
+Replace `workout` with `sets`, `themes`, `reorder`, `adaptive`, or `all` as needed. The reorder scenario seeds its separate ten-exercise fixture before loading the page. An optional `regular` or `large` selects one
 size. Manual `drive` defaults to Regular, runs doctor first, and leaves the instance up. `test` defaults
 to both sizes and also accepts one size for diagnosis. Unknown size IDs fail before an instance starts.
 Every classic workout, sets, or themes drive then verifies a partial number, unlogged reps, and dark blue appearance across size switches,

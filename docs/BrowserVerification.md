@@ -102,6 +102,7 @@ the date, duration, and decimal values. Regenerate after storage model changes, 
 
 ```bash
 node browser-verification/generate-contract.mjs
+npx oxfmt --write browser-verification/session.schema.json
 ```
 
 The prototype's TypeScript UI and server remain part of normal typecheck and lint. Node helpers use
@@ -131,6 +132,12 @@ finding was resolved with checked helper contracts and removal of the blanket ex
 
 ## Strip reorder verification
 
-`npm run verify:browser -- reorder` checks both sizes with its own ten-exercise fixture. `all` runs the classic and reorder scenarios on separate databases. The real Gesture Handler and Reanimated web implementations handle touch and mouse input. The Vite transform explicitly applies the Worklets Babel plugin to production source so animated styles subscribe to shared values.
+`npm run verify:browser -- reorder` checks both sizes with its own ten-exercise fixture. `all` runs the classic, reorder and adaptive scenarios on separate databases. The real Gesture Handler and Reanimated web implementations handle touch and mouse input. The Vite transform explicitly applies the Worklets Babel plugin to production source so animated styles subscribe to shared values.
 
 The reorder driver records continuous edge-scroll offsets, the held tile's position under the stationary pointer, cancellation, superset movement from its second member, and focus and draft preservation. SQL snapshots include the ordered workout exercise rows and superset flags. A video accompanies screenshots and the Playwright trace. Media stays in ignored verification runs and belongs only on the separate PR assets branch when published.
+
+## Adaptive training
+
+Run `npm run verify:browser -- adaptive` to exercise the shared adaptive form, live target and set table, finished comparison, and training review at both sizes. Enter a 60 kg starting load and a 2.5 kg increment for two sets of five. The fixture supplies last week’s 5 / 3 at that prescription. Log 5 / 4 in the browser, restart the server, and finish. The summary compares eight to nine full reps at the same weight. Two short final sets make the recovery question available. Selecting either answer shows its corresponding guidance. The next fixture workout holds 60 kg. Logging both sets of five earns 62.5 kg, which appears in the finished summary and the following open workout. The exercise history and next prescription come from production model functions and the file-backed workout repository.
+
+The harness supplies the enclosing screen, fixture history, and finish action. Routine draft Save, history suggestions, and navigation from the recovery card to a routine editor are outside this check.

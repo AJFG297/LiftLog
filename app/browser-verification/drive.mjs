@@ -7,7 +7,7 @@ import registry from './viewports.json' with { type: 'json' };
 
 /** @param {{state: import('./contracts.mjs').ActiveState, restart: () => Promise<import('./contracts.mjs').ActiveState>, scenario: string, preset: typeof registry.default}} options */
 export async function drive({ state, restart, scenario, preset }) {
-  if (!['workout', 'themes', 'sets', 'partials', 'all'].includes(scenario))
+  if (!['workout', 'themes', 'sets', 'partials', 'adaptive', 'all'].includes(scenario))
     throw new Error(`Unknown scenario: ${scenario}`);
   const evidence = resolve(state.runDirectory, `drive-${preset.id}-${Date.now()}`);
   await mkdir(evidence);
@@ -143,6 +143,10 @@ export async function drive({ state, restart, scenario, preset }) {
     await assertLayout(size, activeField);
   }
   try {
+    if (scenario === 'adaptive') {
+      const fixture = await fetch(state.url + '/api/fixture/adaptive', { method: 'POST' });
+      if (!fixture.ok) throw new Error(await fixture.text());
+    }
     await page.goto(state.url);
     await saved();
     await expect(
@@ -155,6 +159,97 @@ export async function drive({ state, restart, scenario, preset }) {
     await page.getByRole('button', { name: `${preset.label} ${preset.width} × ${preset.height}`, exact: true }).click();
     await assertLayout(preset);
     await app.locator('body').evaluate(() => document.fonts.ready);
+    if (scenario === 'adaptive') {
+      /** @param {string} surface */
+      const themes = async (surface) => {
+        for (const theme of ['Light', 'Dark']) {
+          await press(theme);
+          await expect(app.getByRole('button', { name: theme, exact: true })).toHaveAttribute('aria-pressed', 'true');
+          if (surface === 'recovery')
+            await app.getByRole('button', { name: 'Preview one fewer set' }).scrollIntoViewIfNeeded();
+          await shot(surface + '-' + theme.toLowerCase());
+        }
+      };
+      await press('Set up adaptive training');
+      await app.getByTestId('adaptive-start').fill('60');
+      await themes('setup');
+      await press('Apply adaptive training');
+      await expect(app.getByText(/Last time: 5 \/ 3 reps/)).toBeVisible();
+      await press('Log Set 1');
+      await press(/^Reps for Set 2:/);
+      await press('4');
+      await press('Log set');
+      await saved();
+      const logged = await sql('adaptive-logged');
+      expect(logged.weightedSets.map((set) => [set.weight_value, set.reps])).toEqual([
+        ['60', 5],
+        ['60', 4],
+      ]);
+      state = await restart();
+      await page.goto(url());
+      await saved();
+      await expect(app.getByRole('button', { name: 'Undo Set 2' })).toBeVisible();
+      expect((await sql('restarted')).weightedSets).toEqual(logged.weightedSets);
+      /** @type {unknown} */
+      const persisted = await (await fetch(state.url + '/api/workout')).json();
+      expect(persisted).toMatchObject({
+        recordedExercises: [
+          {
+            adaptiveAssignment: {
+              sourceWorkoutId: 'adaptive-previous',
+              previousReps: [5, 3],
+              weight: { value: '60' },
+            },
+          },
+        ],
+      });
+      await writeFile(resolve(evidence, 'restored-workout.json'), JSON.stringify(persisted, null, 2));
+      await themes('live');
+      await press('Blue accent');
+      await expect(app.getByRole('button', { name: 'Blue accent' })).toHaveAttribute('aria-pressed', 'true');
+      await shot('live-dark-blue');
+      await page.reload();
+      await saved();
+      await press('Finish workout');
+      await expect(app.getByText(/8 → 9 full reps/)).toBeVisible();
+      await expect(app.getByText(/Logged 5 \/ 4 reps/)).toBeVisible();
+      await expect(app.getByText(/Next Browser verification/)).toBeVisible();
+      await themes('finished');
+      await app.getByRole('link', { name: 'Review volume' }).click();
+      await app.getByText('Recovered', { exact: true }).click();
+      await expect(app.getByText(/Keep the set count/)).toBeVisible();
+      await app.getByText('Needed more rest', { exact: true }).click();
+      await expect(app.getByText(/Try one fewer working set at 60 kg/)).toBeVisible();
+      await themes('recovery');
+      expect((await sql('finished')).activeWorkout).toBeNull();
+      await press('Start next fixture workout');
+      await saved();
+      await press('Log Set 1');
+      await press('Log Set 2');
+      await saved();
+      await press('Finish workout');
+      await expect(app.getByText(/Next Browser verification · 62.5 kg/)).toBeVisible();
+      await themes('increase');
+      await press('Start next fixture workout');
+      await saved();
+      /** @type {unknown} */
+      const increased = await (await fetch(state.url + '/api/workout')).json();
+      expect(increased).toMatchObject({
+        recordedExercises: [
+          {
+            adaptiveAssignment: {
+              reason: 'increase',
+              previousReps: [5, 5],
+              weight: { value: '62.5', unit: 'kilograms' },
+            },
+          },
+        ],
+      });
+      await expect(app.getByText(/Today.*62.5 kg/)).toBeVisible();
+      expect(errors).toEqual([]);
+      manifest.result = 'pass';
+      return;
+    }
     await shot('initial');
     if (scenario === 'workout' || scenario === 'all') {
       const before = await sql('before');

@@ -31,8 +31,9 @@ export function describeSpreadsheetForAi(
   const intro =
     `Here is a workout program from a spreadsheet, "${fileName.slice(0, 1_000)}". ` +
     'Turn it into a plan with the create_workout_plan tool: one routine per training day, ' +
-    'exercise names kept exactly as written, and anything the plan cannot express, such as percentages ' +
-    "or weights, in that exercise's notes.\n" +
+    'and keep exercise names as written. If the sheet specifies adaptive progression, a starting load, ' +
+    'and an increment for straight sets, put them in adaptiveProgression. Keep other per-session ' +
+    'loads and percentages in the exercise notes.\n' +
     `Reply in my locale, ${locale}. My preferred weight unit is ${preferredWeightUnit}.`;
 
   const lines: string[] = [];
