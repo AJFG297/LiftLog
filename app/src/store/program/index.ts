@@ -1,6 +1,13 @@
 import { applyHistoryImport, reconcileHistoryMerge } from '@/store/history-import-actions';
 import { applySessionBlueprintDiff, PlanDiff } from '@/models/blueprint-diff';
-import { ProgramBlueprint, SessionBlueprint, withAssignedRoutineIds } from '@/models/blueprint-models';
+import {
+  ProgramBlueprint,
+  SessionBlueprint,
+  WeightedExerciseBlueprint,
+  withAssignedRoutineIds,
+} from '@/models/blueprint-models';
+import { uuid } from '@/utils/uuid';
+import { copyAdaptiveBlueprint, reconcileAdaptiveBlueprint } from '@/models/session-models/adaptive-progression';
 import { findRoutineIndex, liveRoutineIdsOf } from '@/models/routine-identity';
 import { RemoteData } from '@/models/remote';
 import { EmptySession, Session } from '@/models/session-models';
@@ -17,6 +24,31 @@ function assignRoutineIds(programs: { [programId: string]: ProgramBlueprint }) {
   return Object.fromEntries(Object.entries(programs).map(([id, program]) => [id, withAssignedRoutineIds(program)]));
 }
 
+/** Preserve a saved slot through edits and moves. A new routine or a duplicate slot starts independently. */
+function reconcileProgramSlots(previous: ProgramBlueprint | undefined, next: ProgramBlueprint): ProgramBlueprint {
+  const sessions = next.sessions.map((routine) => {
+    const before = previous?.sessions.find((candidate) => candidate.id === routine.id);
+    if (before === routine) return routine;
+    const seen = new Set<string>();
+    const exercises = routine.exercises.map((exercise) => {
+      if (!(exercise instanceof WeightedExerciseBlueprint) || !exercise.adaptiveProgression) return exercise;
+      const slotId = exercise.adaptiveProgression.slotId;
+      if (!before || seen.has(slotId)) return copyAdaptiveBlueprint(exercise);
+      seen.add(slotId);
+      const old = before.exercises.find(
+        (item) => item instanceof WeightedExerciseBlueprint && item.adaptiveProgression?.slotId === slotId,
+      );
+      if (!(old instanceof WeightedExerciseBlueprint)) return copyAdaptiveBlueprint(exercise);
+      if (old.adaptiveProgression?.baselineId !== exercise.adaptiveProgression.baselineId) return exercise;
+      return reconcileAdaptiveBlueprint(old, exercise);
+    });
+    return exercises.some((exercise, index) => exercise !== routine.exercises[index])
+      ? routine.with({ exercises })
+      : routine;
+  });
+  return sessions.some((session, index) => session !== next.sessions[index]) ? next.with({ sessions }) : next;
+}
+
 function updateProgramIn(
   state: { savedPrograms: { [programId: string]: unknown } },
   programId: string,
@@ -26,7 +58,7 @@ function updateProgramIn(
   if (!program) {
     return;
   }
-  state.savedPrograms[programId] = update(program);
+  state.savedPrograms[programId] = reconcileProgramSlots(program, update(program));
 }
 
 /** What it takes to put a routine update from the sheet back and ask again. */
@@ -147,7 +179,11 @@ const programSlice = createSlice({
       }>,
     ) {
       updateProgramIn(state, action.payload.programId, (program) =>
-        program.withAddedSession(action.payload.sessionBlueprint),
+        program.withAddedSession(
+          program.sessions.some((item) => item.id === action.payload.sessionBlueprint.id)
+            ? action.payload.sessionBlueprint.with({ id: uuid() })
+            : action.payload.sessionBlueprint,
+        ),
       );
     },
 
@@ -217,7 +253,10 @@ const programSlice = createSlice({
         programBlueprint: ProgramBlueprint;
       }>,
     ) {
-      state.savedPrograms[action.payload.programId] = withAssignedRoutineIds(action.payload.programBlueprint);
+      state.savedPrograms[action.payload.programId] = reconcileProgramSlots(
+        state.savedPrograms[action.payload.programId] as ProgramBlueprint | undefined,
+        withAssignedRoutineIds(action.payload.programBlueprint),
+      );
     },
 
     setPendingImport(state, action: PayloadAction<PendingImport>) {

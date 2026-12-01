@@ -276,3 +276,46 @@ it('offers Share as soon as a new routine with exercises has a name', () => {
   expect(view.getByTestId('routine-share')).toBeTruthy();
   expect(store.getState().program.savedPrograms.test?.sessions).toEqual([]);
 });
+
+it('stages the volume review in the routine draft, discards on exit, and only saves the change once', () => {
+  const edit = {
+    routineId: 'press',
+    slotId: 'bench',
+    baselineId: 'baseline',
+    fromSets: 3,
+    load: new Weight(80, 'kilograms'),
+  };
+  const exercise = WeightedExerciseBlueprint.of({
+    name: 'Bench',
+    adaptiveProgression: {
+      slotId: edit.slotId,
+      baselineId: edit.baselineId,
+      startingWeight: new Weight(60, 'kilograms'),
+      increment: new Weight(2.5, 'kilograms'),
+    },
+  });
+  const store = createEditorStore([new SessionBlueprint('Press', [exercise], '', undefined, edit.routineId)]);
+  const editor = () =>
+    render(
+      <Provider store={store}>
+        <RoutineEditor programId="test" sessionIndex={0} isNew={false} volumeEdit={edit} />
+      </Provider>,
+    );
+  const saved = () => store.getState().program.savedPrograms.test?.sessions[0]?.exercises[0];
+  const initial = editor();
+  expect(initial.getByTestId('routine-save')).toHaveProperty('disabled', false);
+  initial.unmount();
+  expect(saved()).toBe(exercise);
+  const accepted = editor();
+  fireEvent.click(accepted.getByTestId('routine-save'));
+  expect(saved()).toMatchObject({
+    plannedSets: exercise.plannedSets.slice(0, 2),
+    adaptiveProgression: {
+      startingWeight: edit.load,
+      slotId: edit.slotId,
+      baselineId: expect.not.stringMatching(/^baseline$/),
+    },
+  });
+  accepted.unmount();
+  expect(editor().getByTestId('routine-save')).toHaveProperty('disabled', true);
+});

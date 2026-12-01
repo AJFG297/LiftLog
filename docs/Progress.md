@@ -237,8 +237,15 @@ Sets per muscle reads the exercise's `primaryMuscles` and `secondaryMuscles` (se
 [Migrations.md](./Migrations.md); the descriptor keeps them apart from version 2). A working set counts 1
 for a primary muscle and ½ for a secondary one. The catalog's back muscles (lats, middle and lower back,
 traps) are one Back, counted once per set. A custom exercise's muscles are all primary, and one with none
-counts towards sets a week but no muscle. Values show to the nearest half ("6½"); a light band marks 10 to 20
-sets a week, and bars under 10 use the lighter accent.
+counts towards sets a week but no muscle. Values round to the nearest half ("6½"). The longest bar marks the
+highest muscle average in the selected range.
+
+**Training review** compares the two latest attempts at an adaptive lift in the active program within the
+selected range. Both need every planned working set logged at the same assigned load, set count and rep range.
+The review shows dated reps alongside the weekly volume for a primary muscle, when available. If only the last
+set misses its rep floor both times, the lifter can say whether they needed more recovery. Choosing more recovery
+offers a one-set reduction to preview in the routine editor. The draft keeps the load from those attempts. You can edit it before
+saving the new baseline. Cancel discards the preview. Manual routines continue to show the weekly charts.
 
 ### Body
 

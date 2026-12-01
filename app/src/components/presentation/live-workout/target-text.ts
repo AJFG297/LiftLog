@@ -1,13 +1,41 @@
 import { formatWeightText } from '@/components/presentation/foundation/weight-format';
 import { formatRepsTarget } from '@/models/blueprint-models';
 import { LastTime, TargetReason, TodaysTarget } from '@/models/session-models/todays-target';
+import type { WeightUnit } from '@/models/weight';
 import type { TranslateFn } from '@/i18n/translate-fn';
 
+const ADAPTIVE_REASONS = {
+  starting: 'adaptive.reason.starting',
+  partial: 'adaptive.reason.partial',
+  differentLoad: 'adaptive.reason.different_load',
+  buildReps: 'adaptive.reason.build',
+  effortMissing: 'adaptive.reason.effort_missing',
+  effortConflict: 'adaptive.reason.effort_conflict',
+  effortLow: 'adaptive.reason.effort_low',
+  increase: 'adaptive.reason.increase',
+  smallerIncrease: 'adaptive.reason.smaller',
+  equipmentLimit: 'adaptive.reason.equipment',
+  repeatedMiss: 'adaptive.reason.review',
+} as const;
+
 /** "87.5 kg × 5", "BW +10 kg × 8-12", or "12 reps" for a movement with no load. */
-export function targetLabel(t: TranslateFn, target: TodaysTarget, usesBodyweight: boolean): string {
+export function targetLabel(
+  t: TranslateFn,
+  target: TodaysTarget,
+  usesBodyweight: boolean,
+  displayUnit?: WeightUnit,
+): string {
   const reps = formatRepsTarget(target.reps);
   if (!target.weight) {
     return t('live_workout.target.reps_only.label', { reps });
+  }
+  if (target.reason.kind === 'adaptive') {
+    const weight = target.weight.convertTo(displayUnit ?? target.weight.unit);
+    return t('adaptive.target.label', {
+      weight: formatWeightText(weight.with({ value: weight.value.decimalPlaces(2) })),
+      reps,
+      count: target.reason.assignment.plannedSetIds.length,
+    });
   }
   return `${formatWeightText(target.weight, usesBodyweight, t('exercise.short_bodyweight.label'))} × ${reps}`;
 }
@@ -26,6 +54,19 @@ export function targetReasonText(
   const lastTime = (summary: LastTime | undefined) =>
     summary && !short ? ` ${t('live_workout.target.last_time.body', { sets: summary.sets, reps: summary.reps })}` : '';
   switch (reason.kind) {
+    case 'adaptive': {
+      const a = reason.assignment;
+      const explanation = t(ADAPTIVE_REASONS[a.reason], {
+        count: a.plannedSetIds.length,
+        logged: a.logged,
+        ceiling: a.reps.max,
+        hit: a.atCeiling,
+        rir: a.targetRir ?? 0,
+      });
+      return !short && a.previousReps.length
+        ? explanation + ' ' + t('adaptive.previous.body', { reps: a.previousReps.join(' / ') })
+        : explanation;
+    }
     case 'firstTime':
       return short ? t('progress.exercise.next.reason.first_time.label') : t('live_workout.target.first_time.body');
     case 'newScheme':

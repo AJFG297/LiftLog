@@ -1,0 +1,185 @@
+import { OffsetDateTime } from '@js-joda/core';
+import { describe, expect, it } from 'vitest';
+import { WeightedExerciseBlueprint } from '@/models/blueprint-models';
+import { Weight } from '@/models/weight';
+import type { RecordedWeightedExerciseJSON } from '@/models/storage/versions/latest';
+import { makeSession } from './__test__/helpers';
+import { RecordedWeightedExercise } from './recorded-weighted-exercise';
+import { withAddedSet, withSetKind, withSetRemoved, withSetRestored } from './set-entry';
+import {
+  adaptiveEligible,
+  copyAdaptiveBlueprint,
+  createAdaptiveProgression,
+  openAdaptiveExercise,
+  qualifyingAdaptiveReps,
+  reconcileAdaptiveBlueprint,
+  sameAdaptivePrescription,
+} from './adaptive-progression';
+
+const kg = (n: number) => new Weight(n, 'kilograms');
+const plan = WeightedExerciseBlueprint.of({
+  name: 'Bench',
+  exerciseId: 'bench',
+  repsConfig: { type: 'range', min: 8, max: 12 },
+  adaptiveProgression: { slotId: 'slot', baselineId: 'baseline', startingWeight: kg(60), increment: kg(2.5) },
+});
+const at = OffsetDateTime.parse('2026-03-04T12:15:00Z');
+const open = (history: RecordedWeightedExercise[] = [], blueprint = plan) =>
+  openAdaptiveExercise(blueprint, history, 'kilograms')!;
+const log = (exercise: RecordedWeightedExercise, ...reps: number[]) =>
+  reps.reduce((ex, rep, i) => ex.withRepCount(i, rep, at), exercise);
+const first = { list: 'working', index: 0 } as const;
+
+describe('adaptive prescriptions', () => {
+  it('credits 33 and 35 reps at the same load, then issues exactly one step for 36', () => {
+    const history: RecordedWeightedExercise[] = [];
+    for (const [reps, target] of [
+      [[12, 11, 10], 60],
+      [[12, 12, 11], 60],
+      [[12, 12, 12], 62.5],
+    ] as const) {
+      history.unshift(log(open(history), ...reps));
+      expect(qualifyingAdaptiveReps(history[0]!)).toBe(reps.reduce<number>((a, b) => a + b, 0));
+      expect(open(history).adaptiveAssignment!.weight.equals(kg(target))).toBe(true);
+    }
+    const last = open(history);
+    expect(open([last, ...history]).adaptiveAssignment).toEqual(last.adaptiveAssignment);
+    expect(open([log(last, 10), ...history]).adaptiveAssignment).toMatchObject({
+      reason: 'partial',
+      logged: 1,
+      weight: kg(62.5),
+    });
+    expect(sameAdaptivePrescription(last.adaptiveAssignment!, history[0]!.adaptiveAssignment!)).toBe(false);
+  });
+
+  it('ignores extra rows and partial reps, detects duplicates and preserves IDs only through undo', () => {
+    const done = { exercise: log(open(), 12, 12, 12), drafts: {} };
+    const removed = withSetRemoved(done, first);
+    const added = withAddedSet(removed.state, 'kilograms').exercise.withRepCount(2, 20, at);
+    expect(added.getSet(2).plannedSetId).toBeUndefined();
+    expect(open([added]).adaptiveAssignment).toMatchObject({ reason: 'partial', logged: 2 });
+    const restored = withSetRestored(removed.state, removed.removed!).exercise;
+    expect(open([restored]).adaptiveAssignment!.reason).toBe('increase');
+    const changed = withSetKind(withSetKind(done, first, 'drop'), first, 'working');
+    expect(open([changed.exercise]).adaptiveAssignment!.reason).toBe('partial');
+    const duplicate = done.exercise.with({ potentialSets: [...done.exercise.potentialSets, done.exercise.getSet(0)] });
+    expect(qualifyingAdaptiveReps(duplicate)).toBeUndefined();
+    expect(open([duplicate]).adaptiveAssignment!.reason).toBe('partial');
+    const partials = done.exercise.withRepCount(2, 11, at).withSet(2, (s) => s.with({ partialReps: 3 }));
+    expect(open([partials]).adaptiveAssignment).toMatchObject({ reason: 'buildReps', atCeiling: 2 });
+  });
+
+  it('retains the assignment through typed overrides and round trips; recognizes actual mixed-unit loads', () => {
+    const pounds = openAdaptiveExercise(plan, [], 'pounds')!;
+    const override = log(pounds, 12, 12, 12).withWeight(0, kg(61), 'thisSet');
+    const decoded = RecordedWeightedExercise.fromJSON(
+      JSON.parse(JSON.stringify(override)) as RecordedWeightedExerciseJSON,
+    );
+    expect(decoded.equals(override)).toBe(true);
+    expect(decoded.adaptiveAssignment?.weight).toEqual(kg(60));
+    const rounded = kg(60).convertTo('pounds').value.decimalPlaces(2);
+    expect(open([decoded.withWeight(0, new Weight(rounded, 'pounds'), 'thisSet')]).adaptiveAssignment!.reason).toBe(
+      'increase',
+    );
+    expect(qualifyingAdaptiveReps(decoded)).toBeUndefined();
+    expect(open([decoded]).adaptiveAssignment!.reason).toBe('differentLoad');
+    expect(open([decoded.withWeight(0, kg(60), 'thisSet')]).adaptiveAssignment!.reason).toBe('increase');
+  });
+
+  it('isolates copied slots and changed baselines while preserving a renamed routine slot or a step edit', () => {
+    const before = plan.adaptiveProgression!;
+    const complete = log(open(), 12, 12, 12);
+    const next = reconcileAdaptiveBlueprint(
+      plan,
+      plan.with({ name: 'Bench Press', adaptiveProgression: { ...before, increment: kg(5) } }),
+    );
+    expect(open([complete], next).adaptiveAssignment).toMatchObject({ reason: 'increase', weight: kg(65) });
+    for (const after of [
+      plan.withSets(2),
+      plan.with({ repsConfig: { type: 'fixed', reps: 5 } }),
+      plan.with({ adaptiveProgression: { ...before, startingWeight: kg(70) } }),
+      plan.with({ adaptiveProgression: { ...before, targetRir: 2 } }),
+    ]) {
+      const updated = reconcileAdaptiveBlueprint(plan, after);
+      expect(updated.adaptiveProgression!.baselineId).not.toBe(before.baselineId);
+      expect(updated.adaptiveProgression!.slotId).toBe(before.slotId);
+      expect(open([complete], updated).adaptiveAssignment!.reason).toBe('starting');
+    }
+    expect(copyAdaptiveBlueprint(plan).adaptiveProgression!.slotId).not.toBe(before.slotId);
+    expect(reconcileAdaptiveBlueprint(plan, plan.with({ exerciseId: 'press' })).adaptiveProgression!.slotId).not.toBe(
+      before.slotId,
+    );
+    expect(createAdaptiveProgression(kg(60), kg(5)).slotId).not.toBe(createAdaptiveProgression(kg(60), kg(5)).slotId);
+  });
+
+  it('ends the attempt on a movement replacement and finds previous rows from the same slot', () => {
+    const done = log(open(), 12, 12, 12);
+    const independent = log(open([], copyAdaptiveBlueprint(plan)), 12, 12, 12);
+    expect(open().previousPerformanceIn([independent, done])).toBe(done);
+    expect(open([independent]).adaptiveAssignment!.reason).toBe('starting');
+    const changed = makeSession([plan])
+      .withExercise(0, done)
+      .withEditedExercise(0, plan.with({ name: 'Row', exerciseId: 'row' }), false)
+      .recordedExercises[0] as RecordedWeightedExercise;
+    expect(changed.adaptiveAssignment).toBeUndefined();
+    expect(changed.getSet(0).plannedSetId).toBeUndefined();
+    expect(open([changed]).adaptiveAssignment!.reason).toBe('starting');
+  });
+
+  it('gates only an opted-in effort target and handles conflicting failure logs', () => {
+    const effortPlan = plan.with({
+      adaptiveProgression: { ...plan.adaptiveProgression!, targetRir: 1 },
+      plannedSets: plan.plannedSets.map((s) => ({ ...s, kind: 'working' })),
+    });
+    const done = log(open([], effortPlan), 12, 12, 12);
+    const reason = (ex: RecordedWeightedExercise, blueprint = effortPlan) =>
+      open([ex], blueprint).adaptiveAssignment!.reason;
+    expect(reason(done)).toBe('effortMissing');
+    expect(reason(done.withAllSets((s) => s.with({ rpe: 9 })))).toBe('increase');
+    expect(reason(done.withAllSets((s) => s.with({ rpe: 9.5 })))).toBe('effortLow');
+    const failurePlan = effortPlan.with({ plannedSets: plan.plannedSets.map((s) => ({ ...s, kind: 'failure' })) });
+    const failure = log(open([], failurePlan), 12, 12, 12);
+    expect(reason(failure, failurePlan)).toBe('effortLow');
+    expect(reason(failure.withRpe(0, 8), failurePlan)).toBe('effortConflict');
+  });
+
+  it('uses two consecutive comparable misses, ignoring skipped lifts, and holds the assigned load', () => {
+    const miss = log(open(), 7, 7, 6);
+    expect(open([miss, open(), miss]).adaptiveAssignment).toMatchObject({ reason: 'repeatedMiss', weight: kg(60) });
+    expect(open([miss, log(open(), 8), miss]).adaptiveAssignment!.reason).toBe('buildReps');
+  });
+
+  it('adjusts a proven difficult step only when equipment supports a smaller load', () => {
+    const blueprint = plan.with({ adaptiveProgression: { ...plan.adaptiveProgression!, increment: kg(5) } });
+    const history: RecordedWeightedExercise[] = [];
+    const next = (quantum?: Weight, maximum?: Weight) =>
+      openAdaptiveExercise(blueprint, history, 'kilograms', { quantum, maximum })!;
+    history.unshift(log(next(), 12, 12, 12));
+    expect(next(kg(3)).adaptiveAssignment!.reason).toBe('equipmentLimit');
+    const exact = (canLoad: (weight: Weight) => boolean) =>
+      openAdaptiveExercise(blueprint, history, 'kilograms', { quantum: kg(3), canLoad })!.adaptiveAssignment!.reason;
+    expect(exact((weight) => weight.equals(kg(65)))).toBe('increase');
+    expect(exact((weight) => weight.equals(kg(60)))).toBe('equipmentLimit');
+    expect(next(kg(2.5), kg(63)).adaptiveAssignment!.reason).toBe('equipmentLimit');
+    for (let i = 0; i < 2; i++) {
+      expect(next(kg(2.5)).adaptiveAssignment!.reason).toBe('increase');
+      history.unshift(log(next(kg(2.5)), 8, 7, 7));
+      history.unshift(log(next(kg(2.5)), 12, 12, 12));
+      if (i === 0) {
+        const duplicated = [history[0]!, history[1]!, history[1]!];
+        expect(
+          openAdaptiveExercise(blueprint, duplicated, 'kilograms', { quantum: kg(2.5) })!.adaptiveAssignment!.reason,
+        ).toBe('increase');
+      }
+    }
+    expect(next(kg(2.5)).adaptiveAssignment).toMatchObject({ reason: 'smallerIncrease', weight: kg(72.5) });
+    expect(next().adaptiveAssignment).toMatchObject({ reason: 'increase', weight: kg(75) });
+  });
+
+  it('leaves legacy and ineligible prescriptions on their existing path', () => {
+    expect(openAdaptiveExercise(WeightedExerciseBlueprint.empty(), [], 'kilograms')).toBeUndefined();
+    expect(adaptiveEligible(plan.with({ resistance: 'bodyweight' }))).toBe(false);
+    expect(adaptiveEligible(plan.with({ plannedSets: [{ kind: 'drop', reps: { min: 8, max: 12 } }] }))).toBe(false);
+    expect(adaptiveEligible(plan.with({ plannedSets: [] }))).toBe(false);
+  });
+});

@@ -43,7 +43,35 @@ export interface RecordedCardioExerciseJSON {
   notes?: string | undefined;
 }
 
+export interface AdaptiveAssignmentJSON {
+  slotId: string;
+  baselineId: string;
+  weight: WeightJSON;
+  reps: RepsTargetJSON;
+  plannedSetIds: string[];
+  targetRir?: number | undefined;
+  sourceWorkoutId?: string | undefined;
+  reason:
+    | 'starting'
+    | 'partial'
+    | 'differentLoad'
+    | 'buildReps'
+    | 'effortMissing'
+    | 'effortConflict'
+    | 'effortLow'
+    | 'increase'
+    | 'smallerIncrease'
+    | 'equipmentLimit'
+    | 'repeatedMiss';
+  logged: number;
+  atCeiling: number;
+  previousReps: number[];
+  /** Actual increase over the source prescription, used to compare past jump outcomes. */
+  appliedIncrement?: WeightJSON | undefined;
+}
+
 export interface RecordedWeightedExerciseJSON {
+  adaptiveAssignment?: AdaptiveAssignmentJSON | undefined;
   type: 'RecordedWeightedExercise';
   blueprint: WeightedExerciseBlueprintJSON;
   /** Working sets only; warm-ups live in `warmupSets`. */
@@ -54,6 +82,7 @@ export interface RecordedWeightedExerciseJSON {
 }
 
 export interface PotentialSetJSON {
+  plannedSetId?: string | undefined;
   /**
    * @asType integer
    * @minimum 0

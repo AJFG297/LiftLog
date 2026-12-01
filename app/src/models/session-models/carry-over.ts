@@ -1,3 +1,8 @@
+import { openAdaptiveExercise } from './adaptive-progression';
+import BigNumber from 'bignumber.js';
+import { platesFor } from '@/models/plates';
+import { equipmentClassOf } from '@/models/equipment';
+import type { ExerciseDescriptor } from '@/models/exercise-models';
 import {
   applyEarnedProgression,
   CardioExerciseBlueprint,
@@ -11,20 +16,29 @@ import { RecordedCardioExercise, RecordedCardioExerciseSet } from '@/models/sess
 import type { RecordedExercise } from '@/models/session-models/recorded-exercise';
 import { PotentialSet, RecordedWeightedExercise } from '@/models/session-models/recorded-weighted-exercise';
 import type { Session } from '@/models/session-models/session';
-import { Weight, WeightUnit } from '@/models/weight';
+import { Weight, WeightUnit, type PerUnit } from '@/models/weight';
 
 /** The latest performance of each lineage, keyed by `lineageKeys`, as the store's `latestExercises` is. */
 export type LatestByLineage = Readonly<Record<ProgressionKey, RecordedExercise | undefined>>;
 
-/** What an exercise entering a workout is opened from: see {@link nextRecordedExercise}. */
-export interface CarryOver {
+/** Finished occurrences keyed by baseline, newest first. */
+export type AdaptiveHistory = Record<string, { workoutId: string; exercise: RecordedWeightedExercise }[]>;
+
+export function adaptiveBaselineIds(exercises: readonly ExerciseBlueprint[]): string[] {
+  return exercises.flatMap(exercise => exercise instanceof WeightedExerciseBlueprint && exercise.adaptiveProgression ? [exercise.adaptiveProgression.baselineId] : []);
+}
+
+export interface CarryOver extends CarryOverOptions {
   latest: LatestByLineage;
   unit: WeightUnit;
-  /** When true, percentage warm-ups recalculate from today's working weight instead of keeping last session's weight. */
-  scaleWarmupsWithWorkingWeight?: boolean;
 }
 
 export interface CarryOverOptions {
+  adaptiveHistory?: AdaptiveHistory;
+  availablePlates?: PerUnit<number[]>;
+  barWeight?: PerUnit<number>;
+  catalog?: Readonly<Record<string, ExerciseDescriptor>>;
+  excludeWorkoutId?: string;
   /** When true, percentage warm-ups recalculate from today's working weight instead of keeping last session's weight. */
   scaleWarmupsWithWorkingWeight?: boolean;
 }
@@ -69,6 +83,44 @@ export function nextRecordedExercise(
       ),
     });
   }
+  const config = blueprint.adaptiveProgression;
+  if (config) {
+    const rows =
+      options.adaptiveHistory && Object.hasOwn(options.adaptiveHistory, config.baselineId)
+        ? options.adaptiveHistory[config.baselineId]
+        : undefined;
+    const history = (rows ?? []).filter((row) => row.workoutId !== options.excludeWorkoutId);
+    const equipment = equipmentClassOf(options.catalog?.[blueprint.exerciseId]?.equipment ?? null);
+    const loadUnit = config.increment.unit;
+    const plates = equipment === 'barbell' && loadUnit !== 'nil' ? options.availablePlates?.[loadUnit] : undefined;
+    const bar = loadUnit === 'nil' ? undefined : options.barWeight?.[loadUnit];
+    // The equipment catalog's keypad steps are defaults. Only configured plates establish a smaller loadable step.
+    const constraints =
+      plates && bar !== undefined && loadUnit !== 'nil'
+        ? {
+            quantum: plates.length ? new Weight(2 * Math.min(...plates), loadUnit) : undefined,
+            canLoad: (weight: Weight) =>
+              platesFor(
+                weight.convertTo(loadUnit).value,
+                new BigNumber(bar),
+                plates.map((size) => new BigNumber(size)),
+              ).kind === 'exact',
+          }
+        : {};
+    const opened = openAdaptiveExercise(
+      blueprint,
+      history.map((row) => row.exercise),
+      unit,
+      constraints,
+      history.map((row) => row.workoutId),
+    );
+    if (opened) {
+      const previous = history.find((row) => row.exercise.adaptiveAssignment?.slotId === config.slotId)?.exercise;
+      return previous && !options.scaleWarmupsWithWorkingWeight
+        ? opened.withWarmupsCarriedFrom(previous, unit)
+        : opened;
+    }
+  }
   const weightedLastExercise = lastExercise instanceof RecordedWeightedExercise ? lastExercise : undefined;
   const newExercise = weightedLastExercise
     ? weightedLastExercise.carriedInto(blueprint, unit)
@@ -96,16 +148,25 @@ export function sessionWithExerciseReplaced(
   session: Session,
   index: number,
   blueprint: ExerciseBlueprint,
-  { latest, unit, scaleWarmupsWithWorkingWeight }: CarryOver,
+  { latest, unit, ...options }: CarryOver,
 ): Session {
   const current = session.recordedExercises[index];
   if (!current) {
     return session;
   }
+  if (
+    current.blueprint.movementKey() !== blueprint.movementKey() &&
+    current.blueprint instanceof WeightedExerciseBlueprint &&
+    blueprint instanceof WeightedExerciseBlueprint &&
+    blueprint.adaptiveProgression &&
+    blueprint.adaptiveProgression.slotId === current.blueprint.adaptiveProgression?.slotId
+  ) {
+    blueprint = blueprint.with({ adaptiveProgression: undefined });
+  }
   const lineage = lineageKeys(session.blueprint.exercises.with(index, blueprint))[index]!;
   return session.withExercise(
     index,
-    keepingLogged(current, nextRecordedExercise(blueprint, lineage, latest, unit, { scaleWarmupsWithWorkingWeight })),
+    keepingLogged(current, nextRecordedExercise(blueprint, lineage, latest, unit, options)),
   );
 }
 
@@ -129,7 +190,12 @@ export function sessionWithExerciseEdited(
 
 function keepingLogged(current: RecordedExercise, opened: RecordedExercise): RecordedExercise {
   if (current instanceof RecordedWeightedExercise && opened instanceof RecordedWeightedExercise) {
-    const keep = (was: readonly PotentialSet[]) => (slot: PotentialSet, i: number) => (was[i]?.set ? was[i] : slot);
+    const differentMovement = current.movementKey() !== opened.movementKey();
+    const keep = (was: readonly PotentialSet[]) => (slot: PotentialSet, i: number) => {
+      const logged = was[i];
+      if (!logged?.set) return slot;
+      return differentMovement && logged.plannedSetId ? logged.with({ plannedSetId: undefined }) : logged;
+    };
     return opened.with({
       potentialSets: opened.potentialSets.map(keep(current.potentialSets)),
       warmupSets: opened.warmupSets.map(keep(current.warmupSets)),

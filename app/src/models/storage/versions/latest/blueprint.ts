@@ -84,7 +84,18 @@ export interface CardioExerciseBlueprintJSON {
   link: string;
 }
 
+export interface AdaptiveProgressionJSON {
+  slotId: string;
+  baselineId: string;
+  startingWeight: WeightJSON;
+  increment: WeightJSON;
+  /** @minimum 0
+   * @maximum 4 */
+  targetRir?: number | undefined;
+}
+
 export interface WeightedExerciseBlueprintJSON {
+  adaptiveProgression?: AdaptiveProgressionJSON | undefined;
   type: 'WeightedExerciseBlueprint';
   name: string;
   /**

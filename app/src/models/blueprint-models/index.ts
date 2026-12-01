@@ -1088,11 +1088,20 @@ function plannedWarmupSetToJSON(warmup: PlannedWarmupSet): PlannedWarmupSetJSON 
   return { ...(warmup.load ? { load: warmupLoadToJSON(warmup.load) } : {}), reps: warmup.reps };
 }
 
+export interface AdaptiveProgression {
+  slotId: string;
+  baselineId: string;
+  startingWeight: Weight;
+  increment: Weight;
+  targetRir?: number | undefined;
+}
+
 /**
  * Every field of a weighted blueprint, each optional and each named. See
  * {@link WeightedExerciseBlueprint.of}.
  */
 export interface WeightedExerciseBlueprintInit {
+  adaptiveProgression?: AdaptiveProgression | undefined;
   name?: string;
   /** See {@link ExerciseId}. Left out, the blueprint is unlinked and its id follows its name. */
   exerciseId?: string;
@@ -1130,6 +1139,7 @@ export class WeightedExerciseBlueprint {
     warmupSets: PlannedWarmupSet[] = [],
     /** See {@link exerciseId}. Undefined until the blueprint is linked to an exercise. */
     private readonly linkedExerciseId?: string,
+    readonly adaptiveProgression?: AdaptiveProgression,
   ) {
     this.warmupSets = warmupSets.map((w) => warmupSetFor(resistance, w));
   }
@@ -1147,6 +1157,7 @@ export class WeightedExerciseBlueprint {
       init.resistance ?? 'external',
       init.warmupSets ?? [],
       init.exerciseId,
+      init.adaptiveProgression,
     );
   }
 
@@ -1166,6 +1177,11 @@ export class WeightedExerciseBlueprint {
       json.resistance,
       json.warmupSets.map(plannedWarmupSetFromJSON),
       json.exerciseId,
+      json.adaptiveProgression && {
+        ...json.adaptiveProgression,
+        startingWeight: Weight.fromJSON(json.adaptiveProgression.startingWeight),
+        increment: Weight.fromJSON(json.adaptiveProgression.increment),
+      },
     );
   }
 
@@ -1245,6 +1261,13 @@ export class WeightedExerciseBlueprint {
       this.name === other.name &&
       this.exerciseId === other.exerciseId &&
       plannedSetsEqual(this.plannedSets, other.plannedSets) &&
+      this.adaptiveProgression?.slotId === other.adaptiveProgression?.slotId &&
+      this.adaptiveProgression?.baselineId === other.adaptiveProgression?.baselineId &&
+      this.adaptiveProgression?.targetRir === other.adaptiveProgression?.targetRir &&
+      (!this.adaptiveProgression ||
+        (!!other.adaptiveProgression &&
+          this.adaptiveProgression.startingWeight.equals(other.adaptiveProgression.startingWeight) &&
+          this.adaptiveProgression.increment.equals(other.adaptiveProgression.increment))) &&
       progressionEquals(this.progression, other.progression) &&
       restEquals(this.restBetweenSets, other.restBetweenSets) &&
       this.supersetWithNext === other.supersetWithNext &&
@@ -1258,6 +1281,13 @@ export class WeightedExerciseBlueprint {
   toJSON(): WeightedExerciseBlueprintJSON {
     return {
       type: 'WeightedExerciseBlueprint',
+      ...(this.adaptiveProgression && {
+        adaptiveProgression: {
+          ...this.adaptiveProgression,
+          startingWeight: this.adaptiveProgression.startingWeight.toJSON(),
+          increment: this.adaptiveProgression.increment.toJSON(),
+        },
+      }),
       name: this.name,
       exerciseId: this.exerciseId,
       plannedSets: this.plannedSets.map((s) => ({ reps: { min: s.reps.min, max: s.reps.max }, kind: s.kind })),
@@ -1289,6 +1319,7 @@ export class WeightedExerciseBlueprint {
       other.resistance ?? this.resistance,
       other.warmupSets ?? this.warmupSets,
       other.exerciseId ?? this.linkedExerciseId,
+      'adaptiveProgression' in other ? other.adaptiveProgression : this.adaptiveProgression,
     );
   }
 }

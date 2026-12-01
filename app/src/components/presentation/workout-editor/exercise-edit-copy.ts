@@ -182,6 +182,7 @@ export function progressionSummaryOf(
   exercise: WeightedExerciseBlueprint,
   formatStep: (step: BigNumber) => string,
 ): string {
+  if (exercise.adaptiveProgression) return t('adaptive.title');
   const choice = progressionChoiceOf(exercise.progression);
   const step = () => formatStep(exercise.progression.find((rule) => rule.axis === 'load')!.step);
   const reps = sharedWorkingTopReps(exercise);

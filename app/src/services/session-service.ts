@@ -1,13 +1,13 @@
-import { SessionBlueprint } from '@/models/blueprint-models';
+import { SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { findRoutineIndex, liveRoutineIdsOf } from '@/models/routine-identity';
 import { WeightUnit } from '@/models/weight';
 import { Session } from '@/models/session-models';
-import type { LatestByLineage } from '@/models/session-models/carry-over';
+import type { CarryOverOptions, LatestByLineage } from '@/models/session-models/carry-over';
 import { nextSessionExercises } from '@/models/session-models/next-exercise';
 import { repeatBlueprint } from '@/models/workout-detail';
 import type { WorkoutRepository } from '@/services/workout-repository';
 import type { RootState } from '@/store';
-import { selectActiveSession, selectLatestExercises } from '@/store/stored-sessions';
+import { selectActiveSession, selectLatestExercises, selectAdaptiveOptions } from '@/store/stored-sessions';
 import { uuid } from '@/utils/uuid';
 import { LocalDate } from '@js-joda/core';
 
@@ -59,8 +59,12 @@ export class SessionService {
     }
   }
 
-  public hydrateSessionFromBlueprint(blueprint: SessionBlueprint, latestExercises: LatestByLineage): Session {
-    return this.createNewSession(blueprint, latestExercises);
+  public hydrateSessionFromBlueprint(
+    blueprint: SessionBlueprint,
+    latestExercises: LatestByLineage,
+    options?: CarryOverOptions,
+  ): Session {
+    return this.createNewSession(blueprint, latestExercises, options);
   }
 
   /**
@@ -74,12 +78,26 @@ export class SessionService {
     });
   }
 
-  private createNewSession(sessionBlueprint: SessionBlueprint, latestRecordedExercises: LatestByLineage): Session {
+  private createNewSession(
+    sessionBlueprint: SessionBlueprint,
+    latestRecordedExercises: LatestByLineage,
+    options?: CarryOverOptions,
+  ): Session {
+    const state = this.getState();
+    if (
+      !options &&
+      sessionBlueprint.exercises.some(
+        (exercise) => exercise instanceof WeightedExerciseBlueprint && exercise.adaptiveProgression,
+      )
+    ) {
+      options = selectAdaptiveOptions(state);
+    }
     return new Session(
       uuid(),
       sessionBlueprint,
       nextSessionExercises(sessionBlueprint, latestRecordedExercises, this.getDefaultWeightUnit(), {
-        scaleWarmupsWithWorkingWeight: this.getState().settings.scaleWarmupsWithWorkingWeight,
+        ...options,
+        scaleWarmupsWithWorkingWeight: state.settings.scaleWarmupsWithWorkingWeight,
       }),
       LocalDate.now(),
       undefined,

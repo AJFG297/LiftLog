@@ -1,3 +1,9 @@
+import { getRoutineExerciseEditorHref } from './routine-exercise-editor';
+import { homeWorkoutHref } from './home-workout-href';
+import { Card } from '@/components/presentation/foundation/card';
+import { ActionButton } from '@/components/presentation/foundation/action-button';
+import { SurfaceText } from '@/components/presentation/foundation/surface-text';
+import { WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import type { TranslateFn } from '@/i18n/translate-fn';
 import FullHeightScrollView from '@/components/layout/full-height-scroll-view';
 import { SegmentedControl, segmentedOptions } from '@/components/presentation/foundation/segmented-control';
@@ -49,9 +55,9 @@ import {
   repBestsOf,
   RowValueKind,
 } from '@/store/stats/exercise-progress';
-import { axisOf, ExerciseHistory, ProgressHistory } from '@/store/stats/progress-history';
+import { comparableAttempts, axisOf, ExerciseHistory, ProgressHistory } from '@/store/stats/progress-history';
 import { RecordListRow } from '@/store/stats/records-list';
-import { selectExerciseById, selectLatestExercises } from '@/store/stored-sessions';
+import { selectAdaptiveOptions, selectExerciseById, selectLatestExercises } from '@/store/stored-sessions';
 import { exerciseMetaLabel } from '@/utils/exercise-meta';
 import { LocalDate } from '@js-joda/core';
 import { TranslationKey, useTranslate } from '@tolgee/react';
@@ -111,6 +117,11 @@ const RANGE_LABELS: Record<ExerciseRange, { chip: TranslationKey; spoken: Transl
 export function ExerciseProgressScreen({ exerciseId }: { exerciseId: ExerciseId }) {
   const { t } = useTranslate();
   const dispatch = useDispatch();
+  const router = useRouter();
+  const formatDate = useFormatDate();
+  const [dismissedReview, setDismissedReview] = useState<string>();
+  const programId = useAppSelector((x) => x.program.activePlanId);
+  const adaptiveOptions = useAppSelector(selectAdaptiveOptions);
   const unit = usePreferredWeightUnit();
   const history = useProgressHistory();
   const descriptor = useAppSelectorWithArg(selectExerciseById, exerciseId);
@@ -126,8 +137,25 @@ export function ExerciseProgressScreen({ exerciseId }: { exerciseId: ExerciseId 
 
   // Upcoming sessions are in the order the plan comes up; until they load, the plan's own order stands in.
   const routines = upcoming.isSuccess() ? upcoming.data.map((session) => session.blueprint) : program.sessions;
-  const nextTime = nextTimeOf(routines, key, latestExercises, unit);
-  const nextTimeTarget = nextTime && targetLabel(t, nextTime.target, nextTime.usesBodyweight);
+  const nextTime = nextTimeOf(routines, key, latestExercises, unit, adaptiveOptions);
+  const assignment = nextTime?.target.reason.kind === 'adaptive' ? nextTime.target.reason.assignment : undefined;
+  const comparison = exercise && comparableAttempts(exercise.points, assignment);
+  const routineIndex = assignment
+    ? program.sessions.findIndex((r) =>
+        r.exercises.some(
+          (e) => e instanceof WeightedExerciseBlueprint && e.adaptiveProgression?.slotId === assignment.slotId,
+        ),
+      )
+    : -1;
+  const exerciseIndex =
+    program.sessions[routineIndex]?.exercises.findIndex(
+      (e) => e instanceof WeightedExerciseBlueprint && e.adaptiveProgression?.slotId === assignment?.slotId,
+    ) ?? -1;
+  const review =
+    assignment?.reason === 'repeatedMiss'
+      ? JSON.stringify([assignment.baselineId, assignment.sourceWorkoutId])
+      : undefined;
+  const nextTimeTarget = nextTime && targetLabel(t, nextTime.target, nextTime.usesBodyweight, unit);
   const nextTimeLine =
     nextTime &&
     t('progress.exercise.next.line.label', {
@@ -163,10 +191,53 @@ export function ExerciseProgressScreen({ exerciseId }: { exerciseId: ExerciseId 
           pinLabel={pinned ? t('progress.exercise.pinned.button') : t('progress.exercise.pin.button')}
           onTogglePin={() => dispatch(setPinnedLifts(togglePinned(pinnedLifts, exerciseId)))}
         />
-        {history && exercise ? <ExerciseBody history={history} exercise={exercise} nextTime={nextTimeCard} /> : null}
+        {comparison ? (
+          <Card testID="adaptive-comparison">
+            <SurfaceText font="text-base" weight="600">
+              {t('adaptive.comparison.body', {
+                routine: comparison.current.routine,
+                previous: comparison.previous.reps,
+                current: comparison.current.reps,
+                weight: comparison.current.assignment.weight.convertTo(unit).shortLocaleFormat(2),
+              })}
+            </SurfaceText>
+            {[comparison.previous, comparison.current].map((attempt) => (
+              <ActionButton
+                key={attempt.workoutId}
+                variant="secondary"
+                label={t('adaptive.attempt.button', {
+                  date: formatDate(attempt.date, { day: 'numeric', month: 'short', year: 'numeric' }),
+                  reps: attempt.reps,
+                })}
+                onPress={() => router.push(homeWorkoutHref(attempt.workoutId))}
+              />
+            ))}
+          </Card>
+        ) : null}
+        {assignment ? nextTimeCard : null}
+        {review && review !== dismissedReview && exerciseIndex >= 0 ? (
+          <>
+            <ActionButton
+              testID="adaptive-review"
+              variant="secondary"
+              label={t('adaptive.review.button')}
+              onPress={() =>
+                router.push(getRoutineExerciseEditorHref({ programId, sessionIndex: routineIndex, exerciseIndex }))
+              }
+            />
+            <ActionButton
+              variant="secondary"
+              label={t('generic.not_now.button')}
+              onPress={() => setDismissedReview(review)}
+            />
+          </>
+        ) : null}
+        {history && exercise ? (
+          <ExerciseBody history={history} exercise={exercise} nextTime={assignment ? null : nextTimeCard} />
+        ) : null}
         {history && !exercise ? (
           <>
-            {nextTimeCard}
+            {assignment ? null : nextTimeCard}
             <ListEmptyState title={t('progress.exercise.empty.title')} body={t('progress.exercise.empty.body')} />
           </>
         ) : null}

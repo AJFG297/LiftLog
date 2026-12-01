@@ -1,0 +1,95 @@
+import { LocalDate, OffsetDateTime } from '@js-joda/core';
+import { drizzle } from 'drizzle-orm/expo-sqlite';
+import { openDatabaseAsync } from 'expo-sqlite';
+import { expect, it, vi } from 'vitest';
+import { SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
+import { RecordedWeightedExercise, type Session } from '@/models/session-models';
+import { createAdaptiveProgression } from '@/models/session-models/adaptive-progression';
+import { nextTimeOf } from '@/models/session-models/next-exercise';
+import { todaysTarget } from '@/models/session-models/todays-target';
+import { adaptiveSummaryTarget } from '@/models/workout-summary';
+import { findRoutine } from '@/models/routine-identity';
+import { Weight } from '@/models/weight';
+import type { RootState } from '@/store';
+import { buildProgressHistory, comparableAttempts } from '@/store/stats/progress-history';
+import { storedSessionsReducer } from '@/store/stored-sessions';
+import { DatabaseMigrationService } from './database-migration-service';
+import { SessionService } from './session-service';
+import { WorkoutRepository } from './workout-repository';
+
+function firstLift(session: Session) {
+  const exercise = session.recordedExercises[0];
+  if (!(exercise instanceof RecordedWeightedExercise)) throw new Error('Expected the planned bench press');
+  return exercise;
+}
+
+it('keeps the routine preview, rep progress and saved workout consistent through a history correction', async () => {
+  const db = drizzle(await openDatabaseAsync(':memory:'));
+  await new DatabaseMigrationService(db, { info: vi.fn() } as never, { importOldData: async () => {} }).migrate();
+  const repository = new WorkoutRepository(db);
+  const kg = (value: number) => new Weight(value, 'kilograms');
+  const bench = WeightedExerciseBlueprint.of({
+    name: 'Bench press',
+    exerciseId: 'bench',
+    repsConfig: { type: 'range', min: 8, max: 12 },
+    adaptiveProgression: createAdaptiveProgression(kg(60), kg(2.5)),
+  });
+  const heavy = new SessionBlueprint('Heavy day', [bench], '');
+  const light = new SessionBlueprint(
+    'Light day',
+    [bench.with({ adaptiveProgression: createAdaptiveProgression(kg(40), kg(2.5)) })],
+    '',
+  );
+  const start = LocalDate.of(2026, 8, 1);
+  const serviceForHistory = async () => {
+    const adaptiveHistory = await repository.adaptiveHistory();
+    const state = {
+      settings: { useImperialUnits: false },
+      storedSessions: { ...storedSessionsReducer(undefined, { type: 'init' }), adaptiveHistory },
+    } as RootState;
+    return { service: new SessionService(repository, () => state), adaptiveHistory };
+  };
+  async function logRoutine(routine: SessionBlueprint, day: number, reps: number[]) {
+    const { service } = await serviceForHistory();
+    const date = start.plusDays(day);
+    const time = OffsetDateTime.parse(date.toString() + 'T09:00:00Z');
+    const session = service.hydrateSessionFromBlueprint(routine, {}).with({ date });
+    const logged = reps.reduce((exercise, count, i) => exercise.withRepCount(i, count, time), firstLift(session));
+    const finished = session.withExercise(0, logged);
+    await repository.put(finished);
+    return finished;
+  }
+  await logRoutine(heavy, 0, [12, 11, 10]);
+  await logRoutine(light, 1, [12, 12, 12]);
+  const earlier = await logRoutine(heavy, 2, [12, 12, 11]);
+  const history = buildProgressHistory((await repository.finishedBetween(start, start.plusDays(2))).reverse());
+  const points = history.exercises.get(bench.movementKey())!.points;
+  expect(comparableAttempts(points)).toMatchObject({ previous: { reps: 33 }, current: { reps: 35 } });
+
+  const earned = await logRoutine(heavy, 3, [12, 12, 12]);
+  const { service, adaptiveHistory } = await serviceForHistory();
+  const preview = (routine: SessionBlueprint) =>
+    nextTimeOf([routine], bench.movementKey(), {}, 'kilograms', { adaptiveHistory })!.target;
+  expect(preview(light).weight).toEqual(kg(42.5));
+  const active = service.hydrateSessionFromBlueprint(heavy, {});
+  const rotation = [heavy, light];
+  const scheduled = await service.getUpcomingSessions(rotation, {}).next();
+  expect(scheduled.value?.blueprint).toBe(light);
+  const completedRoutine = findRoutine(rotation, earned.blueprint)!;
+  const summaryPreview = service.hydrateSessionFromBlueprint(completedRoutine, {});
+  const slot = bench.adaptiveProgression!.slotId;
+  expect(adaptiveSummaryTarget(summaryPreview, slot, earned.id)).toEqual(preview(heavy));
+  expect(adaptiveSummaryTarget(summaryPreview, slot, earlier.id)).toBeUndefined();
+  const issued = todaysTarget(firstLift(active), undefined);
+  expect(issued).toEqual(preview(heavy));
+  expect(issued).toMatchObject({ weight: kg(62.5), reason: { assignment: { sourceWorkoutId: earned.id } } });
+  await repository.setActive(active);
+
+  const time = firstLift(earned).potentialSets[2]!.set!.completionDateTime;
+  await repository.put(earned.withExercise(0, firstLift(earned).withRepCount(2, 10, time)));
+  const reopened = await new WorkoutRepository(db).active();
+  expect(todaysTarget(firstLift(reopened!), undefined)).toEqual(issued);
+  const updatedHistory = await repository.adaptiveHistory();
+  const corrected = nextTimeOf([heavy], bench.movementKey(), {}, 'kilograms', { adaptiveHistory: updatedHistory });
+  expect(corrected?.target.weight).toEqual(kg(60));
+});

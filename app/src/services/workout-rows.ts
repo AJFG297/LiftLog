@@ -73,6 +73,7 @@ function omitColumns<TTable extends Table, TKey extends keyof TTable['_']['colum
 export function toWorkoutRows(session: Session): WorkoutRows {
   const json = session.toJSON();
   const workoutId = session.id;
+  const referenceTimeMs = epochMs(getSessionReferenceTime(session))!;
   const exercises: WorkoutExerciseRow[] = [];
   const weightedSets: WeightedSetRow[] = [];
   const warmupSets: WarmupSetRow[] = [];
@@ -81,12 +82,19 @@ export function toWorkoutRows(session: Session): WorkoutRows {
 
   session.recordedExercises.forEach((exercise, exercisePosition) => {
     const exerciseJson = json.recordedExercises[exercisePosition]!;
+    const assignment = exerciseJson.type === 'RecordedWeightedExercise' ? exerciseJson.adaptiveAssignment : undefined;
+    const attempted = assignment && exerciseJson.type === 'RecordedWeightedExercise' && exerciseJson.potentialSets.some(set =>
+      set.set && set.plannedSetId && assignment.plannedSetIds.includes(set.plannedSetId) && (set.kind === 'working' || set.kind === 'failure')
+    );
     exercises.push({
       workoutId,
       position: exercisePosition,
       kind: exerciseJson.type === 'RecordedWeightedExercise' ? 'weighted' : 'cardio',
       movementKey: exercise.movementKey(),
       progressionKey: exercise.progressionKey(),
+      adaptiveAssignment: assignment ?? null,
+      adaptiveBaseline: attempted ? assignment.baselineId : null,
+      adaptiveHistoryTimeMs: attempted ? referenceTimeMs : null,
       lineage: lineages[exercisePosition]!,
       latestTimeMs: epochMs(exercise.latestTime),
       notes: exerciseJson.notes ?? null,
@@ -99,6 +107,7 @@ export function toWorkoutRows(session: Session): WorkoutRows {
         weightedSets.push({
           ...slotRow(workoutId, exercisePosition, position, setJson),
           kind: setJson.kind,
+          plannedSetId: setJson.plannedSetId ?? null,
           weightKg: potentialSet.weight.convertTo('kilograms').value.toNumber(),
           effectiveWeightKg: exercise
             .effectiveWeight(potentialSet, session.bodyweight)
@@ -144,7 +153,7 @@ export function toWorkoutRows(session: Session): WorkoutRows {
       notes: json.blueprint.notes,
       bodyweightValue: json.bodyweight?.value ?? null,
       bodyweightUnit: json.bodyweight?.unit ?? null,
-      referenceTimeMs: epochMs(getSessionReferenceTime(session))!,
+      referenceTimeMs,
       volumeKg: sessionVolume(session),
       feel: session.reflection?.feel ?? null,
       reflectionNote: session.reflection?.note || null,
@@ -213,7 +222,13 @@ function toRecordedExerciseJSON(
       type: 'RecordedWeightedExercise',
       blueprint,
       notes,
-      potentialSets: weightedSets.map((set) => ({ ...slotFromRow(set), kind: set.kind, rpe: set.rpe ?? undefined })),
+      adaptiveAssignment: exercise.adaptiveAssignment ?? undefined,
+      potentialSets: weightedSets.map((set) => ({
+        ...slotFromRow(set),
+        plannedSetId: set.plannedSetId ?? undefined,
+        kind: set.kind,
+        rpe: set.rpe ?? undefined,
+      })),
       warmupSets: warmupSets.map((set) => ({ ...slotFromRow(set), kind: 'warmup' })),
     };
   }

@@ -1,3 +1,8 @@
+import { useProgressHistory } from '@/hooks/useProgressHistory';
+import { comparableAttempts } from '@/store/stats/progress-history';
+import { qualifyingAdaptiveReps, sameAdaptivePrescription } from '@/models/session-models/adaptive-progression';
+import { targetLabel, targetReasonText } from '@/components/presentation/live-workout/target-text';
+import { RecordedWeightedExercise } from '@/models/session-models';
 import FullHeightScrollView from '@/components/layout/full-height-scroll-view';
 import { ActionButton } from '@/components/presentation/foundation/action-button';
 import { Card } from '@/components/presentation/foundation/card';
@@ -21,6 +26,7 @@ import { SharedSession } from '@/models/feed-models';
 import { SESSION_FEELS, SessionFeel, Session } from '@/models/session-models';
 import { shortFormatWeightUnit, Weight, WeightUnit } from '@/models/weight';
 import {
+  adaptiveSummaryTarget,
   BestSetComparison,
   bestSetComparisons,
   durationVsUsual,
@@ -42,6 +48,7 @@ import { SessionRecord } from '@/store/stats/personal-records';
 import {
   openSessionForSummary,
   selectActiveSessionId,
+  selectAdaptiveOptions,
   selectLatestExercises,
   selectSession,
   updateStoredSession,
@@ -85,6 +92,8 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
   const comparison = useWorkoutComparison(session);
   const program = useAppSelector(selectActiveProgram);
   const liveRoutineIds = useAppSelector(selectLiveRoutineIds);
+  const adaptiveOptions = useAppSelector(selectAdaptiveOptions);
+  const { adaptiveHistory } = adaptiveOptions;
   const latestExercises = useAppSelector(selectLatestExercises);
   const unit: WeightUnit = useAppSelector((x) => x.settings.useImperialUnits) ? 'pounds' : 'kilograms';
   const finishWorkout = useFinishWorkout(sessionId);
@@ -183,10 +192,41 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
   const usual = comparison?.usual ?? [];
   const records = comparison?.records ?? [];
   const comparisons = bestSetComparisons(session, previous);
-  const targets =
+  const next =
     finished && routine
-      ? nextTargets(sessionService.hydrateSessionFromBlueprint(routine, latestExercises), session)
-      : [];
+      ? sessionService.hydrateSessionFromBlueprint(routine, latestExercises, adaptiveOptions)
+      : undefined;
+  const targets = next
+    ? nextTargets(
+        next.with({
+          recordedExercises: next.recordedExercises.filter(
+            (e) => !(e instanceof RecordedWeightedExercise && e.adaptiveAssignment),
+          ),
+        }),
+        session,
+      )
+    : [];
+  const adaptiveRows = finished
+    ? session.recordedExercises.flatMap((exercise) => {
+        if (!(exercise instanceof RecordedWeightedExercise) || !exercise.adaptiveAssignment) return [];
+        const issued = exercise.adaptiveAssignment;
+        const history = adaptiveHistory[issued.baselineId] ?? [];
+        const position = history.findIndex((a) => a.workoutId === session.id);
+        const previous = (position < 0 ? [] : history.slice(position + 1)).find(
+          (a) =>
+            a.exercise.adaptiveAssignment &&
+            sameAdaptivePrescription(issued, a.exercise.adaptiveAssignment) &&
+            qualifyingAdaptiveReps(a.exercise) !== undefined,
+        );
+        const currentReps = qualifyingAdaptiveReps(exercise);
+        const previousReps = previous && qualifyingAdaptiveReps(previous.exercise);
+        const target = adaptiveSummaryTarget(next, issued.slotId, session.id);
+        const actual = exercise.potentialSets
+          .filter((s) => s.set && s.plannedSetId && issued.plannedSetIds.includes(s.plannedSetId))
+          .map((s) => s.set!.repsCompleted);
+        return [{ exercise, issued, currentReps, previousReps, target, actual }];
+      })
+    : [];
 
   return (
     <FullHeightScrollView
@@ -255,6 +295,44 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
 
       <StatCards session={session} usual={usual} previous={previous} records={records} unit={unit} t={t} />
 
+      {adaptiveRows.map(({ exercise, issued, currentReps, previousReps, target, actual }) => (
+        <Card key={issued.slotId} testID="adaptive-summary" style={{ gap: spacing[1] }}>
+          <SectionTitle>{exercise.blueprint.name}</SectionTitle>
+          <SurfaceText font="text-sm">
+            {t('adaptive.issued.body', {
+              weight: issued.weight.convertTo(unit).shortLocaleFormat(2),
+              reps: formatRepsTarget(issued.reps),
+              count: issued.plannedSetIds.length,
+            })}
+          </SurfaceText>
+          {actual.length ? (
+            <SurfaceText font="text-sm">{t('adaptive.logged.body', { reps: actual.join(' / ') })}</SurfaceText>
+          ) : null}
+          {currentReps !== undefined && previousReps !== undefined ? (
+            <SurfaceText font="text-base" weight="600">
+              {t('adaptive.comparison.body', {
+                routine: routineName,
+                previous: previousReps,
+                current: currentReps,
+                weight: issued.weight.convertTo(unit).shortLocaleFormat(2),
+              })}
+            </SurfaceText>
+          ) : currentReps !== undefined && issued.sourceWorkoutId && !issued.appliedIncrement ? (
+            <OlderComparison session={session} exercise={exercise} unit={unit} />
+          ) : null}
+          {target ? (
+            <>
+              <SurfaceText font="text-base" weight="600">
+                {t('adaptive.next.body', {
+                  routine: routine?.name ?? routineName,
+                  target: targetLabel(t, target, false, unit),
+                })}
+              </SurfaceText>
+              <SurfaceText font="text-sm">{targetReasonText(t, target.reason, 'short')}</SurfaceText>
+            </>
+          ) : null}
+        </Card>
+      ))}
       {records.length ? (
         <Card style={{ gap: spacing[3] }}>
           <SectionTitle>{t('finish.summary.new_records.title')}</SectionTitle>
@@ -344,6 +422,35 @@ function SectionTitle({ children }: { children: string }) {
   return (
     <SurfaceText font="text-lg" weight="700" accessibilityRole="header" style={{ color: tokens.ink }}>
       {children}
+    </SurfaceText>
+  );
+}
+
+/** Outside the bounded decision history, use the same dated comparisons as the exercise page. */
+function OlderComparison({
+  session,
+  exercise,
+  unit,
+}: {
+  session: Session;
+  exercise: RecordedWeightedExercise;
+  unit: WeightUnit;
+}) {
+  const { t } = useTranslate();
+  const history = useProgressHistory();
+  const points = history?.exercises.get(exercise.movementKey())?.points;
+  const end = points?.findIndex((point) => point.workoutId === session.id) ?? -1;
+  if (!points || end < 0 || !exercise.adaptiveAssignment) return null;
+  const result = comparableAttempts(points.slice(0, end + 1), exercise.adaptiveAssignment);
+  if (!result || result.current.workoutId !== session.id) return null;
+  return (
+    <SurfaceText font="text-base" weight="600">
+      {t('adaptive.comparison.body', {
+        routine: session.blueprint.name,
+        previous: result.previous.reps,
+        current: result.current.reps,
+        weight: result.current.assignment.weight.convertTo(unit).shortLocaleFormat(2),
+      })}
     </SurfaceText>
   );
 }

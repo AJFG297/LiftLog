@@ -37,6 +37,7 @@ interface ExerciseEditorSheetProps {
   /** The exercise as it was when the sheet opened. */
   exercise: ExerciseBlueprint;
   scope: ExerciseEditScope;
+  suggestionRoutine?: { id?: string; name: string };
   /** The exercise after this one, named by Superset with next. */
   nextExerciseName: string | undefined;
   /** Each change, as it is made. The caller decides when it lands: at once, or when the sheet closes. */
@@ -176,7 +177,15 @@ export function ExerciseEditorSheet(props: ExerciseEditorSheetProps) {
             onOpenLoad={() => router.push(getExerciseLoadHref(editId))}
             onOpenRest={() => router.push(getExerciseEditRestHref(editId))}
             onOpenWarmups={() => router.push(getEditorWarmupsHref(editId, props.scope, props.workingWeight))}
-            onOpenProgression={() => router.push(getExerciseProgressionHref(editId))}
+            onOpenProgression={() =>
+              router.push(
+                getExerciseProgressionHref(
+                  editId,
+                  props.scope.kind === 'routine' || props.scope.kind === 'routineDraft',
+                  props.suggestionRoutine,
+                ),
+              )
+            }
             targets={targets}
             cardioTargets={cardioTargets}
           />

@@ -57,7 +57,7 @@ export function sessionWithPickAdded(
   session: Session,
   picked: readonly PickedExerciseRef[],
   asSuperset: boolean,
-  { latest, unit, scaleWarmupsWithWorkingWeight }: CarryOver,
+  { latest, unit, ...options }: CarryOver,
 ): Session {
   if (!picked.length) {
     return session;
@@ -79,9 +79,7 @@ export function sessionWithPickAdded(
   const lineages = lineageKeys([...result.blueprint.exercises, ...added]).slice(result.blueprint.exercises.length);
   return added.reduce(
     (next, blueprint, index) =>
-      next.withAddedExercise(
-        nextRecordedExercise(blueprint, lineages[index]!, latest, unit, { scaleWarmupsWithWorkingWeight }),
-      ),
+      next.withAddedExercise(nextRecordedExercise(blueprint, lineages[index]!, latest, unit, options)),
     result,
   );
 }
@@ -108,5 +106,10 @@ export function sessionWithExerciseSwapped(
 
 export function blueprintSwappedTo(blueprint: ExerciseBlueprint, picked: PickedExerciseRef): ExerciseBlueprint {
   const exercise = { name: picked.name, exerciseId: picked.id };
-  return blueprint instanceof WeightedExerciseBlueprint ? blueprint.with(exercise) : blueprint.with(exercise);
+  return blueprint instanceof WeightedExerciseBlueprint
+    ? blueprint.with({
+        ...exercise,
+        adaptiveProgression: picked.id === blueprint.exerciseId ? blueprint.adaptiveProgression : undefined,
+      })
+    : blueprint.with(exercise);
 }

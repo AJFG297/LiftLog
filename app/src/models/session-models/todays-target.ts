@@ -12,6 +12,7 @@ export interface LastTime {
 
 /** Why today's numbers are what they are, compared with the performance they were carried from. */
 export type TargetReason =
+  | { kind: 'adaptive'; assignment: NonNullable<RecordedWeightedExercise['adaptiveAssignment']> }
   | { kind: 'firstTime' }
   /** Done before, but without a working or failure set to measure against: only drop or myo sets. */
   | { kind: 'newScheme' }
@@ -91,6 +92,10 @@ export function todaysTarget(
   previous: RecordedWeightedExercise | undefined,
   doneBefore = false,
 ): TodaysTarget | undefined {
+  const assignment = exercise.adaptiveAssignment;
+  if (assignment) {
+    return { weight: assignment.weight, reps: assignment.reps, reason: { kind: 'adaptive', assignment } };
+  }
   const index = topSetIndex(exercise);
   const slot = exercise.potentialSets[index];
   if (!slot) {

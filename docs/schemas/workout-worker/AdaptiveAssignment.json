@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "slotId": {
+      "type": "string"
+    },
+    "baselineId": {
+      "type": "string"
+    },
+    "weight": {
+      "$ref": "./Weight.json"
+    },
+    "reps": {
+      "$ref": "./RepsTarget.json"
+    },
+    "plannedSetIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "targetRir": {
+      "type": "number"
+    },
+    "sourceWorkoutId": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "starting",
+        "partial",
+        "differentLoad",
+        "buildReps",
+        "effortMissing",
+        "effortConflict",
+        "effortLow",
+        "increase",
+        "smallerIncrease",
+        "equipmentLimit",
+        "repeatedMiss"
+      ]
+    },
+    "logged": {
+      "type": "number"
+    },
+    "atCeiling": {
+      "type": "number"
+    },
+    "previousReps": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "appliedIncrement": {
+      "$ref": "./Weight.json",
+      "description": "Actual increase over the source prescription, used to compare past jump outcomes."
+    }
+  },
+  "required": [
+    "slotId",
+    "baselineId",
+    "weight",
+    "reps",
+    "plannedSetIds",
+    "reason",
+    "logged",
+    "atCeiling",
+    "previousReps"
+  ]
+}

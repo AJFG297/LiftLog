@@ -70,6 +70,9 @@
     "WeightedExerciseBlueprint": {
       "type": "object",
       "properties": {
+        "adaptiveProgression": {
+          "$ref": "#/definitions/AdaptiveProgression"
+        },
         "type": {
           "type": "string",
           "const": "WeightedExerciseBlueprint"
@@ -133,6 +136,50 @@
         "resistance",
         "warmupSets"
       ]
+    },
+    "AdaptiveProgression": {
+      "type": "object",
+      "properties": {
+        "slotId": {
+          "type": "string"
+        },
+        "baselineId": {
+          "type": "string"
+        },
+        "startingWeight": {
+          "$ref": "#/definitions/Weight"
+        },
+        "increment": {
+          "$ref": "#/definitions/Weight"
+        },
+        "targetRir": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        }
+      },
+      "required": ["slotId", "baselineId", "startingWeight", "increment"]
+    },
+    "Weight": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "$ref": "#/definitions/WeightUnit"
+        },
+        "value": {
+          "$ref": "#/definitions/BigNumber"
+        }
+      },
+      "required": ["unit", "value"]
+    },
+    "WeightUnit": {
+      "type": "string",
+      "enum": ["kilograms", "pounds", "nil"]
+    },
+    "BigNumber": {
+      "type": "string",
+      "examples": ["1.23"],
+      "format": "decimal"
     },
     "PlannedSet": {
       "type": "object",
@@ -220,11 +267,6 @@
       "type": "string",
       "enum": ["reps", "load"],
       "description": "Which number a rule moves."
-    },
-    "BigNumber": {
-      "type": "string",
-      "examples": ["1.23"],
-      "format": "decimal"
     },
     "SetScope": {
       "type": "object",
@@ -333,22 +375,6 @@
       },
       "required": ["type", "weight"],
       "description": "A fixed weight, such as an empty bar. The one place a blueprint carries a unit: it is a real load, not a plate increment, so it is converted into whatever unit the session is in."
-    },
-    "Weight": {
-      "type": "object",
-      "properties": {
-        "unit": {
-          "$ref": "#/definitions/WeightUnit"
-        },
-        "value": {
-          "$ref": "#/definitions/BigNumber"
-        }
-      },
-      "required": ["unit", "value"]
-    },
-    "WeightUnit": {
-      "type": "string",
-      "enum": ["kilograms", "pounds", "nil"]
     },
     "CardioExerciseBlueprint": {
       "type": "object",

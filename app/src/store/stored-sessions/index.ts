@@ -6,7 +6,7 @@ import { createAction, createSelector, createSlice, PayloadAction, WritableDraft
 import Enumerable from 'linq';
 import { ExerciseDescriptor, musclesOf } from '@/models/exercise-models';
 import type { LatestPerformance } from '@/services/workout-repository';
-import type { CarryOver } from '@/models/session-models/carry-over';
+import type { AdaptiveHistory, CarryOver } from '@/models/session-models/carry-over';
 import type { RootState } from '@/store/store';
 
 interface StoredSessionState {
@@ -27,6 +27,7 @@ interface StoredSessionState {
   // The latest performance of each lineage, keyed by `lineageKeys`, which is what carry-over reads. Loaded
   // from the workout tables at startup (`WorkoutRepository.latestPerLineage`), moved forward by the
   // reducers below, and re-read for a lineage a write may have moved back (see `staleLineages`).
+  adaptiveHistory: AdaptiveHistory;
   latestExercises: Record<ProgressionKey, RecordedExercise | undefined>;
   // The workout each entry of `latestExercises` came from, so a write to that workout knows which entries
   // it can have changed.
@@ -47,6 +48,7 @@ const initialState: StoredSessionState = {
   editingSessionId: undefined,
   recentSessionId: undefined,
   notFoundSessionId: undefined,
+  adaptiveHistory: {},
   latestExercises: {},
   latestExerciseWorkoutIds: {},
   builtInExercises: {},
@@ -102,6 +104,9 @@ const storedSessionsSlice = createSlice({
     },
 
     /** The whole carry-over cache, as read from the workout tables. */
+    setAdaptiveHistory(state, action: PayloadAction<AdaptiveHistory>) {
+      state.adaptiveHistory = action.payload;
+    },
     setLatestExercises(state, action: PayloadAction<Record<ProgressionKey, LatestPerformance>>) {
       state.latestExercises = {};
       state.latestExerciseWorkoutIds = {};
@@ -383,6 +388,7 @@ export const {
   setActiveSession,
   openSession,
   setSessionNotFound,
+  setAdaptiveHistory,
   setLatestExercises,
   setLatestExercisesFor,
   putStoredSession,
@@ -413,6 +419,8 @@ export function selectCarryOver(state: RootState, sessionId: string): CarryOver 
   );
   return {
     latest,
+    ...selectAdaptiveOptions(state),
+    excludeWorkoutId: sessionId,
     unit: state.settings.useImperialUnits ? 'pounds' : 'kilograms',
     scaleWarmupsWithWorkingWeight: state.settings.scaleWarmupsWithWorkingWeight,
   };
@@ -444,3 +452,17 @@ export function getSessionReferenceTime(session: Session): OffsetDateTime {
     session.date.atStartOfDay().atZone(ZoneId.systemDefault()).toOffsetDateTime()
   );
 }
+
+export function selectAdaptiveHistory(state: RootState): AdaptiveHistory {
+  return state.storedSessions.adaptiveHistory;
+}
+
+export const selectAdaptiveOptions = createSelector(
+  [
+    selectAdaptiveHistory,
+    selectExercises,
+    (state: RootState) => state.settings.availablePlates,
+    (state: RootState) => state.settings.barWeight,
+  ],
+  (adaptiveHistory, catalog, availablePlates, barWeight) => ({ adaptiveHistory, catalog, availablePlates, barWeight }),
+);

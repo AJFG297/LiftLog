@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { LocalDate } from '@js-joda/core';
 import { configureStore } from '@reduxjs/toolkit';
-import { ProgramBlueprint, SessionBlueprint } from '@/models/blueprint-models';
+import { Weight } from '@/models/weight';
+import { ProgramBlueprint, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { makeWeightedBlueprint } from '@/models/session-models/__test__/helpers';
 import { diffSessionBlueprints, PlanDiff } from '@/models/blueprint-diff';
 import { EmptySession } from '@/models/session-models';
 import programReducer, {
+  addProgramSession,
+  setProgramSession,
   clearPendingPlanDiff,
   moveSessionBlueprintDownInProgram,
   moveSessionBlueprintUpInProgram,
@@ -197,4 +200,32 @@ it('moves and removes content-identical routines independently by ID', () => {
   expect(ids()).toEqual(['first', 'second', 'third']);
   store.dispatch(removeSessionFromProgram({ programId: PLAN_A, sessionBlueprint: second }));
   expect(ids()).toEqual(['first', 'third']);
+});
+
+it('preserves adaptive identity on rename and step edits and isolates independent routine copies', () => {
+  const store = makeStore();
+  const kg = (n: number) => new Weight(n, 'kilograms');
+  const program = () => store.getState().program.savedPrograms[PLAN_A]!;
+  const routine = () => program().sessions[0]!;
+  const adaptive = (r: SessionBlueprint) => (r.exercises[0] as WeightedExerciseBlueprint).adaptiveProgression!;
+  const save = (r: SessionBlueprint) =>
+    store.dispatch(setProgramSession({ programId: PLAN_A, sessionIndex: 0, sessionBlueprint: r }));
+  const exercise = makeWeightedBlueprint({ name: 'Squat' }).with({
+    adaptiveProgression: { slotId: 'enabled', baselineId: 'baseline', startingWeight: kg(60), increment: kg(2.5) },
+  });
+  save(routine().withExercise(0, exercise));
+  const first = adaptive(routine());
+  save(
+    routine()
+      .withName('Squat day')
+      .withExercise(0, exercise.with({ adaptiveProgression: { ...first, increment: kg(5) } })),
+  );
+  expect(adaptive(routine())).toMatchObject({ slotId: first.slotId, baselineId: first.baselineId });
+  save(routine().withExercise(0, exercise.with({ adaptiveProgression: { ...first, startingWeight: kg(65) } })));
+  expect(adaptive(routine()).slotId).toBe(first.slotId);
+  expect(adaptive(routine()).baselineId).not.toBe(first.baselineId);
+  store.dispatch(addProgramSession({ programId: PLAN_A, sessionBlueprint: routine() }));
+  expect(adaptive(program().sessions.at(-1)!).slotId).not.toBe(first.slotId);
+  store.dispatch(savePlan({ programId: 'copy', programBlueprint: program() }));
+  expect(adaptive(store.getState().program.savedPrograms['copy']!.sessions[0]!).slotId).not.toBe(first.slotId);
 });

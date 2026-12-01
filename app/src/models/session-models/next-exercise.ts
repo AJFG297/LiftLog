@@ -38,6 +38,7 @@ export function nextTimeOf(
   movement: MovementKey,
   latest: LatestByLineage,
   unit: WeightUnit,
+  options?: CarryOverOptions,
 ): NextTime | undefined {
   for (const routine of routines) {
     const index = routine.exercises.findIndex((exercise) => exercise.movementKey() === movement);
@@ -47,7 +48,7 @@ export function nextTimeOf(
     }
     // Measured as the workout's Today line measures it (`useTodaysTarget`), so the two read alike. Every
     // performance of a weighted exercise is weighted, so finding none means it was never done.
-    const sessionExercises = nextSessionExercises(routine, latest, unit);
+    const sessionExercises = nextSessionExercises(routine, latest, unit, options);
     const opened = sessionExercises[index];
     if (!(opened instanceof RecordedWeightedExercise)) {
       continue;

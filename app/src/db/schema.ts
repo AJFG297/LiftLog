@@ -32,6 +32,7 @@ import type {
   LocalDateJSON,
   OffsetDateTimeJSON,
   SetKindJSON,
+  RecordedWeightedExerciseJSON,
   WeightUnitJSON,
 } from '@/models/storage/versions/latest';
 import type { SessionFeel } from '@/models/session-models/reflection';
@@ -90,6 +91,11 @@ export const workoutExercisesSchema = sqliteTable(
     // `lineageKeys`: the progression key, numbered `#n` for a repeat of it within the workout. The carry-over
     // cache is the latest of each, which the index below finds without walking the history.
     lineage: text().notNull().default(''),
+    adaptiveBaseline: text('adaptive_baseline'),
+    adaptiveHistoryTimeMs: integer('adaptive_history_time_ms'),
+    adaptiveAssignment: text('adaptive_assignment', { mode: 'json' }).$type<
+      NonNullable<RecordedWeightedExerciseJSON['adaptiveAssignment']>
+    >(),
     latestTimeMs: integer('latest_time_ms'),
     notes: text(),
     // Migrated on read by `sessionBlueprintMigrations`, at the workout's `blueprint_version`.
@@ -99,6 +105,9 @@ export const workoutExercisesSchema = sqliteTable(
     primaryKey({ columns: [table.workoutId, table.position] }),
     index('workout_exercise_movement').on(table.movementKey, table.latestTimeMs),
     index('workout_exercise_progression').on(table.progressionKey, table.latestTimeMs),
+    index('workout_exercise_adaptive')
+      .on(table.adaptiveBaseline, table.adaptiveHistoryTimeMs)
+      .where(sql`${table.adaptiveBaseline} is not null`),
     index('workout_exercise_lineage').on(table.lineage, table.latestTimeMs),
   ],
 );
@@ -119,6 +128,7 @@ export const weightedSetsSchema = sqliteTable(
     weightKg: real('weight_kg').notNull(),
     // The load actually moved: bodyweight folded in for bodyweight movements, zero for unloaded ones.
     effectiveWeightKg: real('effective_weight_kg').notNull(),
+    plannedSetId: text('planned_set_id'),
     rpe: real(),
     partialReps: integer('partial_reps'),
     reps: integer(),

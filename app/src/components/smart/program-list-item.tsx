@@ -5,7 +5,7 @@ import { useToast } from '@/components/presentation/foundation/toast';
 import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { ProgramBlueprint } from '@/models/blueprint-models';
 import { useAppSelector } from '@/store';
-import { deleteSavedPlan, exportPlan, savePlan, setActivePlan } from '@/store/program';
+import { deleteSavedPlan, exportPlan, savePlan, upsertSavedPlans, setActivePlan } from '@/store/program';
 import { uuid } from '@/utils/uuid';
 import { useTranslate } from '@tolgee/react';
 import { useRouter } from 'expo-router';
@@ -132,7 +132,7 @@ export function ItemMenu({ id, showEdit = true }: { id: string; showEdit?: boole
           message: t('plan.deleted.message'),
           action: {
             label: t('generic.undo.button'),
-            onPress: () => dispatch(savePlan({ programId: id, programBlueprint: program })),
+            onPress: () => dispatch(upsertSavedPlans({ [id]: program })),
           },
         });
       },

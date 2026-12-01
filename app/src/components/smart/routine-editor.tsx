@@ -1,3 +1,5 @@
+import { reconcileAdaptiveBlueprint } from '@/models/session-models/adaptive-progression';
+import { previewVolumeEdit, type VolumeEdit } from '@/store/stats/training-review';
 import { Card } from '@/components/presentation/foundation/card';
 import { MsIconSrc } from '@/components/presentation/foundation/ms-icon-source';
 import {
@@ -90,7 +92,7 @@ import { type LoadUnit, Weight } from '@/models/weight';
 import { useAppSelector } from '@/store';
 import { updateProgram } from '@/store/program';
 
-import { selectExercises, selectLatestExercises } from '@/store/stored-sessions';
+import { selectAdaptiveOptions, selectLatestExercises } from '@/store/stored-sessions';
 import { formatTimeSpan } from '@/utils/format-time-span';
 import { localeFormatBigNumber } from '@/utils/locale-bignumber';
 import { LocalDate } from '@js-joda/core';
@@ -120,6 +122,7 @@ const EDITED_ROW_MARGIN = spacing[4];
 type TranslateFn = ReturnType<typeof useTranslate>['t'];
 
 interface RoutineEditorProps {
+  volumeEdit?: VolumeEdit | undefined;
   programId: string;
   sessionIndex: number;
   /** A routine that doesn't exist yet: Save adds it to the program. */
@@ -130,7 +133,7 @@ interface RoutineEditorProps {
  * The routine editor: name and notes, then collapsible exercise cards with their sets, rest, progression and
  * order. Edits stay in a draft until Save; leaving with unsaved changes asks first.
  */
-export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorProps) {
+export function RoutineEditor({ programId, sessionIndex, isNew, volumeEdit }: RoutineEditorProps) {
   const { t } = useTranslate();
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -143,7 +146,8 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
   const { sessionService } = useServices();
   const program = useAppSelector((state) => state.program.savedPrograms[programId]);
   const latestExercises = useAppSelector(selectLatestExercises);
-  const catalog = useAppSelector(selectExercises);
+  const adaptiveOptions = useAppSelector(selectAdaptiveOptions);
+  const { catalog } = adaptiveOptions;
   const { unit: preferredUnit, unitLabel, formatWeight: formatStep } = usePreferredWeightFormat();
   const restTimersEnabled = useAppSelector((x) => x.settings.restTimersEnabled);
   const barWeight = useAppSelector((x) => x.settings.barWeight);
@@ -151,10 +155,21 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
 
   const location: RoutineDraftLocation = { programId, sessionIndex };
   const saved = isNew ? undefined : program?.sessions[sessionIndex];
-  const draft = useOwnedRoutineDraft(location, () => openRoutineDraft(saved));
+  const draft = useOwnedRoutineDraft(location, () => {
+    const initial = openRoutineDraft(saved);
+    return saved && volumeEdit ? { ...initial, routine: previewVolumeEdit(saved, volumeEdit) } : initial;
+  });
   const { routine, keys } = draft;
 
-  const [expandedKey, setExpandedKey] = useState<string | undefined>(undefined);
+  const [expandedKey, setExpandedKey] = useState<string | undefined>(() =>
+    volumeEdit
+      ? keys[
+          routine.exercises.findIndex(
+            (e) => e.type === 'WeightedExerciseBlueprint' && e.adaptiveProgression?.slotId === volumeEdit.slotId,
+          )
+        ]
+      : undefined,
+  );
   const [editing, setEditing] = useState<PadEditing | undefined>(undefined);
   const [buffer, setBuffer] = useState<NumberPadBuffer>(() => openNumberPad({ allowDecimal: false, step: 1 }));
   const [leaving, setLeaving] = useState(false);
@@ -189,7 +204,7 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
     }
   }, [leaving, router]);
 
-  const nextSession = sessionService.hydrateSessionFromBlueprint(routine, latestExercises);
+  const nextSession = sessionService.hydrateSessionFromBlueprint(routine, latestExercises, adaptiveOptions);
   const current = () => routineDraftAt(location) ?? draft;
 
   const equipmentOf = (exercise: ExerciseBlueprint) =>
@@ -463,12 +478,24 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
   // Save and leave ----------------------------------------------------------------------------------------
 
   const hasName = routine.name.trim() !== '';
-  const canSave = hasName && (isNew ? routine.exercises.length > 0 : changed);
+  const canSave =
+    (!volumeEdit || saved === draft.original) && hasName && (isNew ? routine.exercises.length > 0 : changed);
 
   const save = () => {
     commitTyping();
     const finished = current().routine;
-    const toSave = finished.with({ name: finished.name.trim() });
+    const toSave = finished.with({
+      name: finished.name.trim(),
+      exercises: finished.exercises.map((exercise) => {
+        if (!(exercise instanceof WeightedExerciseBlueprint) || !exercise.adaptiveProgression) return exercise;
+        const before = saved?.exercises.find(
+          (e) =>
+            e instanceof WeightedExerciseBlueprint &&
+            e.adaptiveProgression?.slotId === exercise.adaptiveProgression?.slotId,
+        );
+        return reconcileAdaptiveBlueprint(before instanceof WeightedExerciseBlueprint ? before : exercise, exercise);
+      }),
+    });
     dispatch(
       updateProgram({
         programId,
@@ -574,6 +601,15 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
               <RoutineRestRow rest={weighted.restBetweenSets} onPress={() => openRest(index)} />
             ) : null}
             <RoutineProgressionEditor
+              unit={preferredUnit}
+              suggestionRoutine={
+                routine.exercises.filter((e) => e.exerciseId === weighted.exerciseId).length === 1
+                  ? { id: routine.id, name: routine.name }
+                  : undefined
+              }
+              onAdaptiveChange={(adaptiveProgression) =>
+                updateExerciseAt(index, (e) => e.with({ adaptiveProgression }))
+              }
               exercise={weighted}
               fallbackStep={weightStepFor(equipmentOf(weighted), preferredUnit, weighted.weightIncrement)}
               formatStep={formatStep}

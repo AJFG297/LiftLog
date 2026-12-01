@@ -1,3 +1,4 @@
+import { AdaptiveEditor, type AdaptiveEditorProps } from '@/components/presentation/workout-editor/adaptive-editor';
 import { MsIconSrc } from '@/components/presentation/foundation/ms-icon-source';
 import { SegmentedControl, type SegmentedOption } from '@/components/presentation/foundation/segmented-control';
 import { SurfaceText } from '@/components/presentation/foundation/surface-text';
@@ -19,7 +20,7 @@ import { useTranslate } from '@tolgee/react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-interface RoutineProgressionEditorProps {
+interface RoutineProgressionEditorProps extends AdaptiveEditorProps {
   exercise: WeightedExerciseBlueprint;
   /** The step a preset adds when the exercise has none yet, such as the equipment's. */
   fallbackStep: BigNumber;
@@ -63,34 +64,39 @@ export function RoutineProgressionEditor(props: RoutineProgressionEditorProps) {
   return (
     <View style={{ gap: spacing[2] }}>
       <RoutineCardSectionLabel>{t('routine_editor.progression.title')}</RoutineCardSectionLabel>
-      {presets ? (
+      <AdaptiveEditor {...props} />
+      {exercise.adaptiveProgression ? null : (
         <>
-          <SegmentedControl
-            options={options}
-            value={choice}
-            onChange={pick}
-            accessibilityLabel={t('routine_editor.progression.title')}
-            testID="routine-progression"
-          />
-          <SurfaceText font="text-sm" style={{ color: tokens.muted }}>
-            {explanation(t, exercise, choice, props)}
-          </SurfaceText>
+          {presets ? (
+            <>
+              <SegmentedControl
+                options={options}
+                value={choice}
+                onChange={pick}
+                accessibilityLabel={t('routine_editor.progression.title')}
+                testID="routine-progression"
+              />
+              <SurfaceText font="text-sm" style={{ color: tokens.muted }}>
+                {explanation(t, exercise, choice, props)}
+              </SurfaceText>
+            </>
+          ) : null}
+          <Pressable
+            onPress={() => setAdvancedOpen((open) => !open)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: advancedOpen }}
+            style={{ minHeight: MIN_TOUCH_TARGET, flexDirection: 'row', alignItems: 'center', gap: spacing[1] }}
+          >
+            <SurfaceText font="text-sm" weight="600" style={{ color: tokens.accentInk }}>
+              {t('routine_editor.progression.advanced.button')}
+            </SurfaceText>
+            <View style={{ transform: [{ rotate: advancedOpen ? '180deg' : '0deg' }] }}>
+              <MsIconSrc name="expandMore" size={18} color={tokens.accentInk} />
+            </View>
+          </Pressable>
+          {advancedOpen || !presets ? <ProgressionRulesEditor exercise={exercise} onChange={props.onChange} /> : null}
         </>
-      ) : null}
-      <Pressable
-        onPress={() => setAdvancedOpen((open) => !open)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: advancedOpen }}
-        style={{ minHeight: MIN_TOUCH_TARGET, flexDirection: 'row', alignItems: 'center', gap: spacing[1] }}
-      >
-        <SurfaceText font="text-sm" weight="600" style={{ color: tokens.accentInk }}>
-          {t('routine_editor.progression.advanced.button')}
-        </SurfaceText>
-        <View style={{ transform: [{ rotate: advancedOpen ? '180deg' : '0deg' }] }}>
-          <MsIconSrc name="expandMore" size={18} color={tokens.accentInk} />
-        </View>
-      </Pressable>
-      {advancedOpen || !presets ? <ProgressionRulesEditor exercise={exercise} onChange={props.onChange} /> : null}
+      )}
     </View>
   );
 }
@@ -131,6 +137,7 @@ export function progressionTagOf(
   formatStep: (step: BigNumber) => string,
   unitLabel: string,
 ): string | undefined {
+  if (exercise.adaptiveProgression) return t('adaptive.title');
   const choice = progressionChoiceOf(exercise.progression);
   switch (choice) {
     case 'off':

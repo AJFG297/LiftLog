@@ -1,0 +1,82 @@
+import { OffsetDateTime } from '@js-joda/core';
+import { describe, expect, it } from 'vitest';
+import { ProgramBlueprint, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
+import { Session } from '@/models/session-models';
+import { openAdaptiveExercise } from '@/models/session-models/adaptive-progression';
+import { buildProgressHistory } from './progress-history';
+import { previewVolumeEdit, trainingReview } from './training-review';
+import { day, kg } from './__test__/progress-fixtures';
+
+const config = { slotId: 'slot', baselineId: 'baseline', startingWeight: kg(60), increment: kg(2.5) };
+const lift = WeightedExerciseBlueprint.of({
+  name: 'Bench',
+  exerciseId: 'bench',
+  repsConfig: { type: 'range', min: 8, max: 12 },
+  adaptiveProgression: config,
+});
+const routine = new SessionBlueprint('Press', [lift], '', undefined, 'routine');
+const program = new ProgramBlueprint('Program', [routine], day(3, 1));
+
+function workout(n: number, reps: number[], blueprint = lift, source = routine) {
+  const opening = openAdaptiveExercise(blueprint, [], 'kilograms')!;
+  const at = OffsetDateTime.parse('2026-03-01T10:00:00Z').plusDays(n - 1);
+  const recorded = reps.reduce((e, r, i) => e.withRepCount(i, r, at), opening);
+  return new Session(String(n), source, [recorded], day(3, n), undefined, undefined);
+}
+function review(sessions: Session[], active = program) {
+  return trainingReview(active, buildProgressHistory(sessions).workouts, day(3, 1));
+}
+
+describe('Training review in the active program', () => {
+  it.each([
+    [[10, 9, 8], [11, 10, 9], 'gain'],
+    [[10, 9, 8], [10, 9, 8], 'hold'],
+    [[10, 9, 8], [10, 9, 7], 'hold'],
+    [[10, 9, 7], [10, 9, 6], 'miss'],
+  ] as const)('compares dated reps at one prescription (%s, %s)', (before, after, kind) => {
+    const { lifts } = review([workout(1, [...before]), workout(2, [...after])]);
+    expect(lifts).toHaveLength(1);
+    expect(lifts[0]).toMatchObject({
+      kind,
+      before,
+      after,
+      beforeDate: day(3, 1),
+      afterDate: day(3, 2),
+      target: { min: 8, max: 12 },
+    });
+  });
+  it('requires two complete attempts and never skips over a newer partial attempt', () => {
+    const one = workout(1, [10, 9, 7]);
+    expect(review([one])).toEqual({ enabled: true, lifts: [] });
+    expect(review([one, workout(2, [10, 8, 7]), workout(3, [8])]).lifts).toEqual([]);
+  });
+  it('excludes a different load, slot, baseline, routine, or older period', () => {
+    const one = workout(1, [10, 9, 7]);
+    for (const change of [{ startingWeight: kg(65) }, { slotId: 'other' }, { baselineId: 'other' }]) {
+      const other = lift.with({ adaptiveProgression: { ...config, ...change } });
+      expect(review([one, workout(2, [10, 9, 7], other)]).lifts).toEqual([]);
+    }
+    expect(review([one, workout(2, [10, 9, 7], lift, routine.with({ id: 'other' }))]).lifts).toEqual([]);
+    expect(
+      trainingReview(program, buildProgressHistory([one, workout(2, [10, 9, 7])]).workouts, day(3, 2)).lifts,
+    ).toEqual([]);
+  });
+  it('keeps assistance out of a manual program and never reapplies a preview', () => {
+    const progressed = lift.with({ adaptiveProgression: { ...config, startingWeight: kg(80) } });
+    const sessions = [workout(1, [10, 8, 7], progressed), workout(2, [10, 9, 7], progressed)];
+    expect(
+      review(sessions, program.withSessions([routine.withExercise(0, lift.with({ adaptiveProgression: undefined }))])),
+    ).toEqual({ enabled: false, lifts: [] });
+    const { edit } = review(sessions).lifts[0]!;
+    const changed = previewVolumeEdit(routine, edit);
+    expect(changed.exercises[0]).toMatchObject({
+      plannedSets: lift.plannedSets.slice(0, 2),
+      adaptiveProgression: { startingWeight: kg(80) },
+    });
+    expect(lift.plannedSets).toHaveLength(3);
+    expect(previewVolumeEdit(changed, edit)).toBe(changed);
+    for (const override of [{ routineId: 'other' }, { slotId: 'other' }, { baselineId: 'other' }]) {
+      expect(previewVolumeEdit(routine, { ...edit, ...override })).toBe(routine);
+    }
+  });
+});

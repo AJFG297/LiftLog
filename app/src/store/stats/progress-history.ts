@@ -1,3 +1,9 @@
+import { trainingAttempts, type TrainingAttempt } from './training-review';
+import {
+  qualifyingAdaptiveReps,
+  sameAdaptivePrescription,
+  type AdaptiveAssignment,
+} from '@/models/session-models/adaptive-progression';
 import { LocalDate } from '@js-joda/core';
 import { MovementKey, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { RecordedWeightedExercise, Session } from '@/models/session-models';
@@ -8,6 +14,7 @@ import { StatAxis } from '@/store/stats/quantity';
 
 /** One movement in one finished workout. A workout that logged the movement twice gives one point. */
 export interface ExercisePoint {
+  adaptive?: { routine: string; assignment: AdaptiveAssignment; reps: number }[];
   workoutId: string;
   date: LocalDate;
   /**
@@ -57,6 +64,7 @@ export interface DatedRecord {
 
 /** A started workout: what Training counts per week and where Body reads the bodyweight from. */
 export interface WorkoutPoint {
+  trainingAttempts?: TrainingAttempt[];
   workoutId: string;
   date: LocalDate;
   /** As entered with the workout. A new workout starts with the last one's, so a value often repeats. */
@@ -89,7 +97,13 @@ export function buildProgressHistory(sessionsOldestFirst: readonly Session[]): P
 
   for (const session of sessionsOldestFirst) {
     if (session.isStarted) {
-      workouts.push({ workoutId: session.id, date: session.date, bodyweight: session.bodyweight });
+      const attempts = trainingAttempts(session);
+      workouts.push({
+        workoutId: session.id,
+        date: session.date,
+        bodyweight: session.bodyweight,
+        ...(attempts.length > 0 && { trainingAttempts: attempts }),
+      });
     }
     for (const record of ledger.add(session)) {
       records.push({ record, workoutId: session.id, date: session.date });
@@ -127,7 +141,12 @@ function pointOf(session: Session, exercise: RecordedWeightedExercise): Exercise
   const counted = exercise.setsCountingTowards('countsTowardsPrs');
   const volumeSets = exercise.setsCountingTowards('countsTowardsVolume').filter((x) => x.set);
   const best = bestOneRepMaxSet(exercise, session.bodyweight);
+  const adaptive = exercise.adaptiveAssignment;
+  const reps = adaptive && qualifyingAdaptiveReps(exercise);
   return {
+    ...(adaptive && reps !== undefined
+      ? { adaptive: [{ routine: session.blueprint.name, assignment: adaptive, reps }] }
+      : {}),
     workoutId: session.id,
     date: session.date,
     oneRepMax: best?.oneRepMax,
@@ -146,6 +165,7 @@ function merged(a: ExercisePoint, b: ExercisePoint): ExercisePoint {
   const bFirst = !a.oneRepMax || (b.oneRepMax && b.oneRepMax.isGreaterThan(a.oneRepMax));
   return {
     ...a,
+    ...(a.adaptive || b.adaptive ? { adaptive: [...(a.adaptive ?? []), ...(b.adaptive ?? [])] } : {}),
     oneRepMax: bFirst ? b.oneRepMax : a.oneRepMax,
     oneRepMaxSet: bFirst ? b.oneRepMaxSet : a.oneRepMaxSet,
     bestReps: Math.max(a.bestReps, b.bestReps),
@@ -154,6 +174,23 @@ function merged(a: ExercisePoint, b: ExercisePoint): ExercisePoint {
     volume: a.volume.plus(b.volume),
     totalReps: a.totalReps + b.totalReps,
   };
+}
+
+/** Latest complete attempt for the slot, then the nearest older one at its issued load. */
+export function comparableAttempts(points: readonly ExercisePoint[], slot?: AdaptiveAssignment) {
+  const attempts = points
+    .flatMap((point) =>
+      (point.adaptive ?? []).map((attempt) => ({ ...attempt, date: point.date, workoutId: point.workoutId })),
+    )
+    .reverse();
+  const current = attempts.find(
+    (a) => !slot || (a.assignment.slotId === slot.slotId && a.assignment.baselineId === slot.baselineId),
+  );
+  if (!current) return undefined;
+  const previous = attempts.find(
+    (a) => a.workoutId !== current.workoutId && sameAdaptivePrescription(current.assignment, a.assignment),
+  );
+  return previous && { previous, current };
 }
 
 /** First against last over a window, on the exercise's axis. `delta` is in `last`'s unit. */

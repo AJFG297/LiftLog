@@ -1,3 +1,4 @@
+import type { AdaptiveHistory } from '@/models/session-models/carry-over';
 import { mapSessionExercises } from '@/models/map-exercise-blueprints';
 import type { ExerciseBlueprint } from '@/models/blueprint-models';
 import { ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
@@ -28,7 +29,7 @@ import {
   workoutsSchema,
 } from '@/db/schema';
 import { Transaction, writeAtomically } from '@/db/helpers';
-import { FREEFORM_WORKOUT_NAME, RecordedExercise, Session } from '@/models/session-models';
+import { FREEFORM_WORKOUT_NAME, RecordedExercise, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { effectiveLoad } from '@/models/session-models/recorded-weighted-exercise';
 import { SET_KIND_RULES, SetKind } from '@/models/session-models/set-kind';
 import {
@@ -405,6 +406,47 @@ export class WorkoutRepository {
           workouts.map((x) => x.id),
         )
       )[0];
+    });
+  }
+
+  /** Twelve most recent attempts per baseline. Both the baseline walk and the per-baseline limit seek the partial index. */
+  adaptiveHistory(baselineIds?: readonly string[]): Promise<AdaptiveHistory> {
+    return this.inOrder(async () => {
+      const baselines = baselineIds ? [...new Set(baselineIds)].map(id => ({id})) : await Promise.resolve(
+        this.db.all<{ id: string }>(sql`
+        with recursive ids(id) as (
+          select min(adaptive_baseline) from workout_exercise where adaptive_baseline is not null
+          union all
+          select (select min(adaptive_baseline) from workout_exercise where adaptive_baseline > ids.id)
+          from ids where id is not null
+        ) select id from ids where id is not null
+      `),
+      );
+      const groups = await Promise.all(
+        baselines.map(async ({ id }) => ({
+          id,
+          refs: await Promise.resolve(
+            this.db.all<ExerciseRef>(sql`
+          select e.workout_id as workoutId, e.position from workout_exercise e
+          join workout w on w.id = e.workout_id
+          where e.adaptive_baseline = ${id} and w.active = 0
+          order by e.adaptive_history_time_ms desc, e.workout_id, e.position limit 12
+        `),
+          ),
+        })),
+      );
+      const exercises = await this.exercises(groups.flatMap((group) => group.refs));
+      return Object.fromEntries(
+        groups
+          .filter((group) => group.refs.length)
+          .map(({ id, refs }) => [
+            id,
+            refs.flatMap((ref) => {
+              const exercise = exercises.get(refKey(ref));
+              return exercise instanceof RecordedWeightedExercise ? [{ workoutId: ref.workoutId, exercise }] : [];
+            }),
+          ]),
+      );
     });
   }
 

@@ -11,9 +11,11 @@ import {
   warmupIncrementFor,
   warmupLoadsEqual,
 } from '@/models/blueprint-models';
+import { equal } from './helpers';
 import { RecordedExercise } from '@/models/session-models/recorded-exercise';
 
 import {
+  AdaptiveAssignmentJSON,
   PotentialSetJSON,
   RecordedSetJSON,
   RecordedWeightedExerciseJSON,
@@ -59,6 +61,44 @@ export function effectiveLoad(resistance: Resistance, weight: Weight, bodyweight
   return resistance === 'bodyweight' ? (bodyweight ?? Weight.NIL).plus(weight) : weight;
 }
 
+export interface AdaptiveAssignment extends Omit<AdaptiveAssignmentJSON, 'weight' | 'appliedIncrement'> {
+  weight: Weight;
+  appliedIncrement?: Weight | undefined;
+}
+
+export function adaptiveAssignmentFromJSON(value: AdaptiveAssignmentJSON): AdaptiveAssignment {
+  return {
+    ...value,
+    weight: Weight.fromJSON(value.weight),
+    appliedIncrement: value.appliedIncrement && Weight.fromJSON(value.appliedIncrement),
+  };
+}
+
+export function adaptiveAssignmentToJSON(value: AdaptiveAssignment): AdaptiveAssignmentJSON {
+  return { ...value, weight: value.weight.toJSON(), appliedIncrement: value.appliedIncrement?.toJSON() };
+}
+
+function assignmentsEqual(a: AdaptiveAssignment | undefined, b: AdaptiveAssignment | undefined): boolean {
+  if (!a || !b || a === b) return a === b;
+  return (
+    a.slotId === b.slotId &&
+    a.baselineId === b.baselineId &&
+    a.weight.equals(b.weight) &&
+    a.reps.min === b.reps.min &&
+    a.reps.max === b.reps.max &&
+    a.targetRir === b.targetRir &&
+    a.sourceWorkoutId === b.sourceWorkoutId &&
+    a.reason === b.reason &&
+    a.logged === b.logged &&
+    a.atCeiling === b.atCeiling &&
+    equal(a.appliedIncrement, b.appliedIncrement) &&
+    a.plannedSetIds.length === b.plannedSetIds.length &&
+    a.plannedSetIds.every((id, i) => id === b.plannedSetIds[i]) &&
+    a.previousReps.length === b.previousReps.length &&
+    a.previousReps.every((reps, i) => reps === b.previousReps[i])
+  );
+}
+
 export class RecordedWeightedExercise {
   readonly type = 'RecordedWeightedExercise';
 
@@ -79,6 +119,7 @@ export class RecordedWeightedExercise {
     readonly potentialSets: PotentialSet[],
     readonly notes: string | undefined,
     warmupSets: PotentialSet[] = [],
+    readonly adaptiveAssignment?: AdaptiveAssignment,
   ) {
     this.warmupSets = warmupSets.every((s) => s.kind === 'warmup')
       ? warmupSets
@@ -91,6 +132,7 @@ export class RecordedWeightedExercise {
       json.potentialSets.map((x) => PotentialSet.fromJSON(x)),
       json.notes,
       json.warmupSets.map((x) => PotentialSet.fromJSON(x)),
+      json.adaptiveAssignment && adaptiveAssignmentFromJSON(json.adaptiveAssignment),
     );
   }
 
@@ -205,6 +247,15 @@ export class RecordedWeightedExercise {
    * first) with the same progression key, whatever its set count or rep scheme.
    */
   previousPerformanceIn(candidates: readonly RecordedWeightedExercise[]): RecordedWeightedExercise | undefined {
+    const assignment = this.adaptiveAssignment;
+    if (assignment) {
+      return candidates.find(
+        (x) =>
+          x.adaptiveAssignment?.slotId === assignment.slotId &&
+          x.adaptiveAssignment.baselineId === assignment.baselineId &&
+          x.isStarted,
+      );
+    }
     const key = this.progressionKey();
     return candidates.find((x) => x.progressionKey() === key);
   }
@@ -236,6 +287,7 @@ export class RecordedWeightedExercise {
 
     return (
       this.blueprint.equals(other.blueprint) &&
+      assignmentsEqual(this.adaptiveAssignment, other.adaptiveAssignment) &&
       this.notes === other.notes &&
       this.potentialSets.length === other.potentialSets.length &&
       this.potentialSets.every((set, index) => {
@@ -253,6 +305,7 @@ export class RecordedWeightedExercise {
       'potentialSets' in other ? (other.potentialSets ?? this.potentialSets) : this.potentialSets,
       'notes' in other ? other.notes : this.notes,
       'warmupSets' in other ? (other.warmupSets ?? this.warmupSets) : this.warmupSets,
+      'adaptiveAssignment' in other ? other.adaptiveAssignment : this.adaptiveAssignment,
     );
   }
 
@@ -377,6 +430,7 @@ export class RecordedWeightedExercise {
   toJSON(): RecordedWeightedExerciseJSON {
     return {
       type: 'RecordedWeightedExercise',
+      ...(this.adaptiveAssignment && { adaptiveAssignment: adaptiveAssignmentToJSON(this.adaptiveAssignment) }),
       blueprint: this.blueprint.toJSON(),
       potentialSets: this.potentialSets.map((x) => x.toJSON()),
       warmupSets: this.warmupSets.map((x) => x.toJSON()),
@@ -729,6 +783,7 @@ export class PotentialSet {
     /** Always `warmup` for a slot in `warmupSets`: the exercise makes it so. */
     readonly kind: SetKind = 'working',
     readonly partialReps?: number,
+    readonly plannedSetId?: string,
   ) {}
 
   /** Build a set from named fields; preferred over the constructor, which leads with the absent one. */
@@ -739,8 +794,17 @@ export class PotentialSet {
     rpe?: Rpe | undefined;
     kind?: SetKind;
     partialReps?: number | undefined;
+    plannedSetId?: string | undefined;
   }): PotentialSet {
-    return new PotentialSet(init.set, init.weight, init.target, init.rpe, init.kind, init.partialReps);
+    return new PotentialSet(
+      init.set,
+      init.weight,
+      init.target,
+      init.rpe,
+      init.kind,
+      init.partialReps,
+      init.plannedSetId,
+    );
   }
 
   static fromJSON(json: PotentialSetJSON): PotentialSet {
@@ -754,6 +818,7 @@ export class PotentialSet {
       isRpe(json.rpe) ? json.rpe : undefined,
       json.kind,
       json.partialReps,
+      json.plannedSetId,
     );
   }
 
@@ -796,6 +861,7 @@ export class PotentialSet {
       this.target.max === other.target.max &&
       this.rpe === other.rpe &&
       this.kind === other.kind &&
+      this.plannedSetId === other.plannedSetId &&
       this.partialReps === other.partialReps
     );
   }
@@ -808,6 +874,11 @@ export class PotentialSet {
       'rpe' in other ? other.rpe : this.rpe,
       other.kind ?? this.kind,
       'partialReps' in other ? other.partialReps : this.partialReps,
+      other.kind && other.kind !== this.kind
+        ? undefined
+        : 'plannedSetId' in other
+          ? other.plannedSetId
+          : this.plannedSetId,
     );
   }
 
@@ -819,6 +890,7 @@ export class PotentialSet {
       weight: this.weight.toJSON(),
       rpe: this.rpe,
       partialReps: this.partialReps,
+      ...(this.plannedSetId && { plannedSetId: this.plannedSetId }),
     };
   }
 }

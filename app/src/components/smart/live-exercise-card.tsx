@@ -1,3 +1,4 @@
+import { usePreferredWeightUnit } from '@/hooks/usePreferredWeightUnit';
 import ConfirmationDialog from '@/components/presentation/foundation/confirmation-dialog';
 import Menu, { MenuItem } from '@/components/presentation/foundation/menu';
 import { RoundIconButton } from '@/components/presentation/foundation/round-icon-button';
@@ -46,6 +47,7 @@ export function LiveExerciseCard(props: LiveExerciseCardProps) {
   const { exerciseEntry } = useServices();
   const exercises = useAppSelector(selectExercises);
   const restTimersEnabled = useAppSelector((x) => x.settings.restTimersEnabled);
+  const displayUnit = usePreferredWeightUnit();
   const targetFor = useTodaysTarget(session);
   const [notesOpen, setNotesOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -193,7 +195,9 @@ export function LiveExerciseCard(props: LiveExerciseCardProps) {
         target={
           target
             ? {
-                title: t('live_workout.target.title', { target: targetLabel(t, target, usesBodyweight(exercise)) }),
+                title: t('live_workout.target.title', {
+                  target: targetLabel(t, target, usesBodyweight(exercise), displayUnit),
+                }),
                 body: targetReasonText(t, target.reason),
               }
             : undefined

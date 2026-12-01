@@ -19,7 +19,7 @@ import {
   fetchUpcomingSessions,
   reopenPendingPlanDiff,
   RoutineUpdateUndo,
-  savePlan,
+  upsertSavedPlans,
   selectNewWorkoutName,
   selectPendingPlanDiff,
   selectPendingPlanDiffUnticked,
@@ -53,7 +53,7 @@ export function useUndoRoutineUpdate() {
   const dispatch = useDispatch();
   const router = useRouter();
   return (undo: RoutineUpdateUndo) => {
-    dispatch(savePlan({ programId: undo.programId, programBlueprint: undo.before }));
+    dispatch(upsertSavedPlans({ [undo.programId]: undo.before }));
     dispatch(fetchUpcomingSessions());
     dispatch(setRoutineUpdateReceipt(undefined));
     // A fresh object, so the sheet still closing from the update can't clear it on its way out.

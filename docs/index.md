@@ -66,10 +66,8 @@ work to find the docs relevant to your area, and update it whenever you add, rem
   and how amounts are rounded (`progress-amounts.ts`).
 - [FeedProcess.md](./FeedProcess.md) - the opt-in social feed: the follow/accept flow, what is and isn't
   visible to the server, and the end-to-end encryption model (AES-CBC payloads, RSA-PSS signatures).
-- [Progression.md](./Progression.md) - how last session's numbers carry into today from the best set,
-  whatever the set count (and why weight carries but reps usually do not), and how the progressive
-  overload rules move them. Covers rule order, limits and starting over, rules that can never run, and
-  the two ways to set up double progression. Ends with pointers to the code.
+- [Progression.md](./Progression.md) - how to set up adaptive training for a routine exercise, how
+  optional effort and equipment affect its targets, and how carry-over and custom overload rules work.
 - [NumberPad.md](./NumberPad.md) - the in-screen number pad for weight and reps: how a field's buffer
   behaves (placeholder, typing, ± steps), the step per equipment and unit, the accessory row (plate
   maths, per dumbbell, on the stack, RPE chips), and the bar and plate preferences behind plate maths.
@@ -119,8 +117,8 @@ work to find the docs relevant to your area, and update it whenever you add, rem
 
 ## Plans
 
-- [plans/progression-and-progress.md](./plans/progression-and-progress.md) - the proposed workout
-  loop, routine-specific targets, comparable progress, and the first preset's acceptance cases.
+- [plans/progression-and-progress.md](./plans/progression-and-progress.md) - why adaptive training
+  compares routine-specific assignments, with a worked example and the limits of the evidence.
 - [plans/agent-friendly-architecture.md](./plans/agent-friendly-architecture.md) - approved transaction,
   import and workout-entry ownership boundaries, their contracts, verification and rollback.
 - [plans/agent-friendly-architecture-evidence.md](./plans/agent-friendly-architecture-evidence.md) - the

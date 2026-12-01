@@ -1,3 +1,4 @@
+import { openAdaptiveExercise } from '@/models/session-models/adaptive-progression';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { LocalDate, OffsetDateTime, ZoneOffset } from '@js-joda/core';
@@ -88,6 +89,36 @@ describe('WorkoutRepository', () => {
   beforeEach(async () => {
     db = await createTestDb();
     repository = new WorkoutRepository(db);
+  });
+
+  it('reads the newest twelve finished adaptive occurrences for each baseline and excludes the active workout', async () => {
+    const plan = makeWeightedBlueprint().with({
+      adaptiveProgression: {
+        slotId: 'slot',
+        baselineId: 'baseline',
+        startingWeight: new Weight(60, 'kilograms'),
+        increment: new Weight(5, 'kilograms'),
+      },
+    });
+    const exercise = openAdaptiveExercise(plan, [], 'kilograms')!;
+    const workouts = Array.from({ length: 14 }, (_, i) => {
+      const time = OffsetDateTime.parse('2026-03-04T12:15:00Z').plusDays(i);
+      return makeSession([plan], time.toLocalDate())
+        .with({ id: 'adaptive-' + i })
+        .withExercise(0, exercise.withRepCount(0, 10, time));
+    });
+    await repository.putMany(workouts);
+    await repository.setActive(workouts[13]);
+    const history = await repository.adaptiveHistory();
+    expect(history['baseline']?.map((row) => row.workoutId)).toEqual(
+      workouts
+        .slice(1, 13)
+        .reverse()
+        .map((w) => w.id),
+    );
+    expect(history['baseline']?.[0]?.exercise.getSet(0).plannedSetId).toBe(
+      exercise.adaptiveAssignment!.plannedSetIds[0],
+    );
   });
 
   it('replaces the session table with the workout tables on a fresh install', async () => {

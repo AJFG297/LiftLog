@@ -3,7 +3,8 @@ import Menu from '@/components/presentation/foundation/menu';
 import { ExerciseEditorSheet } from '@/components/smart/exercise-editor-sheet';
 import { updateRoutineDraft, useRoutineDraft } from '@/components/smart/routine-draft';
 import { useBackWhenGone } from '@/hooks/useBackWhenGone';
-import { ExerciseBlueprint } from '@/models/blueprint-models';
+import { reconcileAdaptiveBlueprint, copyAdaptiveBlueprint } from '@/models/session-models/adaptive-progression';
+import { WeightedExerciseBlueprint, ExerciseBlueprint } from '@/models/blueprint-models';
 import { useAppSelector } from '@/store';
 import { showSnackbar } from '@/store/app';
 import { setProgramSession, updateProgram } from '@/store/program';
@@ -53,9 +54,22 @@ export function RoutineExerciseEditor(location: RoutineExerciseLocation) {
       updateProgram({
         programId: location.programId,
         update: (program) =>
-          program.withSession(location.sessionIndex, (session) =>
-            session.withExercise(location.exerciseIndex, exerciseToSave),
-          ),
+          program.withSession(location.sessionIndex, (session) => {
+            const saved = session.exercises[location.exerciseIndex];
+            const config = exerciseToSave instanceof WeightedExerciseBlueprint && exerciseToSave.adaptiveProgression;
+            // Each direct edit commits immediately. Carry forward the IDs assigned by that commit.
+            if (saved instanceof WeightedExerciseBlueprint && saved.adaptiveProgression && config) {
+              const next = exerciseToSave.with({
+                adaptiveProgression: {
+                  ...config,
+                  slotId: saved.adaptiveProgression.slotId,
+                  baselineId: saved.adaptiveProgression.baselineId,
+                },
+              });
+              return session.withExercise(location.exerciseIndex, reconcileAdaptiveBlueprint(saved, next));
+            }
+            return session.withExercise(location.exerciseIndex, exerciseToSave);
+          }),
       }),
     );
   };
@@ -69,7 +83,14 @@ export function RoutineExerciseEditor(location: RoutineExerciseLocation) {
       setProgramSession({
         programId: location.programId,
         sessionIndex,
-        sessionBlueprint: target.with({ exercises: [...target.exercises, exerciseToCopy] }),
+        sessionBlueprint: target.with({
+          exercises: [
+            ...target.exercises,
+            exerciseToCopy instanceof WeightedExerciseBlueprint
+              ? copyAdaptiveBlueprint(exerciseToCopy)
+              : exerciseToCopy,
+          ],
+        }),
       }),
     );
     dispatch(
@@ -94,6 +115,11 @@ export function RoutineExerciseEditor(location: RoutineExerciseLocation) {
 
   return (
     <ExerciseEditorSheet
+      suggestionRoutine={
+        routine.exercises.filter((e) => e.exerciseId === exercise.exerciseId).length === 1
+          ? { id: routine.id, name: routine.name }
+          : undefined
+      }
       exercise={exercise}
       scope={{ kind: draft ? 'routineDraft' : 'routine', routineName: routine.name }}
       nextExerciseName={routine.exercises[location.exerciseIndex + 1]?.name}

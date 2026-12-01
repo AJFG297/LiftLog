@@ -1,3 +1,4 @@
+import { reconcileAdaptiveBlueprint } from '@/models/session-models/adaptive-progression';
 import { MovementKey, PlannedWarmupSet, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { PotentialSet, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { Rpe } from '@/models/session-models/rpe';
@@ -34,12 +35,15 @@ export function repeatBlueprint(session: Session): SessionBlueprint {
     exercises: routine.exercises.map((planned, index) => {
       const recorded = session.recordedExercises[index];
       return planned instanceof WeightedExerciseBlueprint && recorded instanceof RecordedWeightedExercise
-        ? planned.with({
-            plannedSets: recorded.potentialSets.map((slot) => ({
-              reps: slot.target,
-              kind: slot.kind === 'warmup' ? 'working' : slot.kind,
-            })),
-          })
+        ? reconcileAdaptiveBlueprint(
+            planned,
+            planned.with({
+              plannedSets: recorded.potentialSets.map((slot) => ({
+                reps: slot.target,
+                kind: slot.kind === 'warmup' ? 'working' : slot.kind,
+              })),
+            }),
+          )
         : planned;
     }),
   });

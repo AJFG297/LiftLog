@@ -11,7 +11,7 @@ import { equipmentClassOf, weightStepFor } from '@/models/equipment';
 import { RecordedWeightedExercise } from '@/models/session-models';
 import { nextRecordedExercise } from '@/models/session-models/carry-over';
 import { useAppSelector } from '@/store';
-import { selectExercises, selectLatestExercises } from '@/store/stored-sessions';
+import { selectAdaptiveOptions, selectExercises, selectLatestExercises } from '@/store/stored-sessions';
 import { useTranslate } from '@tolgee/react';
 import { Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -20,8 +20,15 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** The Progression sheet over the edit exercise sheet, editing the exercise open there. */
-export function getExerciseProgressionHref(editId: string): Href {
-  return { pathname: '/exercise-progression', params: { editId } } as unknown as Href;
+export function getExerciseProgressionHref(
+  editId: string,
+  routine = false,
+  suggestion?: { id?: string; name: string },
+): Href {
+  return {
+    pathname: '/exercise-progression',
+    params: { editId, routine: routine ? '1' : undefined, routineId: suggestion?.id, routineName: suggestion?.name },
+  } as unknown as Href;
 }
 
 /**
@@ -29,13 +36,19 @@ export function getExerciseProgressionHref(editId: string): Href {
  * each change lands in the edit at once, so Done, like a swipe, only closes.
  */
 export function ExerciseProgressionSheet() {
-  const { editId } = useLocalSearchParams<{ editId?: string }>();
+  const { editId, routine, routineId, routineName } = useLocalSearchParams<{
+    editId?: string;
+    routine?: string;
+    routineId?: string;
+    routineName?: string;
+  }>();
   const { t } = useTranslate();
   const { tokens } = useAppTheme();
   const { back } = useRouter();
   const insets = useSafeAreaInsets();
   const { unit, formatWeight } = usePreferredWeightFormat();
   const catalog = useAppSelector(selectExercises);
+  const adaptiveOptions = useAppSelector(selectAdaptiveOptions);
   const latest = useAppSelector(selectLatestExercises);
   const exercise = useExerciseEdit(editId ?? '');
   const weighted = exercise instanceof WeightedExerciseBlueprint ? exercise : undefined;
@@ -48,9 +61,13 @@ export function ExerciseProgressionSheet() {
   }
 
   const last = latest[weighted.progressionKey()];
-  const nextExercise = nextRecordedExercise(weighted, weighted.progressionKey(), latest, unit);
+  const nextExercise = nextRecordedExercise(weighted, weighted.progressionKey(), latest, unit, adaptiveOptions);
   const weightKnown = weighted.resistance !== 'none' && last instanceof RecordedWeightedExercise && !!last.bestSet;
-  const startWeight = weightKnown ? nextExercise.maxWeight.convertTo(unit).value : undefined;
+  const startWeight = weighted.adaptiveProgression
+    ? nextExercise.adaptiveAssignment?.weight.convertTo(unit).value
+    : weightKnown
+      ? nextExercise.maxWeight.convertTo(unit).value
+      : undefined;
   const targets = plannedTargetsOf(weighted);
   const subtitle = startWeight
     ? t('progression_sheet.subtitle_with_weight', { name: weighted.name, targets, weight: formatWeight(startWeight) })
@@ -105,6 +122,15 @@ export function ExerciseProgressionSheet() {
           nextExercise={nextExercise}
           weightKnown={weightKnown}
           unit={unit}
+          suggestionRoutine={routineName ? { id: routineId, name: routineName } : undefined}
+          onAdaptiveChange={
+            routine === '1'
+              ? (adaptiveProgression) =>
+                  updateExerciseEdit(editId ?? '', (current) =>
+                    current instanceof WeightedExerciseBlueprint ? current.with({ adaptiveProgression }) : current,
+                  )
+              : undefined
+          }
           onChange={(progression) =>
             updateExerciseEdit(editId ?? '', (current) =>
               current instanceof WeightedExerciseBlueprint ? current.with({ progression }) : current,

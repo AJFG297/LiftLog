@@ -1,3 +1,4 @@
+import { AdaptiveEditor, type AdaptiveEditorProps } from '@/components/presentation/workout-editor/adaptive-editor';
 import { Chip } from '@/components/presentation/foundation/chip';
 import { RadioMark } from '@/components/presentation/foundation/radio-mark';
 import { SurfaceText } from '@/components/presentation/foundation/surface-text';
@@ -33,7 +34,8 @@ import BigNumber from 'bignumber.js';
 import { ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-export interface ProgressionSheetContentProps {
+export interface ProgressionSheetContentProps extends Omit<AdaptiveEditorProps, 'onAdaptiveChange'> {
+  onAdaptiveChange?: AdaptiveEditorProps['onAdaptiveChange'];
   exercise: WeightedExerciseBlueprint;
   /** The step a preset adds when the exercise has none yet, such as the equipment's. */
   fallbackStep: BigNumber;
@@ -58,56 +60,64 @@ export function ProgressionSheetContent(props: ProgressionSheetContentProps) {
   const { exercise } = props;
   const choice = progressionChoiceOf(exercise.progression);
   const presets = offersProgressionPresets(exercise);
-  const preview = progressionPreview(props.nextExercise, props.unit);
+  const preview = exercise.adaptiveProgression ? [] : progressionPreview(props.nextExercise, props.unit);
 
   return (
     <View style={{ gap: spacing[4] }}>
-      {presets ? (
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel={t('progression_sheet.choices.label')}
-          style={{ gap: 8 }}
-        >
-          {PROGRESSION_PRESETS.map((preset) => (
-            <ChoiceCard
-              key={preset}
-              testID={`progression-${preset}`}
-              name={t(PRESET_LABELS[preset])}
-              body={progressionOptionBody(t, preset, exercise, props.fallbackStep, props.formatStep)}
-              selected={choice === preset}
-              onPress={() => {
-                if (choice !== preset) {
-                  props.onChange(rulesForPreset(preset, exercise, props.fallbackStep));
-                }
-              }}
+      {exercise.adaptiveProgression && !props.onAdaptiveChange ? (
+        <SurfaceText font="text-sm">{t('adaptive.workout_edit.body')}</SurfaceText>
+      ) : null}
+      {props.onAdaptiveChange ? <AdaptiveEditor {...props} onAdaptiveChange={props.onAdaptiveChange} /> : null}
+      {exercise.adaptiveProgression ? null : (
+        <>
+          {presets ? (
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel={t('progression_sheet.choices.label')}
+              style={{ gap: 8 }}
             >
-              {choice === preset ? <PresetOptions {...props} preset={preset} /> : null}
-            </ChoiceCard>
-          ))}
-          {choice === 'custom' ? (
-            <ChoiceCard
-              testID="progression-custom"
-              name={t('routine_editor.progression.custom.label')}
-              body={t('progression_sheet.custom.body')}
-              selected
-              onPress={() => {}}
+              {PROGRESSION_PRESETS.map((preset) => (
+                <ChoiceCard
+                  key={preset}
+                  testID={`progression-${preset}`}
+                  name={t(PRESET_LABELS[preset])}
+                  body={progressionOptionBody(t, preset, exercise, props.fallbackStep, props.formatStep)}
+                  selected={choice === preset}
+                  onPress={() => {
+                    if (choice !== preset) {
+                      props.onChange(rulesForPreset(preset, exercise, props.fallbackStep));
+                    }
+                  }}
+                >
+                  {choice === preset ? <PresetOptions {...props} preset={preset} /> : null}
+                </ChoiceCard>
+              ))}
+              {choice === 'custom' ? (
+                <ChoiceCard
+                  testID="progression-custom"
+                  name={t('routine_editor.progression.custom.label')}
+                  body={t('progression_sheet.custom.body')}
+                  selected
+                  onPress={() => {}}
+                />
+              ) : null}
+            </View>
+          ) : null}
+
+          {preview.length ? (
+            <PreviewTable
+              rows={preview}
+              note={previewNoteOf(t, exercise)}
+              showWeight={exercise.resistance !== 'none'}
+              weightKnown={props.weightKnown}
+              formatWeight={props.formatWeight}
+              formatStep={props.formatStep}
             />
           ) : null}
-        </View>
-      ) : null}
 
-      {preview.length ? (
-        <PreviewTable
-          rows={preview}
-          note={previewNoteOf(t, exercise)}
-          showWeight={exercise.resistance !== 'none'}
-          weightKnown={props.weightKnown}
-          formatWeight={props.formatWeight}
-          formatStep={props.formatStep}
-        />
-      ) : null}
-
-      <RulesCard exercise={exercise} alwaysOpen={!presets} onChange={props.onChange} />
+          <RulesCard exercise={exercise} alwaysOpen={!presets} onChange={props.onChange} />
+        </>
+      )}
     </View>
   );
 }

@@ -1,11 +1,9 @@
 # Progression - how your numbers move week to week
 
-When an exercise is completed, the next time it is loaded into a workout, two things happen:
-
-- **Carry over** always happens. Starting a workout opens each exercise on the numbers you did last
-  time, not the numbers written in your plan.
-- **Progressive overload** is a list of rules on the exercise that pushes those numbers up when you hit
-  your targets.
+The routine determines where the next workout gets its targets. With [adaptive training](#adaptive-training-in-a-routine),
+each exercise in a routine progresses from its own assigned load and logged sets. By default, LiftLog carries
+the latest performance of the movement into the workout. Custom progressive overload rules can adjust those
+targets when you meet their conditions.
 
 ## Carry over
 
@@ -155,3 +153,24 @@ with `todaysTarget` for the reason), so it says what the next workout will open 
 `app/src/components/presentation/workout-editor/progressive-overload.tsx`. The stored
 `workout_exercise.progression_key` column was rewritten to the new key by the
 `REKEY_PROGRESSION_BY_EXERCISE` data migration (`app/src/services/data-migrations/rekey-progression.ts`).
+
+## Adaptive training in a routine
+
+Expand a weighted exercise in the routine editor and choose **Set up adaptive training**.
+The Progression sheet under More options opens the same settings. Enter the starting load and
+the increase your equipment supports. When the last workout in this routine contains one
+matching exercise, the form can suggest its best set’s load. Correct it before tapping
+**Apply adaptive training**. In the routine editor, **Save** commits the draft.
+
+Adaptive training applies to straight sets with one shared full-rep target or range.
+Optional reps in reserve add an effort goal. With that goal, log RPE on each working set.
+Today keeps the assigned target visible even if you lift a different weight. Changing the
+starting load, effort goal or planned sets in the routine starts a new baseline. Editing
+only the increase keeps the existing baseline.
+
+The workout summary shows the assigned target, the full reps logged and the next target for
+that routine, even when a different routine is scheduled next. A reopened summary shows a next
+target only while that workout is still the source of the prescription. Exercise progress compares complete attempts in the same slot at the same
+load and rep scheme. Tap either date to see its sets. After two complete attempts below the
+rep floor, **Review starting load** opens that routine exercise. A change to the starting
+load takes effect after you apply the edit. The original workout keeps its assignment.

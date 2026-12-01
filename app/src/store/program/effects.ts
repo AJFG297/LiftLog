@@ -14,6 +14,7 @@ import {
   setSavedPlans,
   setUpcomingSessions,
 } from '@/store/program';
+import { setAvailablePlates, setBarWeight } from '@/store/settings';
 import { uuid } from '@/utils/uuid';
 import { AsyncStream } from 'data-async-iterators';
 import { selectLatestExercises, upsertExercises } from '../stored-sessions';
@@ -106,6 +107,10 @@ export function applyProgramEffects(addEffect: AddEffectFn) {
     }
   });
 
+  addEffect([setAvailablePlates, setBarWeight], (_, { dispatch, getState }) => {
+    if (getState().program.isHydrated) dispatch(fetchUpcomingSessions());
+  });
+
   addEffect(
     fetchUpcomingSessions,
     async (_, { signal, cancelActiveListeners, dispatch, getState, extra: { sessionService, logger } }) => {
@@ -128,7 +133,7 @@ export function applyProgramEffects(addEffect: AddEffectFn) {
         .takeWhile(() => !signal.aborted)
         .take(numberOfUpcomingSessions)
         .toArray();
-      dispatch(setUpcomingSessions(RemoteData.success(sessions)));
+      if (!signal.aborted) dispatch(setUpcomingSessions(RemoteData.success(sessions)));
       const end = performance.now();
       logger.info(`fetchUpcomingSessions effect took ${(end - start).toFixed(2)} ms`);
     },

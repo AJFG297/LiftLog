@@ -2,7 +2,19 @@ import { MovementKey, RepsTarget } from '@/models/blueprint-models';
 import { sameRoutine } from '@/models/routine-identity';
 import { RecordedCardioExercise, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { setKindHas } from '@/models/session-models/set-kind';
+import { todaysTarget } from '@/models/session-models/todays-target';
 import { Weight } from '@/models/weight';
+
+/** Only a prescription derived from this workout belongs on its summary. */
+export function adaptiveSummaryTarget(nextRoutine: Session | undefined, slotId: string, workoutId: string) {
+  const next = nextRoutine?.recordedExercises.find(
+    (exercise) =>
+      exercise instanceof RecordedWeightedExercise &&
+      exercise.adaptiveAssignment?.slotId === slotId &&
+      exercise.adaptiveAssignment.sourceWorkoutId === workoutId,
+  );
+  return next instanceof RecordedWeightedExercise ? todaysTarget(next, undefined) : undefined;
+}
 
 /** How many earlier workouts of the same routine make up its usual length. */
 export const USUAL_DURATION_SAMPLE = 5;

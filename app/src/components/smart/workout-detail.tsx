@@ -13,7 +13,7 @@ import { useFormatDate } from '@/hooks/useFormatDate';
 import { useOpenExerciseProgress } from '@/hooks/useOpenExerciseProgress';
 import { useStartWorkoutWithConfirmation } from '@/hooks/useStartWorkoutWithConfirmation';
 import { useWorkoutComparison } from '@/hooks/useWorkoutComparison';
-import { MovementKey } from '@/models/blueprint-models';
+import { formatRepsTarget, MovementKey } from '@/models/blueprint-models';
 import { findRoutineIndex } from '@/models/routine-identity';
 import { SharedSession } from '@/models/feed-models';
 import { RecordedWeightedExercise } from '@/models/session-models';
@@ -272,12 +272,23 @@ export function WorkoutDetail({ sessionId }: { sessionId: string }) {
         {session.recordedExercises.map((exercise, index) => {
           const rows = rowsByExercise[index];
           const weighted = exercise instanceof RecordedWeightedExercise;
+          const issued = weighted ? exercise.adaptiveAssignment : undefined;
           const change = weighted && exercise.isStarted ? changes.get(exercise.movementKey()) : undefined;
           return (
             <ExerciseSetCard
               key={`${exercise.blueprint.name}-${index}`}
               name={exercise.blueprint.name}
-              note={change ? changeNote(change, t) : undefined}
+              note={
+                issued
+                  ? t('adaptive.issued.body', {
+                      weight: issued.weight.convertTo(unit).shortLocaleFormat(2),
+                      reps: formatRepsTarget(issued.reps),
+                      count: issued.plannedSetIds.length,
+                    })
+                  : change
+                    ? changeNote(change, t)
+                    : undefined
+              }
               headings={headings}
               prLabel={t('workout_detail.pr.label')}
               rows={(rows ?? []).map((row) => rowCopy(row, unit, t))}
