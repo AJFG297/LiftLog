@@ -98,7 +98,8 @@ npx eas-cli build --platform android --profile preview
 It takes 15 to 45 minutes and ends with an install link. Open it on each phone and install over the
 existing app. Never uninstall first: that deletes the workouts. EAS keeps the signing key, so every
 `preview` build installs over the last one. Builds from the `preview` profile listen on the `preview`
-channel.
+channel and target `arm64-v8a` only (for modern physical Android phones, keeping the APK much smaller
+than a universal build; `development` builds keep emulator architectures like `x86_64`).
 
 ### Prompt older preview installs in the app
 
