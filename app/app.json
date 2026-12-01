@@ -102,12 +102,7 @@
       "version": "${project.hasProperty('DISPLAY_VERSION') ? project.property('DISPLAY_VERSION') : \"1.0.0\"}",
       "package": "com.ajfg297.liftlog",
       "softwareKeyboardLayoutMode": "pan",
-      "permissions": [
-        "com.android.vending.BILLING",
-        "android.permission.health.WRITE_WEIGHT",
-        "android.permission.health.WRITE_EXERCISE",
-        "android.permission.health.WRITE_EXERCISE_ROUTE"
-      ],
+      "permissions": ["android.permission.health.WRITE_WEIGHT", "android.permission.health.WRITE_EXERCISE"],
       "intentFilters": [
         {
           "action": "VIEW",
