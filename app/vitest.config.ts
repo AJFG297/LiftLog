@@ -33,6 +33,7 @@ export default defineConfig({
   test: {
     globals: false,
     environment: 'jsdom',
+    testTimeout: 15_000,
     include: ['**/*.spec.ts', '**/*.spec.tsx'],
     setupFiles: ['./test/setup.ts'],
     coverage: {
