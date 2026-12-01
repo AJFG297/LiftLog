@@ -59,6 +59,14 @@ it('offers a correctable suggested load, discards unconfirmed edits and validate
   click('generic.cancel.button');
   expect(change).not.toHaveBeenCalled();
   click('adaptive.enable.button');
+  for (const field of ['adaptive-step', 'adaptive-start']) {
+    for (const invalid of ['10000', '0.001', '5.125']) {
+      enter(field, invalid);
+      click('adaptive.apply.button');
+      expect(change).not.toHaveBeenCalled();
+    }
+    enter(field, '60');
+  }
   enter('adaptive-step', '0');
   click('adaptive.apply.button');
   enter('adaptive-step', '2,5');

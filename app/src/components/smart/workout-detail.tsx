@@ -42,7 +42,7 @@ import {
 } from '@/store/program';
 import { deleteStoredSession, putStoredSession, sessionFinished } from '@/store/stored-sessions';
 import { uuid } from '@/utils/uuid';
-import { useServices } from '@/components/smart/services-provider';
+import { useRepeatWorkout } from '@/hooks/useRepeatWorkout';
 import { formatTimeRange } from '@/utils/format-time-range';
 import { localeFormatBigNumber } from '@/utils/locale-bignumber';
 import { OffsetDateTime } from '@js-joda/core';
@@ -80,7 +80,7 @@ export function WorkoutDetail({ sessionId }: { sessionId: string }) {
   const receivedReactions = useAppSelector(selectReceivedReactionsByEvent);
   const sentReactions = useAppSelector(selectSentReactionsByEvent);
   const { start, confirmationDialog } = useStartWorkoutWithConfirmation();
-  const { sessionService } = useServices();
+  const repeat = useRepeatWorkout();
   const [deleting, setDeleting] = useState(false);
 
   if (!session) {
@@ -102,7 +102,7 @@ export function WorkoutDetail({ sessionId }: { sessionId: string }) {
     bestSetComparisons(session, comparison?.previous).map((x) => [x.key, x.change]),
   );
 
-  const doAgain = () => start(sessionService.repeatSession(session));
+  const doAgain = () => repeat(session, start);
 
   const saveAsRoutine = () => {
     const name = uniqueRoutineName(

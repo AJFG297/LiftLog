@@ -32,6 +32,8 @@ RP and MacroFactor make different tradeoffs. RP adjusts set counts using feedbac
 
 ## What the tests can establish
 
+In a ten-week trial, 37 new lifters trained one leg by increasing reps and the other by increasing load. Some gained more muscle with reps, others with load, and others had similar results. That is a reason to track each person's experience. It does not tell us which app rule will work best for their next workout. [Scarpelli and colleagues](https://pubmed.ncbi.nlm.nih.gov/40500534/)
+
 The tests can prove which logs qualify, which weight LiftLog recommends, and whether a saved workout survives reload. They can also catch a rule that leaks Friday’s light sets into Monday’s heavy prescription. [Adaptive training setup and behavior](../Progression.md)
 
 Finding which policy produces better training outcomes takes a comparison with lifters over time. One useful outcome is how often people finish the planned sets inside the range after an increase. Pair that with how often they earn an increase, override a target, or have to enter extra data. A system that always holds the load could look excellent on completion alone.

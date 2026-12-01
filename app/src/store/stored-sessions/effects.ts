@@ -44,10 +44,16 @@ import { missingStubs } from '@/models/exercise-resolver';
 import { readHiddenBuiltInIds } from '@/services/hidden-built-in-exercises';
 
 function watchedBaselines(state: RootState): string[] {
-  return [...new Set([
-    ...Object.values(state.program.savedPrograms).flatMap(program => program.sessions.flatMap(routine => adaptiveBaselineIds(routine.exercises))),
-    ...Object.values(state.storedSessions.sessions).flatMap(session => adaptiveBaselineIds(session.blueprint.exercises)),
-  ])].sort();
+  return [
+    ...new Set([
+      ...Object.values(state.program.savedPrograms).flatMap((program) =>
+        program.sessions.flatMap((routine) => adaptiveBaselineIds(routine.exercises)),
+      ),
+      ...Object.values(state.storedSessions.sessions).flatMap((session) =>
+        adaptiveBaselineIds(session.blueprint.exercises),
+      ),
+    ]),
+  ].sort();
 }
 
 const refreshAdaptiveHistory = createAction('storedSessions/refreshAdaptiveHistory');
@@ -61,9 +67,12 @@ export function applyStoredSessionsEffects(addEffect: AddEffectFn) {
       dispatch(fetchUpcomingSessions());
     }
   });
-  addEffect(undefined, (_, { stateBeforeReduce, stateAfterReduce, dispatch }) => {
-    if (!stateAfterReduce.storedSessions.isHydrated ||
-        stateBeforeReduce.program.savedPrograms === stateAfterReduce.program.savedPrograms) return;
+  addEffect(undefined, (action, { stateBeforeReduce, stateAfterReduce, dispatch }) => {
+    if (
+      !unsubscribe ||
+      (!openSession.match(action) && stateBeforeReduce.program.savedPrograms === stateAfterReduce.program.savedPrograms)
+    )
+      return;
     if (JSON.stringify(watchedBaselines(stateBeforeReduce)) !== JSON.stringify(watchedBaselines(stateAfterReduce))) {
       dispatch(refreshAdaptiveHistory());
     }
@@ -84,10 +93,7 @@ export function applyStoredSessionsEffects(addEffect: AddEffectFn) {
       await logger.time('initializeStoredSessions', async () => {
         unsubscribe?.();
         unsubscribe = workoutRepository.subscribeFinishedHistory(() => dispatch(refreshAdaptiveHistory()));
-        const [active, latest] = await Promise.all([
-          workoutRepository.active(),
-          workoutRepository.latestPerLineage(),
-        ]);
+        const [active, latest] = await Promise.all([workoutRepository.active(), workoutRepository.latestPerLineage()]);
         dispatch(setActiveSession(active));
         dispatch(setAdaptiveHistory(await workoutRepository.adaptiveHistory(watchedBaselines(getState()))));
         dispatch(setLatestExercises(latest));

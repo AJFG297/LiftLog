@@ -308,14 +308,16 @@ it('stages the volume review in the routine draft, discards on exit, and only sa
   expect(saved()).toBe(exercise);
   const accepted = editor();
   fireEvent.click(accepted.getByTestId('routine-save'));
-  expect(saved()).toMatchObject({
+  const reduced = saved();
+  expect(reduced).toMatchObject({
     plannedSets: exercise.plannedSets.slice(0, 2),
     adaptiveProgression: {
       startingWeight: edit.load,
       slotId: edit.slotId,
-      baselineId: expect.not.stringMatching(/^baseline$/),
     },
   });
+  if (!(reduced instanceof WeightedExerciseBlueprint)) throw new Error('Expected a saved bench prescription');
+  expect(reduced.adaptiveProgression?.baselineId).not.toBe(edit.baselineId);
   accepted.unmount();
   expect(editor().getByTestId('routine-save')).toHaveProperty('disabled', true);
 });

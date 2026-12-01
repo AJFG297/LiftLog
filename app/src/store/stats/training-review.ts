@@ -78,7 +78,6 @@ export interface ReviewedLift {
   after: number[];
   beforeDate: LocalDate;
   afterDate: LocalDate;
-  load: Weight;
   target: RepsTarget;
 }
 
@@ -143,7 +142,6 @@ export function trainingReview(
         after: b.reps,
         beforeDate: older.date,
         afterDate: newer.date,
-        load: assignment.weight,
         target: assignment.reps,
       });
     }

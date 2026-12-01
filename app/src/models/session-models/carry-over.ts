@@ -25,7 +25,11 @@ export type LatestByLineage = Readonly<Record<ProgressionKey, RecordedExercise |
 export type AdaptiveHistory = Record<string, { workoutId: string; exercise: RecordedWeightedExercise }[]>;
 
 export function adaptiveBaselineIds(exercises: readonly ExerciseBlueprint[]): string[] {
-  return exercises.flatMap(exercise => exercise instanceof WeightedExerciseBlueprint && exercise.adaptiveProgression ? [exercise.adaptiveProgression.baselineId] : []);
+  return exercises.flatMap((exercise) =>
+    exercise instanceof WeightedExerciseBlueprint && exercise.adaptiveProgression
+      ? [exercise.adaptiveProgression.baselineId]
+      : [],
+  );
 }
 
 export interface CarryOver extends CarryOverOptions {

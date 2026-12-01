@@ -1,3 +1,4 @@
+import { adaptiveBaselineIds } from '@/models/session-models/carry-over';
 import { LocalDate, OffsetDateTime } from '@js-joda/core';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import { openDatabaseAsync } from 'expo-sqlite';
@@ -40,9 +41,10 @@ it('keeps the routine preview, rep progress and saved workout consistent through
     [bench.with({ adaptiveProgression: createAdaptiveProgression(kg(40), kg(2.5)) })],
     '',
   );
+  const baselines = adaptiveBaselineIds([...heavy.exercises, ...light.exercises]);
   const start = LocalDate.of(2026, 8, 1);
   const serviceForHistory = async () => {
-    const adaptiveHistory = await repository.adaptiveHistory();
+    const adaptiveHistory = await repository.adaptiveHistory(baselines);
     const state = {
       settings: { useImperialUnits: false },
       storedSessions: { ...storedSessionsReducer(undefined, { type: 'init' }), adaptiveHistory },
@@ -74,7 +76,8 @@ it('keeps the routine preview, rep progress and saved workout consistent through
   const active = service.hydrateSessionFromBlueprint(heavy, {});
   const rotation = [heavy, light];
   const scheduled = await service.getUpcomingSessions(rotation, {}).next();
-  expect(scheduled.value?.blueprint).toBe(light);
+  if (scheduled.done) throw new Error('Expected the next routine in the rotation');
+  expect(scheduled.value.blueprint).toBe(light);
   const completedRoutine = findRoutine(rotation, earned.blueprint)!;
   const summaryPreview = service.hydrateSessionFromBlueprint(completedRoutine, {});
   const slot = bench.adaptiveProgression!.slotId;
@@ -89,7 +92,7 @@ it('keeps the routine preview, rep progress and saved workout consistent through
   await repository.put(earned.withExercise(0, firstLift(earned).withRepCount(2, 10, time)));
   const reopened = await new WorkoutRepository(db).active();
   expect(todaysTarget(firstLift(reopened!), undefined)).toEqual(issued);
-  const updatedHistory = await repository.adaptiveHistory();
+  const updatedHistory = await repository.adaptiveHistory(baselines);
   const corrected = nextTimeOf([heavy], bench.movementKey(), {}, 'kilograms', { adaptiveHistory: updatedHistory });
   expect(corrected?.target.weight).toEqual(kg(60));
 });

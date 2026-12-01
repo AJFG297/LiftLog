@@ -93,7 +93,10 @@ describe('the next session', () => {
       settings: { useImperialUnits: false, scaleWarmupsWithWorkingWeight },
       storedSessions: { sessions: {} },
     } as unknown as RootState;
-    return new SessionService({ latestPlanned: () => Promise.resolve(undefined) }, () => state);
+    return new SessionService(
+      { latestPlanned: () => Promise.resolve(undefined), adaptiveHistory: async () => ({}) },
+      () => state,
+    );
   }
 
   function nextAfter(last: RecordedWeightedExercise, scaleWarmupsWithWorkingWeight = false) {

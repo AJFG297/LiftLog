@@ -163,7 +163,10 @@ matching exercise, the form can suggest its best set’s load. Correct it before
 **Apply adaptive training**. In the routine editor, **Save** commits the draft.
 
 Adaptive training applies to straight sets with one shared full-rep target or range.
-Optional reps in reserve add an effort goal. With that goal, log RPE on each working set.
+An optional reps-in-reserve goal makes effort part of the decision. Choosing a goal shows
+the RPE control for this exercise, even if general RPE logging is off. RPE 8 records two
+reps in reserve. Marking a working set as failure during the workout records zero reserve
+once you log it. For a set already prescribed to failure, log how hard it actually felt.
 Today keeps the assigned target visible even if you lift a different weight. Changing the
 starting load, effort goal or planned sets in the routine starts a new baseline. Editing
 only the increase keeps the existing baseline.

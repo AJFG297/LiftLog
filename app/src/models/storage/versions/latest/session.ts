@@ -49,6 +49,8 @@ export interface AdaptiveAssignmentJSON {
   weight: WeightJSON;
   reps: RepsTargetJSON;
   plannedSetIds: string[];
+  /** Opening working slots, before the lifter could mark any as taken to failure. */
+  plannedWorkingSetIds?: string[] | undefined;
   targetRir?: number | undefined;
   sourceWorkoutId?: string | undefined;
   reason:

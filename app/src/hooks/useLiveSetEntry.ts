@@ -339,7 +339,7 @@ export function useLiveSetEntry(session: Session, updateSession: UpdateSession, 
               plates: availablePlates[unit],
             })
           : undefined
-        : logRpe && editing.position.list === 'working'
+        : (logRpe || exercise?.adaptiveAssignment?.targetRir !== undefined) && editing.position.list === 'working'
           ? { kind: 'rpe', value: editedRow?.slot.rpe, onChange: setRpe }
           : undefined;
     return {

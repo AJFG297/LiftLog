@@ -5,7 +5,7 @@ import { Weight } from '@/models/weight';
 import type { RecordedWeightedExerciseJSON } from '@/models/storage/versions/latest';
 import { makeSession } from './__test__/helpers';
 import { RecordedWeightedExercise } from './recorded-weighted-exercise';
-import { withAddedSet, withSetKind, withSetRemoved, withSetRestored } from './set-entry';
+import { withAddedSet, withSetKind, withSetRemoved, withSetRestored, withSetLogged, withSetToggled } from './set-entry';
 import {
   adaptiveEligible,
   copyAdaptiveBlueprint,
@@ -139,8 +139,43 @@ describe('adaptive prescriptions', () => {
     expect(reason(done.withAllSets((s) => s.with({ rpe: 9.5 })))).toBe('effortLow');
     const failurePlan = effortPlan.with({ plannedSets: plan.plannedSets.map((s) => ({ ...s, kind: 'failure' })) });
     const failure = log(open([], failurePlan), 12, 12, 12);
-    expect(reason(failure, failurePlan)).toBe('effortLow');
-    expect(reason(failure.withRpe(0, 8), failurePlan)).toBe('effortConflict');
+    expect(reason(failure, failurePlan)).toBe('effortMissing');
+    expect(
+      reason(
+        failure.withAllSets((s) => s.with({ rpe: 9 })),
+        failurePlan,
+      ),
+    ).toBe('increase');
+
+    const prepared = { exercise: open([], effortPlan).withRpe(1, 9).withRpe(2, 9), drafts: {} };
+    const marked = withSetKind(prepared, first, 'failure');
+    expect(reason(marked.exercise)).toBe('starting');
+    const logged = log(withSetLogged(marked, first, at).exercise, 12, 12, 12);
+    const restored = RecordedWeightedExercise.fromJSON(logged.toJSON());
+    expect(restored.equals(logged)).toBe(true);
+    expect(reason(restored)).toBe('effortLow');
+    const legacy = restored.toJSON();
+    delete legacy.adaptiveAssignment!.plannedWorkingSetIds;
+    expect(reason(RecordedWeightedExercise.fromJSON(legacy))).toBe('effortMissing');
+    const zeroGoal = effortPlan.with({ adaptiveProgression: { ...effortPlan.adaptiveProgression!, targetRir: 0 } });
+    const completed = log(open([], zeroGoal), 12, 12, 12).withRpe(1, 8).withRpe(2, 9);
+    const markedAfterLogging = withSetKind({ exercise: completed, drafts: {} }, first, 'failure');
+    expect(reason(markedAfterLogging.exercise, zeroGoal)).toBe('increase');
+    const rated = restored.withRpe(0, 8);
+    expect(rated.getSet(0).loggedRpe).toBe(8);
+    expect(reason(rated)).toBe('effortConflict');
+    expect(reason(rated.withRpe(0, 10))).toBe('effortLow');
+    const working = withSetKind({ exercise: rated, drafts: {} }, first, 'working');
+    expect(reason(working.exercise)).toBe('increase');
+    expect(reason(working.exercise.withRpe(0, undefined))).toBe('effortMissing');
+    expect(reason(withSetToggled({ exercise: restored, drafts: {} }, first, at).exercise)).toBe('partial');
+    for (const kind of ['warmup', 'drop', 'myo'] as const) {
+      const auxiliary = withSetKind(working, first, kind);
+      const added = withAddedSet(auxiliary, 'kilograms');
+      expect(
+        reason(withSetLogged(added, { list: 'working', index: added.exercise.potentialSets.length - 1 }, at).exercise),
+      ).toBe('partial');
+    }
   });
 
   it('uses two consecutive comparable misses, ignoring skipped lifts, and holds the assigned load', () => {
@@ -174,6 +209,34 @@ describe('adaptive prescriptions', () => {
     }
     expect(next(kg(2.5)).adaptiveAssignment).toMatchObject({ reason: 'smallerIncrease', weight: kg(72.5) });
     expect(next().adaptiveAssignment).toMatchObject({ reason: 'increase', weight: kg(75) });
+  });
+
+  it('checks both entry units, stored inputs and the sum before consulting equipment', () => {
+    const config = plan.adaptiveProgression!;
+    for (const load of [kg(0), kg(-1), kg(NaN), kg(Infinity), kg(10000), kg(1.001), Weight.NIL]) {
+      for (const field of ['increment', 'startingWeight']) {
+        const bad = plan.with({ adaptiveProgression: { ...config, [field]: load } });
+        expect(openAdaptiveExercise(bad, [], 'kilograms')).toBeUndefined();
+      }
+    }
+    const limit = plan.with({ adaptiveProgression: { ...config, startingWeight: kg(9999.98), increment: kg(0.01) } });
+    const first = log(open([], limit), 12, 12, 12);
+    const last = open([first], limit);
+    expect(last.adaptiveAssignment?.weight).toEqual(kg(9999.99));
+    const hold = openAdaptiveExercise(limit, [log(last, 12, 12, 12)], 'kilograms', {
+      canLoad: () => {
+        throw new Error('Unloggable load reached plate calculation');
+      },
+    });
+    expect(hold?.adaptiveAssignment).toMatchObject({ weight: kg(9999.99), reason: 'equipmentLimit' });
+    expect(openAdaptiveExercise(limit, [], 'pounds')).toBeUndefined();
+    const corrupt = first.with({ adaptiveAssignment: { ...first.adaptiveAssignment!, weight: kg(1e20) } });
+    expect(open([corrupt], limit).adaptiveAssignment?.reason).toBe('starting');
+    const imperial = openAdaptiveExercise(plan, [], 'pounds')!;
+    expect(imperial.getSet(0).weight).toEqual(new Weight(132.28, 'pounds'));
+    expect(openAdaptiveExercise(plan, [log(imperial, 12, 12, 12)], 'pounds')?.getSet(0).weight).toEqual(
+      new Weight(137.79, 'pounds'),
+    );
   });
 
   it('leaves legacy and ineligible prescriptions on their existing path', () => {

@@ -94,6 +94,8 @@ function assignmentsEqual(a: AdaptiveAssignment | undefined, b: AdaptiveAssignme
     equal(a.appliedIncrement, b.appliedIncrement) &&
     a.plannedSetIds.length === b.plannedSetIds.length &&
     a.plannedSetIds.every((id, i) => id === b.plannedSetIds[i]) &&
+    a.plannedWorkingSetIds?.length === b.plannedWorkingSetIds?.length &&
+    (a.plannedWorkingSetIds?.every((id, i) => id === b.plannedWorkingSetIds?.[i]) ?? true) &&
     a.previousReps.length === b.previousReps.length &&
     a.previousReps.every((reps, i) => reps === b.previousReps[i])
   );
@@ -874,7 +876,7 @@ export class PotentialSet {
       'rpe' in other ? other.rpe : this.rpe,
       other.kind ?? this.kind,
       'partialReps' in other ? other.partialReps : this.partialReps,
-      other.kind && other.kind !== this.kind
+      other.kind && other.kind !== this.kind && !continuesProgression(this.kind, other.kind)
         ? undefined
         : 'plannedSetId' in other
           ? other.plannedSetId

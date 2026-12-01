@@ -107,15 +107,29 @@ describe('WorkoutRepository', () => {
         .with({ id: 'adaptive-' + i })
         .withExercise(0, exercise.withRepCount(0, 10, time));
     });
+    const ignored = workouts.map((workout, index) => {
+      const time = OffsetDateTime.parse('2026-06-01T10:00:00Z').plusDays(index);
+      const extrasOnly = exercise.withRepCount(0, 10, time).withSet(0, (set) => set.with({ plannedSetId: undefined }));
+      return workout.with({ id: 'extra-' + index }).withExercise(0, extrasOnly);
+    });
+    // The first workout finishes days after its adaptive set, so its completion sorts ahead of the others.
+    workouts[0] = workouts[0]!.withAddedExercise(
+      makeRecordedExercise(makeWeightedBlueprint(), [5], new Weight(20, 'kilograms'), () =>
+        OffsetDateTime.parse('2026-05-01T10:00:00Z'),
+      ),
+    );
+    await repository.putMany(ignored);
     await repository.putMany(workouts);
     await repository.setActive(workouts[13]);
-    const history = await repository.adaptiveHistory();
-    expect(history['baseline']?.map((row) => row.workoutId)).toEqual(
-      workouts
-        .slice(1, 13)
+    const history = await repository.adaptiveHistory(['baseline']);
+    expect(history['baseline']?.map((row) => row.workoutId)).toEqual([
+      workouts[0].id,
+      ...workouts
+        .slice(2, 13)
         .reverse()
         .map((w) => w.id),
-    );
+    ]);
+    expect(await repository.adaptiveHistory(['obsolete'])).toEqual({});
     expect(history['baseline']?.[0]?.exercise.getSet(0).plannedSetId).toBe(
       exercise.adaptiveAssignment!.plannedSetIds[0],
     );

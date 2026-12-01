@@ -409,21 +409,11 @@ export class WorkoutRepository {
     });
   }
 
-  /** Twelve most recent attempts per baseline. Both the baseline walk and the per-baseline limit seek the partial index. */
-  adaptiveHistory(baselineIds?: readonly string[]): Promise<AdaptiveHistory> {
+  /** Newest twelve attempted prescriptions for each requested baseline, ordered by finished workout time. */
+  adaptiveHistory(baselineIds: readonly string[]): Promise<AdaptiveHistory> {
     return this.inOrder(async () => {
-      const baselines = baselineIds ? [...new Set(baselineIds)].map(id => ({id})) : await Promise.resolve(
-        this.db.all<{ id: string }>(sql`
-        with recursive ids(id) as (
-          select min(adaptive_baseline) from workout_exercise where adaptive_baseline is not null
-          union all
-          select (select min(adaptive_baseline) from workout_exercise where adaptive_baseline > ids.id)
-          from ids where id is not null
-        ) select id from ids where id is not null
-      `),
-      );
       const groups = await Promise.all(
-        baselines.map(async ({ id }) => ({
+        [...new Set(baselineIds)].map(async (id) => ({
           id,
           refs: await Promise.resolve(
             this.db.all<ExerciseRef>(sql`

@@ -35,7 +35,7 @@ export function TrainingReviewCard({
   const programId = useAppSelector((x) => x.program.activePlanId);
   const draft = useRoutineDraft({ programId, sessionIndex: lift.sessionIndex });
   const [recovery, setRecovery] = useState<'ready' | 'more'>();
-  const load = formatWeight(lift.load.convertTo(unit).value.decimalPlaces(2));
+  const load = formatWeight(lift.edit.load.convertTo(unit).value.decimalPlaces(2));
   const offer = (choice: typeof recovery) => setRecovery(recovery === choice ? undefined : choice);
   return (
     <Card style={{ gap: spacing[2] }}>

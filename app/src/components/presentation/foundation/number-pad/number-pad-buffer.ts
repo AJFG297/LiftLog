@@ -1,3 +1,4 @@
+import { MAX_WHOLE_DIGITS, MAX_DECIMAL_DIGITS } from '@/models/number-entry';
 import BigNumber from 'bignumber.js';
 
 export type Digit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
@@ -24,9 +25,6 @@ export type NumberPadAction =
   | { type: 'backspace' }
   | { type: 'step'; direction: 'up' | 'down' }
   | { type: 'reset'; field: NumberPadField };
-
-const MAX_WHOLE_DIGITS = 4;
-const MAX_DECIMAL_DIGITS = 2;
 
 export function openNumberPad(field: NumberPadField): NumberPadBuffer {
   return {

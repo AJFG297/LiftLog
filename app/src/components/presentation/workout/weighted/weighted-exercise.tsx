@@ -44,7 +44,8 @@ export default function WeightedExercise(props: WeightedExerciseProps) {
       resetSetTimer();
     }
   };
-  const canEditRpe = props.rpeEnabled && !props.isReadonly;
+  const canEditRpe =
+    !props.isReadonly && (props.rpeEnabled || recordedExercise.adaptiveAssignment?.targetRir !== undefined);
   // A read-only view shows only what was logged; the live workout also shows an RPE picked ahead of the set.
   const rpeFor = (index: number) =>
     props.isReadonly ? recordedExercise.getSet(index).loggedRpe : recordedExercise.getSet(index).rpe;

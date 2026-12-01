@@ -2,7 +2,7 @@ import { SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-
 import { findRoutineIndex, liveRoutineIdsOf } from '@/models/routine-identity';
 import { WeightUnit } from '@/models/weight';
 import { Session } from '@/models/session-models';
-import type { CarryOverOptions, LatestByLineage } from '@/models/session-models/carry-over';
+import { adaptiveBaselineIds, type CarryOverOptions, type LatestByLineage } from '@/models/session-models/carry-over';
 import { nextSessionExercises } from '@/models/session-models/next-exercise';
 import { repeatBlueprint } from '@/models/workout-detail';
 import type { WorkoutRepository } from '@/services/workout-repository';
@@ -12,7 +12,7 @@ import { uuid } from '@/utils/uuid';
 import { LocalDate } from '@js-joda/core';
 
 /** What {@link SessionService} reads of the workout tables: where the plan is up to. */
-export type PlanPositionSource = Pick<WorkoutRepository, 'latestPlanned'>;
+export type PlanPositionSource = Pick<WorkoutRepository, 'latestPlanned' | 'adaptiveHistory'>;
 
 export class SessionService {
   constructor(
@@ -72,8 +72,13 @@ export class SessionService {
    * opened on the latest numbers in the store's carry-over cache and progression exactly as starting it as
    * a routine would, not on that day's weights. Nothing is logged. The bodyweight is the workout's own.
    */
-  public repeatSession(session: Session): Session {
-    return this.createNewSession(repeatBlueprint(session), selectLatestExercises(this.getState())).with({
+  public async repeatSession(session: Session): Promise<Session> {
+    const blueprint = repeatBlueprint(session);
+    const ids = adaptiveBaselineIds(blueprint.exercises);
+    const history = ids.length ? await this.workoutRepository.adaptiveHistory(ids) : undefined;
+    const state = this.getState();
+    const options = history ? { ...selectAdaptiveOptions(state), adaptiveHistory: history } : undefined;
+    return this.createNewSession(blueprint, selectLatestExercises(state), options).with({
       bodyweight: session.bodyweight,
     });
   }

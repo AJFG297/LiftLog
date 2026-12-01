@@ -56,7 +56,6 @@ const lift: ReviewedLift = {
   after: [10, 9, 6],
   beforeDate: LocalDate.parse('2026-03-01'),
   afterDate: LocalDate.parse('2026-03-04'),
-  load,
   target: { min: 8, max: 12 },
 };
 function open() {

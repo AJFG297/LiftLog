@@ -775,7 +775,7 @@ describe('every entry path opens what the routine path opens', () => {
     const past = (await app.workoutRepository.get('sep-14'))!;
     const latest = selectLatestExercises(app.getState());
 
-    const again = serviceOf(app).repeatSession(past);
+    const again = await serviceOf(app).repeatSession(past);
     const routine = serviceOf(app).hydrateSessionFromBlueprint(repeatBlueprint(past), latest);
 
     expect(weightsOf(again)).toEqual([
@@ -1148,7 +1148,9 @@ describe('adaptive workouts through SQLite', () => {
       reason: 'increase',
       weight: new Weight(65, 'kilograms'),
     });
-    expect(weighted(service.repeatSession(finished)).adaptiveAssignment).toEqual(weighted(start()).adaptiveAssignment);
+    expect(weighted(await service.repeatSession(finished)).adaptiveAssignment).toEqual(
+      weighted(start()).adaptiveAssignment,
+    );
     app.store.dispatch(setBuiltInExercises({ Lunge: { ...stubDescriptor('Lunge'), equipment: 'barbell' } }));
     app.store.dispatch(setAvailablePlates({ kilograms: [10], pounds: [10] }));
     expect(weighted(start()).adaptiveAssignment).toMatchObject({

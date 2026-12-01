@@ -1,7 +1,7 @@
 import { useProgressHistory } from '@/hooks/useProgressHistory';
 import { comparableAttempts } from '@/store/stats/progress-history';
 import { qualifyingAdaptiveReps, sameAdaptivePrescription } from '@/models/session-models/adaptive-progression';
-import { targetLabel, targetReasonText } from '@/components/presentation/live-workout/target-text';
+import { AdaptiveSummaryCard } from '@/components/presentation/summary/adaptive-summary-card';
 import { RecordedWeightedExercise } from '@/models/session-models';
 import FullHeightScrollView from '@/components/layout/full-height-scroll-view';
 import { ActionButton } from '@/components/presentation/foundation/action-button';
@@ -296,42 +296,19 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
       <StatCards session={session} usual={usual} previous={previous} records={records} unit={unit} t={t} />
 
       {adaptiveRows.map(({ exercise, issued, currentReps, previousReps, target, actual }) => (
-        <Card key={issued.slotId} testID="adaptive-summary" style={{ gap: spacing[1] }}>
-          <SectionTitle>{exercise.blueprint.name}</SectionTitle>
-          <SurfaceText font="text-sm">
-            {t('adaptive.issued.body', {
-              weight: issued.weight.convertTo(unit).shortLocaleFormat(2),
-              reps: formatRepsTarget(issued.reps),
-              count: issued.plannedSetIds.length,
-            })}
-          </SurfaceText>
-          {actual.length ? (
-            <SurfaceText font="text-sm">{t('adaptive.logged.body', { reps: actual.join(' / ') })}</SurfaceText>
-          ) : null}
-          {currentReps !== undefined && previousReps !== undefined ? (
-            <SurfaceText font="text-base" weight="600">
-              {t('adaptive.comparison.body', {
-                routine: routineName,
-                previous: previousReps,
-                current: currentReps,
-                weight: issued.weight.convertTo(unit).shortLocaleFormat(2),
-              })}
-            </SurfaceText>
-          ) : currentReps !== undefined && issued.sourceWorkoutId && !issued.appliedIncrement ? (
-            <OlderComparison session={session} exercise={exercise} unit={unit} />
-          ) : null}
-          {target ? (
-            <>
-              <SurfaceText font="text-base" weight="600">
-                {t('adaptive.next.body', {
-                  routine: routine?.name ?? routineName,
-                  target: targetLabel(t, target, false, unit),
-                })}
-              </SurfaceText>
-              <SurfaceText font="text-sm">{targetReasonText(t, target.reason, 'short')}</SurfaceText>
-            </>
-          ) : null}
-        </Card>
+        <AdaptiveSummaryCard
+          key={issued.slotId}
+          exerciseName={exercise.blueprint.name}
+          routineName={routineName}
+          nextRoutineName={routine?.name ?? routineName}
+          issued={issued}
+          currentReps={currentReps}
+          previousReps={previousReps}
+          target={target}
+          actual={actual}
+          unit={unit}
+          olderComparison={<OlderComparison session={session} exercise={exercise} unit={unit} />}
+        />
       ))}
       {records.length ? (
         <Card style={{ gap: spacing[3] }}>

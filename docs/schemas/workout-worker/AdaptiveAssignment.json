@@ -20,6 +20,13 @@
         "type": "string"
       }
     },
+    "plannedWorkingSetIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Opening working slots, before the lifter could mark any as taken to failure."
+    },
     "targetRir": {
       "type": "number"
     },

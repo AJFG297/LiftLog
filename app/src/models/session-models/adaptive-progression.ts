@@ -7,6 +7,7 @@ import {
 } from '@/models/blueprint-models';
 import { type AdaptiveAssignment, PotentialSet, RecordedWeightedExercise } from './recorded-weighted-exercise';
 import { Weight, type WeightUnit } from '@/models/weight';
+import { isPositiveEntry, MAX_DECIMAL_DIGITS } from '@/models/number-entry';
 import { uuid } from '@/utils/uuid';
 
 export type { AdaptiveAssignment } from './recorded-weighted-exercise';
@@ -107,7 +108,7 @@ function observe(exercise: RecordedWeightedExercise, assignment: AdaptiveAssignm
     if (!sameLoad(slot.weight, assignment.weight)) differentLoad = true;
     if (assignment.targetRir === undefined) continue;
     const rpe = slot.loggedRpe;
-    const failure = slot.kind === 'failure';
+    const failure = slot.kind === 'failure' && assignment.plannedWorkingSetIds?.includes(slot.plannedSetId);
     if (failure && rpe !== undefined && rpe !== 10) effortConflict = true;
     const rir = failure ? 0 : rpe === undefined ? undefined : 10 - rpe;
     if (rir === undefined) effortMissing = true;
@@ -150,16 +151,27 @@ function usableIncrement(step: Weight, quantum: Weight): boolean {
 }
 
 function positiveLoad(weight: Weight): boolean {
-  return weight.unit !== 'nil' && weight.value.isFinite() && weight.value.gt(0);
+  return (weight.unit === 'kilograms' || weight.unit === 'pounds') && isPositiveEntry(weight.value);
+}
+
+function entryIn(weight: Weight, unit: WeightUnit): Weight {
+  const converted = weight.convertTo(unit);
+  return converted === weight ? weight : converted.with({ value: converted.value.decimalPlaces(MAX_DECIMAL_DIGITS) });
+}
+
+export function validAdaptiveLoad(weight: Weight, unit: WeightUnit): boolean {
+  return positiveLoad(weight) && positiveLoad(entryIn(weight, unit));
 }
 
 function nextDecision(
   attempts: Attempt[],
   increment: Weight,
   equipment: AdaptiveEquipment,
+  unit: WeightUnit,
 ): {
   reason: AdaptiveAssignment['reason'];
   appliedIncrement?: Weight;
+  weight?: Weight;
 } {
   const [last, before] = attempts;
   if (!last) return { reason: 'starting' };
@@ -201,10 +213,16 @@ function nextDecision(
     recentJumps.length === 2 &&
     recentJumps.every((a) => a.belowFloor);
   const step = smaller ? quantum : increment;
-  const proposed = last.assignment.weight.plus(step);
+  const base = entryIn(last.assignment.weight, step.unit);
+  const proposed = base.plus(step);
+  if (
+    !validAdaptiveLoad(proposed, unit) ||
+    !entryIn(proposed, unit).isGreaterThan(entryIn(last.assignment.weight, unit))
+  )
+    return { reason: 'equipmentLimit' };
   if ((maximum && proposed.isGreaterThan(maximum)) || (canLoad && !canLoad(proposed)))
     return { reason: 'equipmentLimit' };
-  return { reason: smaller ? 'smallerIncrease' : 'increase', appliedIncrement: step };
+  return { reason: smaller ? 'smallerIncrease' : 'increase', weight: proposed, appliedIncrement: step };
 }
 
 /** History and optional workout IDs are aligned and in descending workout order. */
@@ -219,8 +237,8 @@ export function openAdaptiveExercise(
   if (
     !config ||
     !adaptiveEligible(blueprint) ||
-    !positiveLoad(config.startingWeight) ||
-    !positiveLoad(config.increment) ||
+    !validAdaptiveLoad(config.startingWeight, unit) ||
+    !validAdaptiveLoad(config.increment, unit) ||
     !config.slotId ||
     !config.baselineId ||
     (config.targetRir !== undefined &&
@@ -233,6 +251,7 @@ export function openAdaptiveExercise(
     const assignment = ex.adaptiveAssignment;
     if (
       !assignment ||
+      !validAdaptiveLoad(assignment.weight, unit) ||
       assignment.slotId !== config.slotId ||
       assignment.baselineId !== config.baselineId ||
       assignment.plannedSetIds.length !== blueprint.plannedSets.length ||
@@ -244,9 +263,9 @@ export function openAdaptiveExercise(
     return result.attempted ? [{ ...result, sourceWorkoutId: sourceWorkoutIds[index] }] : [];
   });
   const last = attempts[0];
-  const decision = nextDecision(attempts, config.increment, equipment);
+  const decision = nextDecision(attempts, config.increment, equipment, unit);
   const priorWeight = last?.assignment.weight ?? config.startingWeight;
-  const weight = decision.appliedIncrement ? priorWeight.plus(decision.appliedIncrement) : priorWeight;
+  const weight = decision.weight ?? priorWeight;
   const plannedSetIds = blueprint.plannedSets.map((_, i) => config.baselineId + '/' + i);
   const adaptiveAssignment: AdaptiveAssignment = {
     ...decision,
@@ -255,6 +274,7 @@ export function openAdaptiveExercise(
     targetRir: config.targetRir,
     reps,
     plannedSetIds,
+    plannedWorkingSetIds: plannedSetIds.filter((_, i) => blueprint.plannedSets[i]!.kind === 'working'),
     weight,
     sourceWorkoutId: last?.sourceWorkoutId,
     previousReps: last?.reps ?? [],
@@ -265,7 +285,7 @@ export function openAdaptiveExercise(
     blueprint,
     blueprint.plannedSets.map((set, index) =>
       PotentialSet.of({
-        weight: weight.convertTo(unit),
+        weight: entryIn(weight, unit),
         target: set.reps,
         kind: set.kind,
         plannedSetId: plannedSetIds[index],

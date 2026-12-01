@@ -1,7 +1,7 @@
 import { OffsetDateTime } from '@js-joda/core';
 import { describe, expect, it } from 'vitest';
 import { ProgramBlueprint, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
-import { Session } from '@/models/session-models';
+import { RecordedWeightedExercise, Session } from '@/models/session-models';
 import { openAdaptiveExercise } from '@/models/session-models/adaptive-progression';
 import { buildProgressHistory } from './progress-history';
 import { previewVolumeEdit, trainingReview } from './training-review';
@@ -17,8 +17,14 @@ const lift = WeightedExerciseBlueprint.of({
 const routine = new SessionBlueprint('Press', [lift], '', undefined, 'routine');
 const program = new ProgramBlueprint('Program', [routine], day(3, 1));
 
-function workout(n: number, reps: number[], blueprint = lift, source = routine) {
-  const opening = openAdaptiveExercise(blueprint, [], 'kilograms')!;
+function workout(
+  n: number,
+  reps: number[],
+  blueprint = lift,
+  source = routine,
+  history: RecordedWeightedExercise[] = [],
+) {
+  const opening = openAdaptiveExercise(blueprint, history, 'kilograms')!;
   const at = OffsetDateTime.parse('2026-03-01T10:00:00Z').plusDays(n - 1);
   const recorded = reps.reduce((e, r, i) => e.withRepCount(i, r, at), opening);
   return new Session(String(n), source, [recorded], day(3, n), undefined, undefined);
@@ -61,9 +67,26 @@ describe('Training review in the active program', () => {
       trainingReview(program, buildProgressHistory([one, workout(2, [10, 9, 7])]).workouts, day(3, 2)).lifts,
     ).toEqual([]);
   });
+  it('starts the reduced-set baseline at the load of the two misses after progressing from 60 to 80 kg', () => {
+    const attempts: RecordedWeightedExercise[] = [];
+    const sessions: Session[] = [];
+    for (let n = 1; n <= 10; n++) {
+      const session = workout(n, n <= 8 ? [12, 12, 12] : [10, 8, 7], lift, routine, attempts);
+      sessions.push(session);
+      const exercise = session.recordedExercises[0];
+      if (!(exercise instanceof RecordedWeightedExercise)) throw new Error('Expected bench');
+      attempts.unshift(exercise);
+    }
+    const recommendation = review(sessions).lifts[0]!;
+    expect(recommendation.kind).toBe('miss');
+    const changed = previewVolumeEdit(routine, recommendation.edit);
+    expect(changed.exercises[0]).toMatchObject({
+      plannedSets: lift.plannedSets.slice(0, 2),
+      adaptiveProgression: { startingWeight: kg(80) },
+    });
+  });
   it('keeps assistance out of a manual program and never reapplies a preview', () => {
-    const progressed = lift.with({ adaptiveProgression: { ...config, startingWeight: kg(80) } });
-    const sessions = [workout(1, [10, 8, 7], progressed), workout(2, [10, 9, 7], progressed)];
+    const sessions = [workout(1, [10, 8, 7]), workout(2, [10, 9, 7])];
     expect(
       review(sessions, program.withSessions([routine.withExercise(0, lift.with({ adaptiveProgression: undefined }))])),
     ).toEqual({ enabled: false, lifts: [] });
@@ -71,7 +94,6 @@ describe('Training review in the active program', () => {
     const changed = previewVolumeEdit(routine, edit);
     expect(changed.exercises[0]).toMatchObject({
       plannedSets: lift.plannedSets.slice(0, 2),
-      adaptiveProgression: { startingWeight: kg(80) },
     });
     expect(lift.plannedSets).toHaveLength(3);
     expect(previewVolumeEdit(changed, edit)).toBe(changed);

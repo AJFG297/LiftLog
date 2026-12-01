@@ -83,9 +83,16 @@ export function toWorkoutRows(session: Session): WorkoutRows {
   session.recordedExercises.forEach((exercise, exercisePosition) => {
     const exerciseJson = json.recordedExercises[exercisePosition]!;
     const assignment = exerciseJson.type === 'RecordedWeightedExercise' ? exerciseJson.adaptiveAssignment : undefined;
-    const attempted = assignment && exerciseJson.type === 'RecordedWeightedExercise' && exerciseJson.potentialSets.some(set =>
-      set.set && set.plannedSetId && assignment.plannedSetIds.includes(set.plannedSetId) && (set.kind === 'working' || set.kind === 'failure')
-    );
+    const attempted =
+      assignment &&
+      exerciseJson.type === 'RecordedWeightedExercise' &&
+      exerciseJson.potentialSets.some(
+        (set) =>
+          set.set &&
+          set.plannedSetId &&
+          assignment.plannedSetIds.includes(set.plannedSetId) &&
+          (set.kind === 'working' || set.kind === 'failure'),
+      );
     exercises.push({
       workoutId,
       position: exercisePosition,

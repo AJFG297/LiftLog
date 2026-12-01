@@ -1,3 +1,4 @@
+import programReducer from '@/store/program';
 import { combineReducers } from '@reduxjs/toolkit';
 import { storedSessionsReducer } from '@/store/stored-sessions';
 import { settingsReducer } from '@/store/settings';
@@ -81,7 +82,7 @@ describe('stored-sessions effects', () => {
 
   function bed(options: { keyValueStore?: ReturnType<typeof makeKvStore>; state?: Partial<RootState> }) {
     const testBed = createAddEffectTestBed({
-      reducer: combineReducers({ storedSessions: storedSessionsReducer, settings: settingsReducer }),
+      reducer: combineReducers({ program: programReducer, storedSessions: storedSessionsReducer, settings: settingsReducer }),
       initialState: {
         settings: { isHydrated: true, preferredLanguage: 'en', exportToHealthAggregator: false },
         storedSessions: { isHydrated: true, sessions: {}, activeSessionId: undefined },
