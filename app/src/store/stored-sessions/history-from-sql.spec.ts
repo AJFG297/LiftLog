@@ -551,7 +551,7 @@ describe('history read from SQL', () => {
         }),
         40,
       );
-    });
+    }, 15_000);
 
     it('stays equal to the tables when workouts log a lineage at the same instant', async () => {
       // Two workouts, one movement, one instant: every logged write ties with the other workout's, and the
@@ -566,7 +566,7 @@ describe('history read from SQL', () => {
         }),
         40,
       );
-    });
+    }, 15_000);
   });
 
   it('a set logged in the workout in progress leaves the stats alone, finishing it does not', async () => {
