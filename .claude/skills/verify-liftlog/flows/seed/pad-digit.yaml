@@ -1,4 +1,4 @@
-appId: com.ajfg297.liftlog
+appId: com.ajfg297.forza
 ---
 # Taps DIGIT on the open number pad. The keys have no testIDs and their digits also appear in set
 # badges and weight cells, so each key is found as the nearest DIGIT left of its row's right-hand key.

@@ -85,7 +85,7 @@ function main() {
   const shortCommit = (build.gitCommitHash ?? args.buildId).slice(0, 8);
   const datePart = (build.createdAt ?? new Date().toISOString()).slice(0, 10);
   const releaseId = args.releaseId ?? `${datePart}-${shortCommit}`;
-  const apkFileName = `liftlog-preview-${shortCommit}.apk`;
+  const apkFileName = `forza-preview-${shortCommit}.apk`;
   const installUrl = `https://github.com/${args.repo}/releases/download/${args.tag}/${apkFileName}`;
 
   const manifest = {
@@ -106,7 +106,7 @@ function main() {
     return;
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'liftlog-preview-release-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'forza-preview-release-'));
   try {
     const apkPath = path.join(tmpDir, apkFileName);
     const manifestPath = path.join(tmpDir, 'android-preview-release.json');
@@ -131,7 +131,7 @@ function main() {
       `- Target runtime: \`${targetRuntimeVersion}\``,
       `- EAS build: \`${build.id}\``,
       '',
-      'Install the APK over the existing LiftLog app without uninstalling to keep your workouts.',
+      'Install the APK over the existing Forza app without uninstalling to keep your workouts.',
     ].join('\n');
 
     if (!releaseExists) {

@@ -30,7 +30,7 @@ function getFileName(coords: string, device: string) {
 }
 
 function getScreenshotUrl(coords: string) {
-  return `liftlog://screenshot-collection\?type=${coords}`;
+  return `forza://screenshot-collection\?type=${coords}`;
 }
 
 async function goToScreenshotUrlIos(coords: string, simulatorId: string) {

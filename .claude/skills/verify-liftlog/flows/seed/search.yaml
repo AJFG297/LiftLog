@@ -1,4 +1,4 @@
-appId: com.ajfg297.liftlog
+appId: com.ajfg297.forza
 ---
 # In the exercise picker: replace the search text with NAME. The clear button empties the field
 # wherever the cursor is; eraseText only deletes in front of it.

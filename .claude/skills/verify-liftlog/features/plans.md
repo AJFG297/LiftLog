@@ -11,13 +11,13 @@ and reopening the editor; the active plan's next workout appears on Home's Up ne
 - `plan-exercise-edit` adds an exercise and edits sets/reps (`fixed-increment` / `fixed-decrement`), superset.
 - `plan-progression` adds and orders progression rules and narrows their scope (see `docs/Progression.md`).
 - `plan-remove` removes a plan from the plan list's more-menu.
-- `plan-import` imports a `.liftlogplan` file (Routines tab's import action; see `docs/PlanFileFormat.md`).
+- `plan-import` imports a `.forzaplan` file (Routines tab's import action; see `docs/PlanFileFormat.md`).
 
 ## How to get to it (user POV)
 
 - Routines tab → `Add plan`.
 - Home (no plan workouts) → `Choose a routine`, or Home → Up next card → `Other`; both go to Routines.
-- Opening a `.liftlogplan` file or `liftlog://` link → import screen.
+- Opening a `.forzaplan` file or `forza://` link → import screen.
 
 ## Driving it with Maestro
 

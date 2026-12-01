@@ -10,16 +10,17 @@ export interface ImportFile {
 }
 
 /**
- * What an imported file holds. `legacySpreadsheet` is a spreadsheet LiftLog cannot open (.xls, Numbers,
+ * What an imported file holds. `legacySpreadsheet` is a spreadsheet Forza cannot open (.xls, Numbers,
  * OpenDocument), which the user can fix by saving it again as .xlsx or .csv.
  */
-export type ImportFileKind = 'liftlogplan' | 'xlsx' | 'csv' | 'legacySpreadsheet';
+export type ImportFileKind = 'plan' | 'xlsx' | 'csv' | 'legacySpreadsheet';
 
 export type SpreadsheetKind = Extract<ImportFileKind, 'xlsx' | 'csv'>;
 
 const KIND_BY_EXTENSION: Record<string, ImportFileKind> = {
-  liftlogplan: 'liftlogplan',
-  json: 'liftlogplan',
+  forzaplan: 'plan',
+  liftlogplan: 'plan',
+  json: 'plan',
   xlsx: 'xlsx',
   xlsm: 'xlsx',
   csv: 'csv',
@@ -58,7 +59,7 @@ export function fileBaseNameOf(name: string | undefined): string {
 }
 
 /**
- * Decides what a file holds from its extension, or, when there is no name or an extension LiftLog does
+ * Decides what a file holds from its extension, or, when there is no name or an extension Forza does
  * not know, from its first bytes. Anything unrecognised is treated as a plan file, so the plan parser
  * gives the familiar "not a valid workout plan" message.
  */
@@ -73,7 +74,7 @@ export function importFileKindOf(file: ImportFile): ImportFileKind {
   if (startsWith(file.bytes, OLE_MAGIC)) {
     return 'legacySpreadsheet';
   }
-  return 'liftlogplan';
+  return 'plan';
 }
 
 export type SheetReadResult =

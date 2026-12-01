@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Builds the `.liftlogplan` validator that ships inside the plan-builder skill.
+ * Builds the `.forzaplan` validator that ships inside the plan-builder skill.
  *
  * The skill is installed standalone - into `~/.claude` by the plugin, or into a
  * claude.ai container as an uploaded zip - so the validator cannot import from
@@ -84,7 +84,7 @@ import validate from './__validate-schema.js';
 
 const file = process.argv[2];
 if (!file) {
-  console.error('usage: node validate-plan.mjs <plan.liftlogplan>');
+  console.error('usage: node validate-plan.mjs <plan.forzaplan>');
   process.exit(2);
 }
 

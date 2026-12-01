@@ -1,9 +1,9 @@
 package expo.modules.workoutworker.utils
 
-import com.limajuice.liftlog.CurrentExerciseDetails
-import com.limajuice.liftlog.CurrentSetKind
-import com.limajuice.liftlog.PotentialSet
-import com.limajuice.liftlog.RecordedWeightedExercise
+import com.ajfg297.forza.workoutworker.CurrentExerciseDetails
+import com.ajfg297.forza.workoutworker.CurrentSetKind
+import com.ajfg297.forza.workoutworker.PotentialSet
+import com.ajfg297.forza.workoutworker.RecordedWeightedExercise
 
 /**
  * The weighted set the app says comes next. The app owns the ordering - warm-ups first, until the

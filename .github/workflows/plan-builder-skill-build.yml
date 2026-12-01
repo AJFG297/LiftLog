@@ -47,7 +47,7 @@ jobs:
 
       - name: Validate the published example plans
         run: |
-          for plan in plugins/liftlog-plan-builder/skills/create-liftlog-plan/examples/*.liftlogplan; do
+          for plan in plugins/liftlog-plan-builder/skills/create-liftlog-plan/examples/*.forzaplan; do
             node plugins/liftlog-plan-builder/skills/create-liftlog-plan/scripts/validate-plan.mjs "$plan"
           done
 

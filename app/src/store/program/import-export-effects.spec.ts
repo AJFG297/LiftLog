@@ -41,7 +41,7 @@ describe('importing a spreadsheet with no routine table', () => {
   it('offers nothing for a file that is not a plan at all', async () => {
     const testBed = makeTestBed();
 
-    await testBed.dispatchHandled(importPlanFromFile({ name: 'notes.liftlogplan', bytes: csv('hello') }));
+    await testBed.dispatchHandled(importPlanFromFile({ name: 'notes.forzaplan', bytes: csv('hello') }));
 
     expect(testBed.getDispatchedAction(showSnackbar).payload).toEqual({ text: 'plan.import.error.message' });
   });
@@ -102,7 +102,7 @@ describe('sharing from the import and export effects', () => {
 
     expect(exportBytes).toHaveBeenCalledOnce();
     const [name, bytes, mimeType] = exportBytes.mock.calls[0]!;
-    expect(name).toBe('Upper_Power.liftlogplan');
+    expect(name).toBe('Upper_Power.forzaplan');
     expect(mimeType).toBe('application/json');
     const parsed = parseProgramBlueprintFile(bytes);
     if (!parsed.ok) throw new Error(parsed.error);

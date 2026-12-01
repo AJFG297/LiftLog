@@ -1,8 +1,8 @@
 package expo.modules.workoutworker.handlers
 
 
-import com.limajuice.liftlog.WorkoutEndedEvent
-import com.limajuice.liftlog.WorkoutMessage
+import com.ajfg297.forza.workoutworker.WorkoutEndedEvent
+import com.ajfg297.forza.workoutworker.WorkoutMessage
 import expo.modules.workoutworker.utils.WorkoutNotificationManager
 
 
