@@ -3,18 +3,8 @@ import LimitedHtml from '@/components/presentation/foundation/limited-html';
 import { SettingsPage } from '@/components/layout/settings-page';
 import { SegmentedGroup, SegmentListFormElement } from '@/components/presentation/foundation/segmented-list';
 import { SegmentedListLink } from '@/components/presentation/foundation/segmented-list-link';
-import { useActionEffect } from '@/hooks/useActionEffect';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import {
-  addFollower,
-  clearFeedState,
-  putFollowedUser,
-  resetFeedAccount,
-  setFollowRequests,
-  setIdentity,
-  upsertFeedItems,
-} from '@/store/feed';
-import { beginFeedImport, exportData, importData } from '@/store/settings';
+import { exportData, importData } from '@/store/settings';
 import { setStatsIsDirty } from '@/store/stats';
 
 import { useTranslate } from '@tolgee/react';
@@ -22,14 +12,11 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { HealthExportSwitch, useCanExportHealth } from '@/components/smart/health-export-switch';
-import { RemoteData } from '@/models/remote';
-import { FeedBackupData } from '@/models/backup';
 
 export default function BackupAndRestorePage() {
   const { t } = useTranslate();
   const dispatch = useDispatch();
   const { push } = useRouter();
-  const [feedImportDialogOpen, setFeedImportDialogOpen] = useState(false);
   const [feedExportDialogOpen, setFeedExportDialogOpen] = useState(false);
   const canExportHealth = useCanExportHealth();
   return (
@@ -79,7 +66,6 @@ export default function BackupAndRestorePage() {
         </SegmentedGroup>
       ) : undefined}
 
-      <ImportFeedDialog open={feedImportDialogOpen} setOpen={setFeedImportDialogOpen} />
       <ExportFeedDialog open={feedExportDialogOpen} setOpen={setFeedExportDialogOpen} />
     </SettingsPage>
   );
@@ -88,53 +74,6 @@ export default function BackupAndRestorePage() {
 interface DialogProps {
   open: boolean;
   setOpen: (o: boolean) => void;
-}
-
-function ImportFeedDialog({ open, setOpen }: DialogProps) {
-  const { t } = useTranslate();
-  const { colors } = useAppTheme();
-  const dispatch = useDispatch();
-  const [importedFeedState, setImportedFeedState] = useState<FeedBackupData>();
-
-  const importFeedData = () => {
-    if (!importedFeedState) {
-      setOpen(false);
-      return;
-    }
-    dispatch(
-      resetFeedAccount({
-        fromUserAction: true,
-        createNewIdentity: false,
-      }),
-    );
-    dispatch(clearFeedState());
-    dispatch(setIdentity(RemoteData.success(importedFeedState.identity)));
-    dispatch(upsertFeedItems(importedFeedState.feedItems));
-    dispatch(setFollowRequests(importedFeedState.followRequests));
-    importedFeedState.followed.forEach((x) => dispatch(putFollowedUser(x)));
-    importedFeedState.followers.forEach((x) => dispatch(addFollower(x)));
-    setOpen(false);
-  };
-  useActionEffect(beginFeedImport, (action) => {
-    setImportedFeedState(action.payload);
-    setOpen(true);
-  });
-  return (
-    <ConfirmationDialog
-      headline={t('feed.import_data.confirm.title')}
-      textContent={
-        <LimitedHtml
-          value={t('feed.import_data.confirm.body')}
-          emStyles={{ color: colors.error, fontWeight: 'bold' }}
-        />
-      }
-      onOk={importFeedData}
-      okText={t('generic.import.button')}
-      onCancel={() => setOpen(false)}
-      cancelText={t('feed.dont_import.button')}
-      open={open}
-    />
-  );
 }
 
 function ExportFeedDialog({ open, setOpen }: DialogProps) {

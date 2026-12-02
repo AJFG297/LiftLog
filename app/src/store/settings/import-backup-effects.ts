@@ -1,7 +1,16 @@
 import { Logger } from '@/services/logger';
 import { showSnackbar } from '@/store/app';
 import { AddEffectFn } from '@/store/store';
-import { beginFeedImport, importData, importDataSql } from '@/store/settings';
+import {
+  beginFeedImport,
+  importData,
+  importDataFromBytes,
+  importDataSql,
+  setLastSeenWhatsNewId,
+  setWelcomeWizardCompleted,
+} from '@/store/settings';
+import { setStatsIsDirty } from '@/store/stats';
+import { latestWhatsNewId } from '@/models/whats-new';
 import { streamToUint8Array, writeInChunks } from '@/utils/stream';
 import { sleep } from '@/utils/sleep';
 import { ProgramBlueprint } from '@/models/blueprint-models';
@@ -37,18 +46,19 @@ import { FeedUserJSON } from '@/models/storage/versions/latest';
 import { fromExerciseDescriptorJSON } from '@/models/exercise-models';
 
 export function addImportBackupEffects(addEffect: AddEffectFn) {
-  addEffect(importData, async (_, { dispatch, extra: { filePickerService, logger, tolgee } }) => {
-    const file = await filePickerService.pickFile();
-    if (!file) {
-      return;
-    }
+  async function restoreBackupBytes(
+    bytes: Uint8Array,
+    dispatch: Parameters<Parameters<AddEffectFn>[1]>[1]['dispatch'],
+    logger: Logger,
+    tolgee: Parameters<Parameters<AddEffectFn>[1]>[1]['extra']['tolgee'],
+  ) {
     dispatch(
       showSnackbar({
         text: tolgee.t('Beginning restore'),
       }),
     );
     await sleep(200);
-    const gunzipped = await unGzipIfZipped(file.bytes, logger);
+    const gunzipped = await unGzipIfZipped(bytes, logger);
     try {
       const db = await deserializeDatabaseAsync(gunzipped);
       dispatch(importDataSql({ db }));
@@ -60,9 +70,22 @@ export function addImportBackupEffects(addEffect: AddEffectFn) {
         }),
       );
     }
+  }
+
+  addEffect(importData, async (_, { dispatch, extra: { filePickerService, logger, tolgee } }) => {
+    const file = await filePickerService.pickFile();
+    if (!file) {
+      return;
+    }
+    await restoreBackupBytes(file.bytes, dispatch, logger, tolgee);
   });
 
-  addEffect(importDataSql, async (action, { dispatch, extra: { logger, tolgee, historyImport } }) => {
+  addEffect(importDataFromBytes, async ({ payload: { bytes } }, { dispatch, extra: { logger, tolgee } }) => {
+    dispatch(setStatsIsDirty(true));
+    await restoreBackupBytes(bytes, dispatch, logger, tolgee);
+  });
+
+  addEffect(importDataSql, async (action, { dispatch, getState, extra: { logger, tolgee, historyImport } }) => {
     try {
       const {
         payload: { db: backupDb },
@@ -139,6 +162,11 @@ export function addImportBackupEffects(addEffect: AddEffectFn) {
           showSnackbar({ text: 'Restore incomplete. Some data may have been saved. Retry the restore to finish.' }),
         );
         return;
+      }
+      const settings = getState()?.settings;
+      if (settings && !settings.welcomeWizardCompleted) {
+        dispatch(setWelcomeWizardCompleted(true));
+        dispatch(setLastSeenWhatsNewId(latestWhatsNewId));
       }
       dispatch(showSnackbar({ text: tolgee.t('Restore complete!') }));
       if (feed) dispatch(beginFeedImport(feed));

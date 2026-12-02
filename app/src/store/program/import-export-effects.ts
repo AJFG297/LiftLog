@@ -1,3 +1,4 @@
+import { isBackupBytes } from '@/models/backup-file';
 import { PLAN_FILE_MIME, planFileName, serializeProgramBlueprint } from '@/models/plan-file';
 import { decodeShareInput, type ShareDecodeFailure } from '@/models/routine-share';
 import { parsePlanImport, type PlanImportFailure } from '@/services/plan-import';
@@ -11,6 +12,7 @@ import {
   importPlanFromUri,
   setPendingImport,
 } from '@/store/program';
+import { receiveIncomingBackup } from '@/store/settings';
 import { AddEffectFn } from '@/store/store';
 import { File } from 'expo-file-system';
 
@@ -73,6 +75,10 @@ export function applyProgramImportExportEffects(addEffect: AddEffectFn) {
     } catch (e) {
       logger.error(`Failed to read plan file at ${uri}:`, e);
       dispatch(showSnackbar({ text: tolgee.t('plan.import.error.message') }));
+      return;
+    }
+    if (isBackupBytes(bytes)) {
+      dispatch(receiveIncomingBackup({ bytes }));
       return;
     }
     dispatch(importPlanFromFile({ bytes }));

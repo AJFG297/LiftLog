@@ -54,6 +54,8 @@ export const initializeSettingsStateSlice = createAction('initializeSettingsStat
 export type PlaintextExportFormat = 'CSV' | 'JSON';
 
 export const importData = createAction('importData');
+export const importDataFromBytes = createAction<{ bytes: Uint8Array }>('importDataFromBytes');
+export const receiveIncomingBackup = createAction<{ bytes: Uint8Array }>('receiveIncomingBackup');
 export const importDataSql = createAction<{ db: SQLiteDatabase }>('importDataSql');
 export const beginFeedImport = createAction<FeedBackupData>('beginFeedImport');
 export const exportData = createAction<{ includeFeed: boolean }>('exportData');

@@ -1,5 +1,14 @@
 import { setIsHydrated as setProgramHydrated } from '@/store/program';
-import { beginFeedImport, importData, importDataSql } from '@/store/settings';
+import {
+  beginFeedImport,
+  importData,
+  importDataFromBytes,
+  importDataSql,
+  setLastSeenWhatsNewId,
+  setWelcomeWizardCompleted,
+} from '@/store/settings';
+import { setStatsIsDirty } from '@/store/stats';
+import { latestWhatsNewId } from '@/models/whats-new';
 import { addImportBackupEffects } from '@/store/settings/import-backup-effects';
 import { createAddEffectTestBed } from '@/utils/__test__/add-effect-testbed';
 import { describe, expect, it, vi } from 'vitest';
@@ -320,5 +329,28 @@ describe('restoring a backup taken before the plural merge', () => {
     expect(
       harness.getState().program.savedPrograms.legs?.sessions[0]?.exercises.map((x) => `${x.exerciseId} ${x.name}`),
     ).toEqual(['user-lunge Lunges']);
+  });
+
+  it('restores directly from incoming bytes and completes onboarding on a fresh install', async () => {
+    const bytes = await readFile(resolve(__dirname, '../../utils/__test__/backup.liftlogbackup.sqlite.gz'));
+    const apply = vi.fn(async (): Promise<ImportOutcome> => ({ kind: 'complete', count: 420 }));
+    const testBed = createAddEffectTestBed({
+      initialState: { settings: { welcomeWizardCompleted: false } },
+      services: {
+        logger: silentLogger,
+        tolgee: { t: (s: string) => s },
+        historyImport: { apply },
+      },
+    });
+    addImportBackupEffects(testBed.addEffect);
+
+    await testBed.dispatchHandled(importDataFromBytes({ bytes }));
+    await testBed.dispatchHandled(testBed.getDispatchedAction(importDataSql));
+
+    expect(apply).toHaveBeenCalledOnce();
+    expect(testBed.getDispatchedAction(setStatsIsDirty).payload).toBe(true);
+    expect(testBed.getDispatchedAction(setWelcomeWizardCompleted).payload).toBe(true);
+    expect(testBed.getDispatchedAction(setLastSeenWhatsNewId).payload).toBe(latestWhatsNewId);
+    expect(testBed.dispatchedActions.filter(showSnackbar.match).at(-1)?.payload.text).toBe('Restore complete!');
   });
 });

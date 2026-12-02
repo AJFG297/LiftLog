@@ -1,7 +1,8 @@
 import { convertSpreadsheetWithAi } from '@/store/ai-planner';
 import { showSnackbar } from '@/store/app';
-import { exportPlan, importPlanFromFile, importShareText, setPendingImport } from '@/store/program';
+import { exportPlan, importPlanFromFile, importPlanFromUri, importShareText, setPendingImport } from '@/store/program';
 import { applyProgramImportExportEffects } from '@/store/program/import-export-effects';
+import { receiveIncomingBackup } from '@/store/settings';
 import { createAddEffectTestBed } from '@/utils/__test__/add-effect-testbed';
 import { describe, expect, it, vi } from 'vitest';
 import { ProgramBlueprint, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
@@ -10,6 +11,18 @@ import { parseProgramBlueprintFile } from '@/models/plan-file';
 import type { FileExportService } from '@/services/file-export-service';
 import { LocalDate } from '@js-joda/core';
 import { deflateSync } from 'fflate';
+import { gzipSync } from 'node:zlib';
+
+const mockReadUriBytes = vi.hoisted(() => vi.fn<(uri: string) => Promise<Uint8Array>>());
+
+vi.mock('expo-file-system', () => ({
+  File: class {
+    constructor(private readonly uri: string) {}
+    bytes() {
+      return mockReadUriBytes(this.uri);
+    }
+  },
+}));
 
 function makeTestBed() {
   const testBed = createAddEffectTestBed({ services: { tolgee: { t: (key: string) => key } } });
@@ -107,5 +120,31 @@ describe('sharing from the import and export effects', () => {
     const parsed = parseProgramBlueprintFile(bytes);
     if (!parsed.ok) throw new Error(parsed.error);
     expect(parsed.blueprint.toJSON()).toEqual(program.toJSON());
+  });
+});
+
+describe('incoming file URIs', () => {
+  it('routes gzipped backup files to receiveIncomingBackup instead of plan import', async () => {
+    const backupBytes = new Uint8Array(gzipSync(Buffer.from('SQLite format 3\0')));
+    mockReadUriBytes.mockResolvedValueOnce(backupBytes);
+    const testBed = makeTestBed();
+
+    await testBed.dispatchHandled(
+      importPlanFromUri({ uri: 'content://com.ajfg297.liftlog.provider/backup.sqlite.gz' }),
+    );
+
+    expect(testBed.getDispatchedAction(receiveIncomingBackup).payload).toEqual({ bytes: backupBytes });
+    testBed.expectNotDispatched(importPlanFromFile);
+  });
+
+  it('continues routing JSON plan files to importPlanFromFile', async () => {
+    const planBytes = csv('{"name":"PPL","sessions":[]}');
+    mockReadUriBytes.mockResolvedValueOnce(planBytes);
+    const testBed = makeTestBed();
+
+    await testBed.dispatchHandled(importPlanFromUri({ uri: 'content://provider/plan.forzaplan' }));
+
+    expect(testBed.getDispatchedAction(importPlanFromFile).payload).toEqual({ bytes: planBytes });
+    testBed.expectNotDispatched(receiveIncomingBackup);
   });
 });
