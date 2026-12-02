@@ -216,6 +216,29 @@ describe('progressionPreview', () => {
 });
 
 describe('adaptive preview', () => {
+  it('simulates increases at the working rep ceiling with planned drop and myo sets', () => {
+    const bench = benchWith({ type: 'range', min: 8, max: 12 });
+    const exercise = bench.with({
+      adaptiveProgression: createAdaptiveProgression(new Weight(60, 'kilograms'), new Weight(step, 'kilograms'), 2),
+      plannedSets: [
+        ...bench.plannedSets,
+        { kind: 'drop', reps: { min: 15, max: 15 } },
+        { kind: 'myo', reps: { min: 5, max: 5 } },
+      ],
+    });
+    const next = nextRecordedExercise(exercise, exercise.progressionKey(), {}, 'kilograms');
+    const rows = progressionPreview(next, 'kilograms');
+    expect(read(rows)).toEqual([
+      '0: 60 × 8-12',
+      '1: 62.5 × 8-12 (+2.5 kg)',
+      '2: 65 × 8-12 (+2.5 kg)',
+      '3: 67.5 × 8-12 (+2.5 kg)',
+    ]);
+    expect(rows.map((row) => row.kind === 'session' && row.reps)).toEqual(
+      Array.from({ length: 4 }, () => bench.plannedSets.map((set) => set.reps)),
+    );
+  });
+
   it.each([
     { resistance: 'external' as const, load: 60, expected: [60, 62.5, 65, 67.5], known: true },
     { resistance: 'bodyweight' as const, load: 0, expected: [0, 2.5, 5, 7.5], known: true },

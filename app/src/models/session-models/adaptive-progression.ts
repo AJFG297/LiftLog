@@ -1,5 +1,6 @@
 import {
   type AdaptiveProgression,
+  type PlannedSet,
   plannedSetsEqual,
   type Resistance,
   repsTargetsEqual,
@@ -7,6 +8,7 @@ import {
   type WeightedExerciseBlueprint,
 } from '@/models/blueprint-models';
 import { type AdaptiveAssignment, PotentialSet, RecordedWeightedExercise } from './recorded-weighted-exercise';
+import { setKindHas } from './set-kind';
 import { Weight, type WeightUnit } from '@/models/weight';
 import BigNumber from 'bignumber.js';
 import { plateIncrementGrid } from '@/models/plates';
@@ -23,16 +25,23 @@ export function createAdaptiveProgression(
   return { slotId: uuid(), baselineId: uuid(), startingWeight, increment, targetRir };
 }
 
+export function adaptiveCountedSets(plannedSets: readonly PlannedSet[]): PlannedSet[] {
+  return plannedSets.filter((s) => setKindHas(s.kind, 'countsTowardsProgression'));
+}
+
+export function adaptiveRepsTarget(blueprint: WeightedExerciseBlueprint) {
+  return uniformTarget(adaptiveCountedSets(blueprint.plannedSets));
+}
+
 export function adaptiveEligible(blueprint: WeightedExerciseBlueprint): boolean {
-  const reps = uniformTarget(blueprint.plannedSets);
+  const reps = adaptiveRepsTarget(blueprint);
   return (
     blueprint.resistance !== 'none' &&
     !!reps &&
     Number.isSafeInteger(reps.min) &&
     Number.isSafeInteger(reps.max) &&
     reps.min > 0 &&
-    reps.max >= reps.min &&
-    blueprint.plannedSets.every((s) => s.kind === 'working' || s.kind === 'failure')
+    reps.max >= reps.min
   );
 }
 
@@ -75,7 +84,7 @@ export function sharesAdaptiveBaseline(before: WeightedExerciseBlueprint, after:
     previous.baselineId === config.baselineId &&
     !changedAdaptiveMovement(before, after) &&
     before.resistance === after.resistance &&
-    plannedSetsEqual(before.plannedSets, after.plannedSets) &&
+    plannedSetsEqual(adaptiveCountedSets(before.plannedSets), adaptiveCountedSets(after.plannedSets)) &&
     (previous.startingWeight && config.startingWeight
       ? sameLoad(previous.startingWeight, config.startingWeight)
       : previous.startingWeight === config.startingWeight) &&
@@ -124,7 +133,7 @@ function observe(exercise: RecordedWeightedExercise, assignment: AdaptiveAssignm
   const allowZero = allowsZero(exercise.blueprint.resistance);
   for (const slot of exercise.potentialSets) {
     if (!slot.plannedSetId || !planned.has(slot.plannedSetId)) continue;
-    if (!slot.set || (slot.kind !== 'working' && slot.kind !== 'failure')) continue;
+    if (!slot.set || !setKindHas(slot.kind, 'countsTowardsProgression')) continue;
     attempted = true;
     if (ambiguous.has(slot.plannedSetId)) continue;
     reps.push(slot.set.repsCompleted);
@@ -449,7 +458,8 @@ export function openAdaptiveExercise(
   )
     return undefined;
 
-  const reps = blueprint.repsTargetForSet(0);
+  const reps = adaptiveRepsTarget(blueprint)!;
+  const countedSets = adaptiveCountedSets(blueprint.plannedSets);
   const attempts = history.flatMap((ex, index) => {
     const assignment = ex.adaptiveAssignment;
     if (
@@ -458,7 +468,7 @@ export function openAdaptiveExercise(
       !validAdaptiveLoad(assignment.weight, unit, { allowZero: allowZero || assignment.reason === 'establish' }) ||
       assignment.slotId !== config.slotId ||
       assignment.baselineId !== config.baselineId ||
-      assignment.plannedSetIds.length !== blueprint.plannedSets.length ||
+      assignment.plannedSetIds.length !== countedSets.length ||
       !repsTargetsEqual(assignment.reps, reps) ||
       assignment.targetRir !== config.targetRir
     )
@@ -478,7 +488,7 @@ export function openAdaptiveExercise(
     last?.assignment.weight ??
     config.startingWeight ??
     (fallback && validAdaptiveLoad(fallback, unit, { allowZero }) ? fallback : new Weight(0, unit));
-  const plannedSetIds = blueprint.plannedSets.map((_, i) => config.baselineId + '/' + i);
+  const plannedSetIds = countedSets.map((_, i) => config.baselineId + '/' + i);
   const adaptiveAssignment: AdaptiveAssignment = {
     ...decision,
     slotId: config.slotId,
@@ -486,23 +496,27 @@ export function openAdaptiveExercise(
     targetRir: config.targetRir,
     reps,
     plannedSetIds,
-    plannedWorkingSetIds: plannedSetIds.filter((_, i) => blueprint.plannedSets[i]!.kind === 'working'),
+    plannedWorkingSetIds: plannedSetIds.filter((_, i) => countedSets[i]!.kind === 'working'),
     weight,
     sourceWorkoutId: last?.sourceWorkoutId,
     previousReps: last?.reps ?? [],
     logged: last?.reps.length ?? 0,
     atCeiling: last?.atCeiling ?? 0,
   };
+  let countedIndex = 0;
+  const assignedWeight = entryIn(weight, unit);
+  const unassignedWeight = new Weight(0, unit);
   return new RecordedWeightedExercise(
     blueprint,
-    blueprint.plannedSets.map((set, index) =>
-      PotentialSet.of({
-        weight: entryIn(weight, unit),
+    blueprint.plannedSets.map((set) => {
+      const counted = setKindHas(set.kind, 'countsTowardsProgression');
+      return PotentialSet.of({
+        weight: counted ? assignedWeight : unassignedWeight,
         target: set.reps,
         kind: set.kind,
-        plannedSetId: plannedSetIds[index],
-      }),
-    ),
+        plannedSetId: counted ? plannedSetIds[countedIndex++] : undefined,
+      });
+    }),
     undefined,
     [],
     adaptiveAssignment,

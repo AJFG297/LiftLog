@@ -13,8 +13,8 @@ import {
   uniformWorkingTarget,
   WeightedExerciseBlueprint,
 } from '@/models/blueprint-models';
+import { adaptiveEligible, adaptiveRepsTarget } from '@/models/session-models/adaptive-progression';
 import { setKindHas } from '@/models/session-models/set-kind';
-import { adaptiveEligible } from '@/models/session-models/adaptive-progression';
 import type { Weight } from '@/models/weight';
 import BigNumber from 'bignumber.js';
 
@@ -106,7 +106,7 @@ export function adaptiveOptionBody(
   const step = increment.unit === fallback.unit ? formatStep(increment.value) : increment.shortLocaleFormat(2);
   return t(exercise.resistance === 'assisted' ? 'adaptive.choice.assisted.body' : 'adaptive.choice.body', {
     step,
-    reps: exercise.repsTargetForSet(0).max,
+    reps: (adaptiveRepsTarget(exercise) ?? exercise.repsTargetForSet(0)).max,
   });
 }
 
@@ -124,7 +124,7 @@ export function previewNoteOf(t: TranslateFn, exercise: WeightedExerciseBlueprin
           ? 'progression_sheet.preview.assisted.adaptive_rir.note'
           : 'progression_sheet.preview.adaptive_rir.note',
       {
-        reps: exercise.repsTargetForSet(0).max,
+        reps: (adaptiveRepsTarget(exercise) ?? exercise.repsTargetForSet(0)).max,
         rir,
       },
     );

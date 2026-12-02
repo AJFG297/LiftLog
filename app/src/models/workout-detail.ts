@@ -1,4 +1,4 @@
-import { reconcileAdaptiveBlueprint } from '@/models/session-models/adaptive-progression';
+import { adaptiveCountedSets, reconcileAdaptiveBlueprint } from '@/models/session-models/adaptive-progression';
 import { MovementKey, PlannedWarmupSet, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { PotentialSet, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { Rpe } from '@/models/session-models/rpe';
@@ -38,12 +38,13 @@ export function repeatBlueprint(session: Session): SessionBlueprint {
         return planned;
       }
       const issued = recorded.adaptiveAssignment;
+      const countedSets = adaptiveCountedSets(planned.plannedSets);
       // Workout edits also update the session blueprint. The assignment still describes the sets at opening.
       const original = issued
         ? planned.with({
             plannedSets: issued.plannedSetIds.map((id, i) => {
               const workingIds = issued.plannedWorkingSetIds;
-              const legacyKind = planned.plannedSets[i]?.kind ?? 'working';
+              const legacyKind = countedSets[i]?.kind ?? 'working';
               const issuedKind = workingIds?.includes(id) ? 'working' : 'failure';
               return { reps: issued.reps, kind: workingIds ? issuedKind : legacyKind };
             }),

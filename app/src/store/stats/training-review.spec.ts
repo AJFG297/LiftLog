@@ -77,6 +77,28 @@ describe('Training review in the active program', () => {
     );
     expect(result.lifts[0]).toMatchObject({ kind: 'miss', before: [10, 9, 7], after: [10, 9, 6] });
   });
+
+  it('compares counted sets and removes the last one while keeping planned drop and myo sets', () => {
+    const drop = { kind: 'drop', reps: { min: 15, max: 15 } } as const;
+    const myo = { kind: 'myo', reps: { min: 5, max: 5 } } as const;
+    const mixed = lift.with({ plannedSets: [...lift.plannedSets, drop, myo] });
+    const planned = routine.withExercise(0, mixed);
+    const { lifts } = review(
+      [workout(1, [12, 10, 7, 15, 5], mixed, planned), workout(2, [12, 11, 6], mixed, planned)],
+      program.withSessions([planned]),
+    );
+    expect(lifts).toHaveLength(1);
+    const recommendation = lifts[0]!;
+    expect(recommendation).toMatchObject({
+      kind: 'miss',
+      before: [12, 10, 7],
+      after: [12, 11, 6],
+      edit: { fromSets: 3, load: kg(60) },
+    });
+    const changed = previewVolumeEdit(planned, recommendation.edit);
+    expect(changed.exercises[0]).toMatchObject({ plannedSets: [...lift.plannedSets.slice(0, 2), drop, myo] });
+    expect(previewVolumeEdit(changed, recommendation.edit)).toBe(changed);
+  });
   it('excludes a different load, slot, baseline, routine, or older period', () => {
     const one = workout(1, [10, 9, 7]);
     for (const change of [{ startingWeight: kg(65) }, { slotId: 'other' }, { baselineId: 'other' }]) {

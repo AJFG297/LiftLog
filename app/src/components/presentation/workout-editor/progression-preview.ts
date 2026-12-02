@@ -172,23 +172,17 @@ function changeBetween(
 }
 
 /**
- * Logs every set at the top of its own target. The rules only advance a session that was met, so a
- * session showing anything else would be one that earns nothing.
+ * Logs targets at their rep ceilings to simulate a successful session. Adaptive only needs its assigned sets.
  */
 function hitTargets(exercise: RecordedWeightedExercise, unit: WeightUnit): RecordedWeightedExercise {
-  const effort = 10 - (exercise.adaptiveAssignment?.targetRir ?? NaN);
-  return exercise.potentialSets.reduce(
-    (ex, _, index) =>
-      ex.withSet(index, (s) =>
-        s.with({
-          weight: s.weight.convertTo(unit),
-          rpe: isRpe(effort) ? effort : undefined,
-          set: RecordedSet.of({
-            repsCompleted: ex.repsTargetForSet(index).max,
-            completionDateTime: OffsetDateTime.MIN,
-          }),
-        }),
-      ),
-    exercise,
-  );
+  const assignment = exercise.adaptiveAssignment;
+  const effort = 10 - (assignment?.targetRir ?? NaN);
+  return exercise.withAllSets((slot) => {
+    if (assignment && !slot.plannedSetId) return slot;
+    return slot.with({
+      weight: slot.weight.convertTo(unit),
+      rpe: isRpe(effort) ? effort : undefined,
+      set: RecordedSet.of({ repsCompleted: slot.target.max, completionDateTime: OffsetDateTime.MIN }),
+    });
+  });
 }

@@ -241,12 +241,13 @@ counts towards sets a week but no muscle. Values round to the nearest half ("6½
 highest muscle average in the selected range.
 
 **Training review** compares the two latest attempts at an adaptive lift in the active program within the
-selected range. Both need every planned set logged at the same assigned load, set count and rep range. This
-includes a planned final set to failure. Logging only an extra set leaves the previous comparison in place.
-The review shows dated reps alongside the weekly volume for a primary muscle, when available. If only the last
-set misses its rep floor both times, the lifter can say whether they needed more recovery. Choosing more recovery
-offers a one-set reduction to preview in the routine editor. The draft keeps the load from those attempts. You can edit it before
-saving the new baseline. Cancel discards the preview. Manual routines continue to show the weekly charts.
+selected range. Both need every planned working and failure set logged at the same assigned load, set count and
+rep range. Logging only drop, myo, or extra sets leaves the previous comparison in place. The review shows dated
+reps alongside the weekly volume for a primary muscle, when available. If only the last working or failure set
+misses its rep floor both times, the lifter can say whether they needed more recovery. Choosing more recovery
+offers to remove that set in the routine editor, keeping any planned drop and myo sets. The draft keeps
+the load from those attempts. You can edit it before saving the new baseline. Cancel discards the preview.
+Manual routines continue to show the weekly charts.
 
 ### Body
 

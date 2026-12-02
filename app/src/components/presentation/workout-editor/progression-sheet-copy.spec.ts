@@ -108,18 +108,22 @@ describe('plannedTargetsOf', () => {
   });
 });
 
-it('describes the adaptive rep ceiling, increment and optional effort goal', () => {
+it('describes the adaptive rep ceiling, increment and optional effort goal with a planned drop set', () => {
   const increment = new Weight(step, 'kilograms');
   const config = createAdaptiveProgression(undefined, increment);
-  const exercise = bench().with({ adaptiveProgression: config });
+  const plan = bench();
+  const exercise = plan.with({
+    adaptiveProgression: config,
+    plannedSets: [{ kind: 'drop', reps: { min: 15, max: 15 } }, ...plan.plannedSets],
+  });
   expect(adaptiveOptionBody(t, exercise, increment, formatStep)).toBe(
-    'Track this routine’s sets. Once every set hits 12, add 2.5 kg.',
+    'Once every working or failure set hits 12, add 2.5 kg.',
   );
   expect(previewNoteOf(t, exercise)).toBe(
-    'Every planned set must reach 12 reps at the assigned load before weight increases.',
+    'Every working or failure set must reach 12 reps at the assigned load before weight increases.',
   );
   expect(previewNoteOf(t, exercise.with({ adaptiveProgression: { ...config, targetRir: 0 } }))).toBe(
-    'Every planned set must reach 12 reps at the assigned load with at least 0 reps in reserve.',
+    'Every working or failure set must reach 12 reps at the assigned load with at least 0 reps in reserve.',
   );
 });
 
@@ -137,7 +141,7 @@ it('uses assistance wording for choices and the previews', () => {
     'Then drop 2.5 kg assistance and drop back to 8–12.',
   );
   expect(adaptiveOptionBody(t, adaptive, new Weight(step, 'kilograms'), formatStep)).toBe(
-    'Track this routine’s sets. Once every set hits 12, drop 2.5 kg assistance.',
+    'Once every working or failure set hits 12, drop 2.5 kg assistance.',
   );
   expect(previewNoteOf(t, assisted)).toContain('reduces assistance, down to bodyweight');
   expect(previewNoteOf(t, double)).toContain('Assistance drops at the rep ceiling');

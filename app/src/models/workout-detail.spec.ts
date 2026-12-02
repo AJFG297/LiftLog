@@ -174,6 +174,32 @@ it('compares edited targets to the opening assignment when repeating an older sa
   }
 });
 
+it.each(['drop', 'myo'] as const)(
+  'repeats a planned %s set and resets the baseline only for counted set edits',
+  (kind) => {
+    const extra = { kind, reps: { min: 15, max: 15 } };
+    const planned = bench.with({
+      plannedSets: [...bench.plannedSets, extra],
+      adaptiveProgression: { slotId: 'bench', baselineId: 'original', startingWeight: kg(60), increment: kg(5) },
+    });
+    const session = workout('adaptive-extra', 23, [openAdaptiveExercise(planned, [], 'kilograms')!]);
+    const repeated = (s: Session) => repeatBlueprint(s).exercises[0];
+    expect(repeated(session)).toMatchObject({
+      plannedSets: planned.plannedSets,
+      adaptiveProgression: planned.adaptiveProgression,
+    });
+    for (const countedSets of [bench.plannedSets.slice(0, 2), bench.withSets(4).plannedSets]) {
+      const edit = planned.with({ plannedSets: [...countedSets, extra] });
+      const changed = sessionWithExerciseEdited(session, 0, edit, { latest: {}, unit: 'kilograms' });
+      const again = repeated(changed);
+      if (!(again instanceof WeightedExerciseBlueprint)) throw new Error('Expected bench');
+      expect(again.plannedSets).toEqual(edit.plannedSets);
+      expect(again.adaptiveProgression?.slotId).toBe('bench');
+      expect(again.adaptiveProgression?.baselineId).not.toBe('original');
+    }
+  },
+);
+
 describe('SessionService.repeatSession', () => {
   it('starts the workout as it ended up that day afresh, with nothing logged', async () => {
     const service = new SessionService(

@@ -57,6 +57,45 @@ describe('adaptive prescriptions', () => {
     expect(sameAdaptivePrescription(last.adaptiveAssignment!, history[0]!.adaptiveAssignment!)).toBe(false);
   });
 
+  it.each(['drop', 'myo'] as const)('keeps the assignment across edits to planned %s sets', (kind) => {
+    const [first, second, third] = plan.plannedSets;
+    const counted = plan.with({ plannedSets: [first!, { ...second!, kind: 'failure' }, third!] });
+    const extra = { kind, reps: { min: 15, max: 15 } };
+    const withExtra = reconcileAdaptiveBlueprint(
+      counted,
+      counted.with({ plannedSets: [extra, ...counted.plannedSets] }),
+    );
+    const opening = open([log(open([], counted), 12, 12, 12)], withExtra);
+    expect(adaptiveEligible(withExtra)).toBe(true);
+    expect(opening.adaptiveAssignment).toMatchObject({
+      baselineId: 'baseline',
+      reason: 'increase',
+      weight: kg(62.5),
+      reps: { min: 8, max: 12 },
+      plannedSetIds: ['baseline/0', 'baseline/1', 'baseline/2'],
+      plannedWorkingSetIds: ['baseline/0', 'baseline/2'],
+    });
+    expect(opening.potentialSets.map((slot) => slot.plannedSetId)).toEqual([
+      undefined,
+      'baseline/0',
+      'baseline/1',
+      'baseline/2',
+    ]);
+    expect(opening.getSet(0)).toMatchObject({ kind, target: extra.reps, weight: kg(0) });
+
+    const extraOnly = opening.withWeight(0, kg(30), 'thisSet').withRepCount(0, 3, at);
+    expect(qualifyingAdaptiveReps(extraOnly)).toBeUndefined();
+    const complete = [1, 2, 3].reduce((exercise, index) => exercise.withRepCount(index, 12, at), extraOnly);
+    expect(qualifyingAdaptiveReps(complete)).toBe(36);
+    expect(qualifyingAdaptiveReps(complete.withRepCount(0, undefined, at))).toBe(36);
+    const withoutExtra = reconcileAdaptiveBlueprint(withExtra, counted);
+    expect(open([complete], withoutExtra).adaptiveAssignment).toMatchObject({
+      baselineId: 'baseline',
+      reason: 'increase',
+      weight: kg(65),
+    });
+  });
+
   it('ignores extra rows and partial reps, detects duplicates and preserves IDs only through undo', () => {
     const done = { exercise: log(open(), 12, 12, 12), drafts: {} };
     const removed = withSetRemoved(done, first);
@@ -303,6 +342,11 @@ describe('adaptive prescriptions', () => {
     expect(adaptiveEligible(plan.with({ resistance: 'none' }))).toBe(false);
     expect(adaptiveEligible(plan.with({ plannedSets: [{ kind: 'drop', reps: { min: 8, max: 12 } }] }))).toBe(false);
     expect(adaptiveEligible(plan.with({ plannedSets: [] }))).toBe(false);
+    expect(
+      adaptiveEligible(
+        plan.with({ plannedSets: [...plan.plannedSets, { kind: 'working', reps: { min: 15, max: 15 } }] }),
+      ),
+    ).toBe(false);
   });
 });
 

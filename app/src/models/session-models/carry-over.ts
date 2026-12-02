@@ -15,6 +15,7 @@ import {
 import { RecordedCardioExercise, RecordedCardioExerciseSet } from '@/models/session-models/recorded-cardio-exercise';
 import type { RecordedExercise } from '@/models/session-models/recorded-exercise';
 import { PotentialSet, RecordedWeightedExercise } from '@/models/session-models/recorded-weighted-exercise';
+import { type SetKind, setKindHas } from '@/models/session-models/set-kind';
 import type { Session } from '@/models/session-models/session';
 import { Weight, WeightUnit, type PerUnit } from '@/models/weight';
 
@@ -124,6 +125,7 @@ export function nextRecordedExercise(
       ),
     });
   }
+  const weightedLastExercise = lastExercise instanceof RecordedWeightedExercise ? lastExercise : undefined;
   const config = blueprint.adaptiveProgression;
   if (config) {
     const rows =
@@ -141,19 +143,30 @@ export function nextRecordedExercise(
         attemptTimesMs: history.map((row) => row.timeMs),
         nowMs: options.nowMs,
         fallbackStartWeight:
-          lastExercise instanceof RecordedWeightedExercise && lastExercise.blueprint.resistance === blueprint.resistance
-            ? lastExercise.bestSet?.weight
+          weightedLastExercise?.blueprint.resistance === blueprint.resistance
+            ? weightedLastExercise.bestSet?.weight
             : undefined,
       },
     );
     if (opened) {
       const previous = history.find((row) => row.exercise.adaptiveAssignment?.slotId === config.slotId)?.exercise;
-      return previous && !options.scaleWarmupsWithWorkingWeight
-        ? opened.withWarmupsCarriedFrom(previous, unit)
-        : opened;
+      const withWarmups =
+        previous && !options.scaleWarmupsWithWorkingWeight ? opened.withWarmupsCarriedFrom(previous, unit) : opened;
+      const seen = new Map<SetKind, number>();
+      return withWarmups.withAllSets((slot) => {
+        if (setKindHas(slot.kind, 'countsTowardsProgression')) return slot;
+        const occurrence = seen.get(slot.kind) ?? 0;
+        seen.set(slot.kind, occurrence + 1);
+        const sameKind =
+          previous?.potentialSets.filter((s) => s.kind === slot.kind)[occurrence] ??
+          weightedLastExercise?.potentialSets.filter((s) => s.kind === slot.kind)[occurrence];
+        return (
+          sameKind?.carriedInto(slot.kind, { planTarget: slot.target, repsAreProgressed: false, fallbackUnit: unit }) ??
+          slot
+        );
+      });
     }
   }
-  const weightedLastExercise = lastExercise instanceof RecordedWeightedExercise ? lastExercise : undefined;
   const newExercise = weightedLastExercise
     ? weightedLastExercise.carriedInto(blueprint, unit)
     : new RecordedWeightedExercise(

@@ -166,7 +166,10 @@ performance. Changing between assisted and another load type starts fresh for lo
 ## Adaptive training in a routine
 
 Choose **Adaptive** in an eligible exercise’s Progression settings. External, bodyweight, and assisted
-exercises qualify when the planned working or failure sets all share one full-rep target or range.
+exercises qualify when they have at least one planned working or failure set and those sets all share
+one full-rep target or range. You can also plan drop and myo sets with their own rep targets. Adaptive
+ignores them. Each carries its own weight from the matching set of the same kind in the latest attempt
+for that routine slot, or from the movement’s latest performance if the slot has no match.
 Bodyweight loads read as **BW** at zero added weight and **BW +2.5 kg** when you add weight. Assisted
 exercises store the amount of assistance you use. Progression reduces that amount toward **BW**, and a
 deload increases it.
@@ -175,9 +178,9 @@ Tap a step chip under **Add** or **Drop**. Choose **Custom** to enter a differen
 effort goal with the **Reps in reserve** chips (**Off**, **0** through **4**). Starting load is optional.
 If the last workout for the same routine has one matching exercise, its best set can supply a
 suggestion. Tap **Use** to accept it or **Clear** to establish the load in the first workout. Apply typed
-loads once you have entered the full number. To establish the load, use the same weight for every planned
-set and log them all. The Progression sheet previews the next target and three following sessions at the
-rep ceiling and any selected effort goal. With an unknown external load, it shows **Start** and
+loads once you have entered the full number. To establish the load, log all planned working and failure
+sets at the same weight. The Progression sheet previews the next target and three following sessions at
+the rep ceiling and any selected effort goal. With an unknown external load, it shows **Start** and
 relative increases. With unknown starting assistance, it shows **Start** and relative reductions
 such as **−2.5 kg** and **−5 kg**. Once the assistance is known, the preview shows the actual
 counterweight for each session and caps the reduction at **BW**.
@@ -186,7 +189,8 @@ A reps-in-reserve goal shows the RPE control for that exercise even if general R
 RPE 8 records two reps in reserve. Marking a working set as failure during the workout records zero
 reserve once you log it. For a set already prescribed to failure, log how hard it actually felt.
 Today keeps the assigned target visible when you lift a different load. A heavier override can become
-the new target if you log every planned set at the same heavier load and meet the rep floor on every set.
+the new target if you log all planned working and failure sets at the same heavier load and meet the
+rep floor on each.
 Hitting the rep ceiling and the effort goal can earn an increase from that heavier load. Lighter,
 mixed-weight, or short overrides keep the assigned load. On an assisted lift, using less assistance is
 the harder override. The same rep and effort requirements apply, and an earned reduction starts from
@@ -198,8 +202,8 @@ Set your bar and plates in Settings → Bar and plates to check whether the next
 If the displayed setup already matches your gym, tap **Use these plates for adaptive training**.
 After two full-size increases where the first complete attempt fell below the rep range, Adaptive can
 try a smaller loadable increase near half the usual step. The next earned increase returns to the
-usual size. Changing the starting load, effort goal, or planned sets starts a new baseline. Editing
-only the increase keeps the existing baseline.
+usual size. Changing the starting load, effort goal, or planned working and failure sets starts a new
+baseline. Editing only the increase or planned drop and myo sets keeps the existing baseline.
 
 The workout summary shows the assignment, logged full reps, and the next target for that routine.
 A reopened summary shows a next target while that workout is still the source of the prescription.

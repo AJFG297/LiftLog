@@ -5,6 +5,7 @@ import {
   type ProgramBlueprint,
 } from '@/models/blueprint-models';
 import {
+  adaptiveCountedSets,
   adaptiveEligible,
   qualifyingAdaptiveReps,
   sameAdaptivePrescription,
@@ -60,12 +61,18 @@ export function previewVolumeEdit(routine: SessionBlueprint, edit: VolumeEdit): 
       e.adaptiveProgression.baselineId === edit.baselineId,
   );
   const exercise = routine.exercises[index];
-  if (!(exercise instanceof WeightedExerciseBlueprint) || exercise.plannedSets.length !== edit.fromSets) return routine;
+  if (!(exercise instanceof WeightedExerciseBlueprint)) return routine;
+  const countedSets = adaptiveCountedSets(exercise.plannedSets);
+  if (countedSets.length !== edit.fromSets) return routine;
   const config = exercise.adaptiveProgression;
   if (!config || !edit.load.value.isFinite() || !edit.load.value.gt(0) || edit.load.unit === 'nil') return routine;
+  const lastCountedIndex = exercise.plannedSets.lastIndexOf(countedSets[edit.fromSets - 1]!);
   return routine.withExercise(
     index,
-    exercise.withSets(edit.fromSets - 1).with({ adaptiveProgression: { ...config, startingWeight: edit.load } }),
+    exercise.with({
+      plannedSets: exercise.plannedSets.filter((_, i) => i !== lastCountedIndex),
+      adaptiveProgression: { ...config, startingWeight: edit.load },
+    }),
   );
 }
 
@@ -111,6 +118,7 @@ export function trainingReview(
       const a = older.attempt;
       const b = newer.attempt;
       const assignment = b.assignment;
+      const countedSets = adaptiveCountedSets(exercise.plannedSets);
       if (
         !a.reps ||
         !b.reps ||
@@ -118,8 +126,8 @@ export function trainingReview(
         assignment.baselineId !== baselineId ||
         assignment.targetRir !== exercise.adaptiveProgression.targetRir ||
         [a, b].some((x) => x.routineId !== routine.id || x.exerciseId !== exercise.exerciseId) ||
-        assignment.plannedSetIds.length !== exercise.plannedSets.length ||
-        !exercise.plannedSets.every((s) => s.reps.min === assignment.reps.min && s.reps.max === assignment.reps.max)
+        assignment.plannedSetIds.length !== countedSets.length ||
+        !countedSets.every((s) => s.reps.min === assignment.reps.min && s.reps.max === assignment.reps.max)
       )
         continue;
       const lateMiss = (reps: number[]) =>
@@ -133,7 +141,7 @@ export function trainingReview(
           routineId: routine.id,
           slotId,
           baselineId,
-          fromSets: exercise.plannedSets.length,
+          fromSets: countedSets.length,
           load: assignment.weight,
         },
         exercise,

@@ -63,7 +63,7 @@ describe('adaptive targets as shown to the lifter', () => {
     const fourth = open(logged(third, [12, 12, 12]), day2, day1);
     expect(explain(fourth)).toEqual({
       target: '62.5 kg × 8-12 · 3 sets',
-      reason: 'Add weight. All 3 planned sets reached 12 full reps.',
+      reason: 'Add weight. All 3 assigned sets reached 12 full reps.',
     });
     expect(
       explain(
@@ -93,7 +93,7 @@ describe('adaptive targets as shown to the lifter', () => {
     const unset = bench.with({ adaptiveProgression: { ...config, startingWeight: undefined } });
     expect(explain(openAdaptiveExercise(unset, [], 'kilograms')!)).toEqual({
       target: '8-12 · 3 sets',
-      reason: 'Choose one load and log every planned set to establish your starting load.',
+      reason: 'Log every planned working and failure set at the same load to establish your starting load.',
     });
   });
 });
@@ -107,7 +107,7 @@ it('shows assistance as a deduction and explains when it reaches bodyweight', ()
   expect(explain(start).target).toContain('BW -20 kg');
 
   const reduced = openAdaptiveExercise(plan, [logged(start, [12, 12, 12])], 'kilograms')!;
-  expect(explain(reduced).reason).toBe('Reduce assistance. All 3 planned sets reached 12 full reps.');
+  expect(explain(reduced).reason).toBe('Reduce assistance. All 3 assigned sets reached 12 full reps.');
 
   const lighterAssistance = (reps: number[]) =>
     logged(start, reps).withAllSets((slot) => slot.with({ weight: new Weight(15, 'kilograms') }));
@@ -115,7 +115,7 @@ it('shows assistance as a deduction and explains when it reaches bodyweight', ()
   expect(explain(hold).reason).toBe('Keep the lower assistance you used last time and build up your reps.');
   const earn = openAdaptiveExercise(plan, [lighterAssistance([12, 12, 12])], 'kilograms')!;
   expect(explain(earn).reason).toBe(
-    'Reduce assistance from the lower amount you used last time. Every set reached 12 full reps.',
+    'Reduce assistance from the lower amount you used last time. Every assigned set reached 12 full reps.',
   );
   const atBodyweight = openAdaptiveExercise(
     plan,
