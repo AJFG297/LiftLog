@@ -1,60 +1,29 @@
-import { AdaptiveForm, type AdaptiveEditorProps } from './adaptive-form';
-export type { AdaptiveEditorProps } from './adaptive-form';
-import { ActionButton } from '@/components/presentation/foundation/action-button';
-import { SurfaceText } from '@/components/presentation/foundation/surface-text';
-import { spacing } from '@/hooks/useAppTheme';
+import type { AdaptiveEditorProps } from './adaptive-form';
 import { useWorkoutQuery } from '@/hooks/useWorkoutQuery';
 import { RecordedWeightedExercise, type Session } from '@/models/session-models';
-import { adaptiveEligible } from '@/models/session-models/adaptive-progression';
-import { useTranslate } from '@tolgee/react';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { validAdaptiveLoad } from '@/models/session-models/adaptive-progression';
 
-export function AdaptiveEditor(props: AdaptiveEditorProps) {
-  const { t } = useTranslate();
-  const [editing, setEditing] = useState(false);
-  const config = props.exercise.adaptiveProgression;
-  if (!adaptiveEligible(props.exercise)) {
-    return config ? <SurfaceText font="text-sm">{t('adaptive.ineligible.body')}</SurfaceText> : null;
-  }
-  if (editing) return <AdaptiveSuggestion {...props} close={() => setEditing(false)} />;
-  return (
-    <View style={{ gap: spacing[1] }}>
-      <ActionButton
-        variant="secondary"
-        testID="adaptive-edit"
-        label={t(config ? 'adaptive.edit.button' : 'adaptive.enable.button')}
-        onPress={() => setEditing(true)}
-      />
-      {config ? (
-        <SurfaceText font="text-sm">
-          {t('adaptive.settings.body', {
-            start: config.startingWeight.shortLocaleFormat(2),
-            step: config.increment.shortLocaleFormat(2),
-          })}
-        </SurfaceText>
-      ) : null}
-    </View>
-  );
-}
-
-function AdaptiveSuggestion(props: AdaptiveEditorProps & { close: () => void }) {
-  const routine = props.suggestionRoutine;
-  const suggestion = useWorkoutQuery(
+export function useAdaptiveSuggestion({
+  suggestionRoutine: routine,
+  exercise,
+  unit,
+}: Omit<Pick<AdaptiveEditorProps, 'exercise' | 'suggestionRoutine' | 'unit'>, 'exercise'> & {
+  exercise?: AdaptiveEditorProps['exercise'];
+}) {
+  return useWorkoutQuery(
     async (repo) => {
-      if (!routine?.id || props.exercise.adaptiveProgression) return undefined;
+      if (!routine?.id || !exercise) return undefined;
       const [session] = await repo.latestNamed(routine.name, 1, { routineId: routine.id });
-      return suggestedStartingLoad(session, routine.id, props.exercise);
+      const weight = suggestedStartingLoad(session, routine.id, exercise);
+      return weight &&
+        validAdaptiveLoad(weight, unit, {
+          allowZero: exercise.resistance === 'bodyweight' || exercise.resistance === 'assisted',
+        })
+        ? weight
+        : undefined;
     },
-    [
-      routine?.name,
-      routine?.id,
-      props.exercise.exerciseId,
-      props.exercise.resistance,
-      !!props.exercise.adaptiveProgression,
-    ],
+    [routine?.name, routine?.id, exercise?.exerciseId, exercise?.resistance, unit],
   );
-  return <AdaptiveForm {...props} suggestedWeight={suggestion} />;
 }
 
 export function suggestedStartingLoad(

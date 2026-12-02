@@ -82,7 +82,7 @@ describe('warm-up presets', () => {
     });
   });
 
-  it.each(['bodyweight', 'none'] as const)('plans the reps only on a %s exercise', (resistance) => {
+  it.each(['bodyweight', 'assisted', 'none'] as const)('plans the reps only on a %s exercise', (resistance) => {
     expect(warmupPresetSets('quick', resistance, bar)).toEqual([
       { load: undefined, reps: 8 },
       { load: undefined, reps: 3 },
@@ -106,10 +106,8 @@ describe('editing the planned warm-ups', () => {
     ]);
   });
 
-  it('adds a reps-only warm-up to a bodyweight exercise', () => {
-    expect(withWarmupAdded(makeWeightedBlueprint({ resistance: 'bodyweight' })).warmupSets).toEqual([
-      { load: undefined, reps: 5 },
-    ]);
+  it.each(['bodyweight', 'assisted'] as const)('adds a reps-only warm-up to a %s exercise', (resistance) => {
+    expect(withWarmupAdded(makeWeightedBlueprint({ resistance })).warmupSets).toEqual([{ load: undefined, reps: 5 }]);
   });
 
   it('removes one warm-up and keeps the rest in order', () => {

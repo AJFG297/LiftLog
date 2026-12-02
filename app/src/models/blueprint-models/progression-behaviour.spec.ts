@@ -250,3 +250,37 @@ describe('progression ignores warm-ups', () => {
     expect(withWarmup(failed, 20).isSuccessForProgressiveOverload).toBe(false);
   });
 });
+
+describe('assisted load progression', () => {
+  const assistance = (weights: number[]) => {
+    const exercise = exerciseWith(weights, true);
+    return exercise.with({ blueprint: exercise.blueprint.with({ resistance: 'assisted' }) });
+  };
+
+  it('reduces assistance, clamps at zero, and stops when every set is unassisted', () => {
+    const rule = ProgressionRule.load(BigNumber(2.5));
+    const previous = assistance([20, 2, 0]);
+    expect(weightsOf(applyProgression([rule], previous))).toEqual([17.5, 0, 0]);
+    const unassisted = assistance([0, 0, 0]);
+    expect(rule.applyTo(unassisted, unassisted)).toBeUndefined();
+  });
+
+  it('reduces only the most-assisted set when applying the lowest-set rule', () => {
+    const previous = assistance([15, 25, 20]);
+    expect(weightsOf(apply({ kind: 'lowestSet', amount: 2.5, pick: 'first' }, previous))).toEqual([15, 22.5, 20]);
+  });
+
+  it('builds reps first, then reduces assistance and resets the rep target', () => {
+    const rules = [
+      ProgressionRule.of({ axis: 'reps', step: BigNumber(1), ceiling: BigNumber(11), onCeiling: 'reset' }),
+      ProgressionRule.load(BigNumber(2.5)),
+    ];
+    const previous = assistance([20, 20]);
+    const ladder = applyProgression(rules, previous);
+    expect(ladder.potentialSets.map((set) => set.target.max)).toEqual([11, 11]);
+    expect(weightsOf(ladder)).toEqual([20, 20]);
+    const next = applyProgression(rules, ladder);
+    expect(next.potentialSets.map((set) => set.target.max)).toEqual([10, 10]);
+    expect(weightsOf(next)).toEqual([17.5, 17.5]);
+  });
+});

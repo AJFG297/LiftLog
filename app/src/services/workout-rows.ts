@@ -193,7 +193,7 @@ export function fromWorkoutRows(rows: StoredWorkoutRows): Session {
   } as AnyVersionSessionBlueprintJSON);
 
   const json: SessionJSON = {
-    version: 11,
+    version: 12,
     id: workout.id,
     blueprint: { name: workout.name, notes: workout.notes },
     date: workout.date,

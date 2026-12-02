@@ -82,11 +82,7 @@ export function PotentialSetDisplay(props: PotentialSetDisplayProps) {
       (warmup.previous.weight
         ? t('workout.warmup_set.previous.label', {
             reps: warmup.previous.reps,
-            weight: formatWeightText(
-              warmup.previous.weight,
-              props.resistance === 'bodyweight',
-              t('exercise.short_bodyweight.label'),
-            ),
+            weight: formatWeightText(warmup.previous.weight, props.resistance, t('exercise.short_bodyweight.label')),
           })
         : `${warmup.previous.reps}`)
     : props.previousRepCount?.toString();
@@ -185,7 +181,7 @@ export function PotentialSetDisplay(props: PotentialSetDisplayProps) {
             <Text style={{ ...size.footerFont }}>
               <WeightFormat
                 weight={props.set.weight}
-                usesBodyweight={props.resistance === 'bodyweight'}
+                resistance={props.resistance}
                 color={warmup ? 'onSurfaceVariant' : 'onSurface'}
               />
             </Text>

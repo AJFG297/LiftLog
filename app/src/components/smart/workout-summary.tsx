@@ -1,3 +1,6 @@
+import { applyAdaptiveDeload, deloadWeightFor } from './adaptive-deload';
+import { routineEditorHref } from './routines-href';
+import { formatWeightText } from '@/components/presentation/foundation/weight-format';
 import { useProgressHistory } from '@/hooks/useProgressHistory';
 import { comparableAttempts } from '@/store/stats/progress-history';
 import { qualifyingAdaptiveReps } from '@/models/session-models/adaptive-progression';
@@ -20,7 +23,7 @@ import { useFormatDate } from '@/hooks/useFormatDate';
 import { useOnDismiss } from '@/hooks/useOnDismiss';
 import { useWorkoutComparison } from '@/hooks/useWorkoutComparison';
 import { fontFamily, numberStyle, spacing, useAppTheme } from '@/hooks/useAppTheme';
-import { formatRepsTarget } from '@/models/blueprint-models';
+import { formatRepsTarget, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { findRoutine } from '@/models/routine-identity';
 import { SharedSession } from '@/models/feed-models';
 import { SESSION_FEELS, SessionFeel, Session } from '@/models/session-models';
@@ -37,7 +40,7 @@ import {
   setCounts,
   volumeVsLast,
 } from '@/models/workout-summary';
-import { useAppSelector, useAppSelectorWithArg } from '@/store';
+import { useAppSelector, useAppSelectorWithArg, useAppStore } from '@/store';
 import { encryptAndShare } from '@/store/feed';
 import {
   selectActiveProgram,
@@ -82,6 +85,8 @@ const FEEL_KEYS = {
 /** The workout summary: how it went, how it compares, how it felt, and what next time asks for. */
 export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
   const dispatch = useDispatch();
+  const store = useAppStore();
+  const programId = useAppSelector((state) => state.program.activePlanId);
   const router = useRouter();
   const { t } = useTranslate();
   const { tokens } = useAppTheme();
@@ -101,6 +106,7 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
   const receipt = useAppSelector(selectRoutineUpdateReceipt);
   const receiptUndo = receipt?.undo;
   const undoUpdate = useUndoRoutineUpdate();
+  const [deloadConfirmations, setDeloadConfirmations] = useState<Record<string, string>>({});
   const [noteDraft, setNoteDraft] = useState(session?.reflection?.note ?? '');
 
   const close = () => (finished ? goHome(router) : router.back());
@@ -182,6 +188,7 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
   const routineName = session.blueprint.name;
   const routine = findRoutine(program.sessions, session.blueprint, new Set(liveRoutineIds));
   // Programs repeat with no set length, so there is no honest "session N of M" to show: just the program.
+  const routineIndex = routine ? program.sessions.indexOf(routine) : -1;
   const dateLine = [
     formatDate(session.date, { weekday: 'long', month: 'short', day: 'numeric' }),
     routine && program.name,
@@ -222,7 +229,57 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
         const actual = exercise.potentialSets
           .filter((s) => s.set && s.plannedSetId && issued.plannedSetIds.includes(s.plannedSetId))
           .map((s) => s.set!.repsCompleted);
-        return [{ exercise, issued, currentReps, previousReps, target, actual, historyMayBeTruncated }];
+        const { resistance } = exercise.blueprint;
+        const assignment = target?.reason.kind === 'adaptive' ? target.reason.assignment : undefined;
+        const planned = routine?.exercises.find(
+          (e) => e instanceof WeightedExerciseBlueprint && e.adaptiveProgression?.slotId === issued.slotId,
+        );
+        const deloadWeight = deloadWeightFor(
+          planned instanceof WeightedExerciseBlueprint ? planned : undefined,
+          assignment,
+          adaptiveOptions,
+        );
+        const converted = deloadWeight?.convertTo(unit);
+        const weight =
+          converted &&
+          formatWeightText(
+            converted.with({ value: converted.value.decimalPlaces(2) }),
+            resistance,
+            t('exercise.short_bodyweight.label'),
+          );
+        const deloadAction =
+          routine && assignment && deloadWeight && weight && routineIndex >= 0
+            ? {
+                label: t(resistance === 'assisted' ? 'adaptive.deload.assisted.button' : 'adaptive.deload.button', {
+                  weight,
+                }),
+                onPress: () => {
+                  const result = applyAdaptiveDeload(
+                    store,
+                    { programId, sessionIndex: routineIndex },
+                    routine,
+                    assignment,
+                    deloadWeight,
+                  );
+                  if (result === 'openDraft') {
+                    router.push(routineEditorHref(programId, routineIndex));
+                  } else if (result) {
+                    setDeloadConfirmations((previous) => ({
+                      ...previous,
+                      [issued.slotId]: t(
+                        result === 'draft' ? 'adaptive.deload.draft.body' : 'adaptive.deload.saved.body',
+                        {
+                          exercise: exercise.blueprint.name,
+                          weight,
+                          routine: routine.name,
+                        },
+                      ),
+                    }));
+                  }
+                },
+              }
+            : undefined;
+        return [{ exercise, issued, currentReps, previousReps, target, actual, historyMayBeTruncated, deloadAction }];
       })
     : [];
 
@@ -293,23 +350,28 @@ export function WorkoutSummary({ sessionId, finished }: WorkoutSummaryProps) {
 
       <StatCards session={session} usual={usual} previous={previous} records={records} unit={unit} t={t} />
 
-      {adaptiveRows.map(({ exercise, issued, currentReps, previousReps, target, actual, historyMayBeTruncated }) => (
-        <AdaptiveSummaryCard
-          key={issued.slotId}
-          exerciseName={exercise.blueprint.name}
-          routineName={routineName}
-          nextRoutineName={routine?.name ?? routineName}
-          issued={issued}
-          currentReps={currentReps}
-          previousReps={previousReps}
-          target={target}
-          actual={actual}
-          unit={unit}
-          olderComparison={
-            historyMayBeTruncated && <OlderComparison session={session} exercise={exercise} unit={unit} />
-          }
-        />
-      ))}
+      {adaptiveRows.map(
+        ({ exercise, issued, currentReps, previousReps, target, actual, historyMayBeTruncated, deloadAction }) => (
+          <AdaptiveSummaryCard
+            key={issued.slotId}
+            exerciseName={exercise.blueprint.name}
+            routineName={routineName}
+            nextRoutineName={routine?.name ?? routineName}
+            issued={issued}
+            resistance={exercise.blueprint.resistance}
+            currentReps={currentReps}
+            previousReps={previousReps}
+            target={target}
+            deloadAction={deloadAction}
+            deloadConfirmation={deloadConfirmations[issued.slotId]}
+            actual={actual}
+            unit={unit}
+            olderComparison={
+              historyMayBeTruncated && <OlderComparison session={session} exercise={exercise} unit={unit} />
+            }
+          />
+        ),
+      )}
       {records.length ? (
         <Card style={{ gap: spacing[3] }}>
           <SectionTitle>{t('finish.summary.new_records.title')}</SectionTitle>
@@ -420,13 +482,18 @@ function OlderComparison({
   if (!points || end < 0 || !exercise.adaptiveAssignment) return null;
   const result = comparableAttempts(points.slice(0, end + 1), exercise.adaptiveAssignment);
   if (!result || result.current.workoutId !== session.id) return null;
+  const load = result.current.assignment.weight.convertTo(unit);
   return (
     <SurfaceText font="text-base" weight="600">
       {t('adaptive.comparison.body', {
         routine: session.blueprint.name,
         previous: result.previous.reps,
         current: result.current.reps,
-        weight: result.current.assignment.weight.convertTo(unit).shortLocaleFormat(2),
+        weight: formatWeightText(
+          load.with({ value: load.value.decimalPlaces(2) }),
+          exercise.blueprint.resistance,
+          t('exercise.short_bodyweight.label'),
+        ),
       })}
     </SurfaceText>
   );
@@ -533,7 +600,7 @@ function NextTargets({ name, targets, t }: { name: string; targets: NextTarget[]
           <Fragment key={`${target.name}-${index}`}>
             {index > 0 ? ' · ' : ''}
             {`${target.name} `}
-            <Text style={[numberStyle, { fontWeight: '600' }]}>{targetText(target)}</Text>
+            <Text style={[numberStyle, { fontWeight: '600' }]}>{targetText(target, t)}</Text>
           </Fragment>
         ))}
       </SurfaceText>
@@ -541,9 +608,17 @@ function NextTargets({ name, targets, t }: { name: string; targets: NextTarget[]
   );
 }
 
-function targetText(target: NextTarget): string {
+function targetText(target: NextTarget, t: UseTranslateResult['t']): string {
   const reps = formatRepsTarget(target.reps);
-  return target.weight ? `${formatLoad(target.weight)} × ${reps}` : `× ${reps}`;
+  if (!target.weight) return `× ${reps}`;
+  const load = target.assisted
+    ? formatWeightText(
+        target.weight.with({ value: target.weight.value.decimalPlaces(2) }),
+        'assisted',
+        t('exercise.short_bodyweight.label'),
+      )
+    : formatLoad(target.weight);
+  return `${load} × ${reps}`;
 }
 
 function recordCopy(t: UseTranslateResult['t'], record: SessionRecord, unit: WeightUnit) {
@@ -565,13 +640,15 @@ function recordCopy(t: UseTranslateResult['t'], record: SessionRecord, unit: Wei
 
 function bestSetCopy(
   t: UseTranslateResult['t'],
-  { best, change, tracksWeight }: BestSetComparison,
+  { best, change, tracksWeight, assisted }: BestSetComparison,
 ): { best: string; bestNumeric: boolean; change: string; changeSpoken: string; tone: ChangeTone } {
   const bestCopy = {
-    best: tracksWeight
-      ? `${formatNumber(best.weight)} × ${best.reps}`
-      : t('finish.summary.reps.label', { count: best.reps }),
-    bestNumeric: tracksWeight,
+    best: assisted
+      ? `${formatWeightText(best.weight.with({ value: best.weight.value.decimalPlaces(2) }), 'assisted', t('exercise.short_bodyweight.label'))} × ${best.reps}`
+      : tracksWeight
+        ? `${formatNumber(best.weight)} × ${best.reps}`
+        : t('finish.summary.reps.label', { count: best.reps }),
+    bestNumeric: tracksWeight && !assisted,
   };
   switch (change.type) {
     case 'new':
@@ -591,6 +668,16 @@ function bestSetCopy(
     case 'weight': {
       const up = change.delta.value.isPositive();
       const amount = formatLoad(change.delta.with({ value: change.delta.value.abs() }));
+      if (assisted) {
+        return {
+          ...bestCopy,
+          change: t(up ? 'live_workout.target.assistance_down.label' : 'live_workout.target.assistance_up.label', {
+            weight: amount,
+          }),
+          changeSpoken: t(up ? 'exercise.assistance.less.label' : 'exercise.assistance.more.label', { weight: amount }),
+          tone: up ? 'up' : 'down',
+        };
+      }
       return {
         ...bestCopy,
         change: up

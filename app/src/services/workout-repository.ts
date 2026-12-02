@@ -483,7 +483,9 @@ export class WorkoutRepository {
       const groups = await Promise.all(
         [...new Set(baselineIds)].map(async (id) => {
           const eligible = sql`e.adaptive_baseline = ${id} and w.active = 0
-            and coalesce(json_extract(e.blueprint, '$.resistance'), 'external') = 'external'`;
+            and coalesce(json_extract(e.blueprint, '$.resistance'),
+              case when json_extract(e.blueprint, '$.usesBodyweight') then 'bodyweight' else 'external' end)
+              in ('external', 'bodyweight', 'assisted')`;
           const rows = (index: SQL) => sql`select e.rowid as ref, e.adaptive_history_time_ms as time,
               e.workout_id as workoutId, e.position, e.adaptive_jump_load as jumpLoad
             from workout_exercise e ${index} join workout w on w.id = e.workout_id where ${eligible}`;
@@ -491,7 +493,7 @@ export class WorkoutRepository {
           const recent = rows(sql`indexed by workout_exercise_adaptive`);
           const jumps = sql`${rows(sql`indexed by workout_exercise_jump`)} and e.adaptive_jump_load is not null`;
           const refs = await Promise.resolve(
-            this.db.all<ExerciseRef>(sql`
+            this.db.all<ExerciseRef & { timeMs: number | null }>(sql`
             with recent as (${recent} ${newest} limit ${ADAPTIVE_HISTORY_LIMIT}),
             latest_jump as (${jumps} ${newest} limit 1),
             previous_jump as (${jumps} and e.adaptive_jump_load != (select jumpLoad from latest_jump) ${newest} limit 1),
@@ -508,7 +510,7 @@ export class WorkoutRepository {
             evidence as (
               select ref from recent union select ref from transitions union select ref from outcomes
             )
-            select e.workout_id as workoutId, e.position from evidence
+            select e.workout_id as workoutId, e.position, e.adaptive_history_time_ms as timeMs from evidence
             join workout_exercise e on e.rowid = evidence.ref
             order by e.adaptive_history_time_ms desc, e.workout_id, e.position
           `),
@@ -524,7 +526,9 @@ export class WorkoutRepository {
             id,
             refs.flatMap((ref) => {
               const exercise = exercises.get(refKey(ref));
-              return exercise instanceof RecordedWeightedExercise ? [{ workoutId: ref.workoutId, exercise }] : [];
+              return exercise instanceof RecordedWeightedExercise
+                ? [{ workoutId: ref.workoutId, exercise, timeMs: ref.timeMs ?? undefined }]
+                : [];
             }),
           ]),
       );
@@ -664,7 +668,7 @@ export class WorkoutRepository {
         select 'oneRepMax' as kind, movement_key as "movementKey", max(score) as best, weight_value as "weightValue",
           weight_unit as "weightUnit", reps, bodyweight_value as "bodyweightValue", bodyweight_unit as "bodyweightUnit",
           resistance
-        from sets where resistance != 'none' group by movement_key
+        from sets where resistance != 'none' and (resistance != 'assisted' or score > 0) group by movement_key
         union all
         select 'heaviest', movement_key, max(weight_kg), weight_value, weight_unit, reps, null, null, resistance
         from sets where resistance = 'external' group by movement_key
@@ -786,7 +790,8 @@ export class WorkoutRepository {
         with lifts as (
           -- Each weighted exercise of a finished workout that tracks a load: the blueprint is read once
           -- here, per exercise, rather than once per set below.
-          select e.workout_id, e.position, e.movement_key, w.reference_time_ms, w.bodyweight_value, w.bodyweight_unit
+          select e.workout_id, e.position, e.movement_key, w.reference_time_ms, w.bodyweight_value, w.bodyweight_unit,
+            json_extract(e.blueprint, '$.resistance') as resistance
           from ${workoutExercisesSchema} e
           join ${workoutsSchema} w on w.id = e.workout_id
           where w.active = 0 and e.kind = 'weighted' and json_extract(e.blueprint, '$.resistance') is not 'none'
@@ -806,6 +811,7 @@ export class WorkoutRepository {
             max(b.score) as score, b.exercise_position, b.weight_value, b.weight_unit, b.reps
           from best_sets b
           join lifts l on l.workout_id = b.workout_id and l.position = b.exercise_position
+          where l.resistance is not 'assisted' or b.score > 0
           group by b.workout_id, l.movement_key
         ),
         ranked as (

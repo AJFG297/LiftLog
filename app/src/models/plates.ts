@@ -55,6 +55,16 @@ export function platesFor(weight: BigNumber, bar: BigNumber, plates: readonly Bi
   return remainder.isZero() ? { kind: 'exact', perSide } : { kind: 'inexact', perSide, remainder };
 }
 
+/** Exact total-load grid when plates are loaded in pairs. Individual grid points can still be unachievable. */
+export function plateIncrementGrid(plateSizes: readonly number[]): BigNumber | undefined {
+  const sizes = plateSizes.filter((n) => Number.isFinite(n) && n > 0).map((n) => new BigNumber(n));
+  if (!sizes.length) return undefined;
+  const scale = new BigNumber(10).pow(Math.max(...sizes.map((size) => size.decimalPlaces() ?? 0)));
+  const integers = sizes.map((size) => size.multipliedBy(scale).toNumber());
+  if (!integers.every(Number.isSafeInteger)) return undefined;
+  return new BigNumber(integers.reduce(gcd)).multipliedBy(2).dividedBy(scale);
+}
+
 // Greedy from the heaviest plate is exact for the default sets but not for every set a user can pick
 // ({15, 10} can't make 20 greedily), so this is a coin-change search over whole multiples of the plates'
 // common divisor. The table has one entry per multiple up to the load on a side: 44 for 130 kg with the

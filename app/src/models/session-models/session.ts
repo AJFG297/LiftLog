@@ -71,7 +71,7 @@ export class Session {
       json.id,
       SessionBlueprint.fromJSON({
         ...json.blueprint,
-        version: 11,
+        version: 12,
         exercises: json.recordedExercises.map((x) => x.blueprint),
       }),
       json.recordedExercises.map(fromRecordedExerciseJSON),
@@ -157,18 +157,22 @@ export class Session {
         const replaced =
           !!weightedExistingExercise.adaptiveAssignment &&
           weightedExistingExercise.movementKey() !== newBlueprint.movementKey();
+        const previousResistance = weightedExistingExercise.blueprint.resistance;
+        const changedResistance = previousResistance !== newBlueprint.resistance;
+        const changedAssistance =
+          changedResistance && (previousResistance === 'assisted' || newBlueprint.resistance === 'assisted');
         session = session.withExercise(
           exerciseIndex,
           weightedExistingExercise.with({
             blueprint: replaced ? newBlueprint.with({ adaptiveProgression: undefined }) : newBlueprint,
-            ...(replaced && { adaptiveAssignment: undefined }),
+            ...((replaced || changedAssistance) && { adaptiveAssignment: undefined }),
             // A set you already logged was chasing the target it was chasing, so only unrecorded
             // sets take the edited blueprint's targets and kinds - and only where the edit actually
             // moved them. A carried target can sit above what the plan asks for, and changing the
             // notes is not a request to hand that back.
             potentialSets: newBlueprint.plannedSets.map((planned, index) => {
               const previous = weightedExistingExercise.potentialSets.at(index);
-              const existing = replaced ? previous?.with({ plannedSetId: undefined }) : previous;
+              const existing = replaced || changedResistance ? previous?.with({ plannedSetId: undefined }) : previous;
               if (!existing) {
                 return PotentialSet.of({
                   weight: weightedExistingExercise.maxWeight,
@@ -355,7 +359,7 @@ export class Session {
 
   toJSON(): SessionJSON {
     return {
-      version: 11,
+      version: 12,
       blueprint: this.blueprint.toJSON(),
       bodyweight: this.bodyweight?.toJSON(),
       date: toLocalDateJSON(this.date),

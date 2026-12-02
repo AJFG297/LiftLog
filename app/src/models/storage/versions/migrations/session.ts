@@ -2,6 +2,7 @@ import { createMigrations } from '@/models/storage/versions/migrations/migrator'
 import { addProgressiveOverloadToExercise } from '@/models/storage/versions/migrations/steps/add-progressive-overload';
 import { repsPerSetToRepsConfig } from '@/models/storage/versions/migrations/steps/reps-per-set-to-reps-config';
 import { addUsesBodyweight } from '@/models/storage/versions/migrations/steps/add-uses-bodyweight';
+import { allowAssistedResistance } from '@/models/storage/versions/migrations/steps/allow-assisted-resistance';
 import { repsConfigToPlannedSets } from '@/models/storage/versions/migrations/steps/reps-config-to-planned-sets';
 import { addSetTargets } from '@/models/storage/versions/migrations/steps/add-set-targets';
 import { progressiveOverloadToRules } from '@/models/storage/versions/migrations/steps/progressive-overload-to-rules';
@@ -100,4 +101,13 @@ export const sessionMigrations = createMigrations<InitialSessionJSON>()
     ),
   }))
   .add((session) => ({ ...session, version: 11 }))
+  .add((session) => ({
+    ...session,
+    version: 12,
+    recordedExercises: session.recordedExercises.map((exercise) =>
+      exercise.type === 'RecordedWeightedExercise'
+        ? { ...exercise, blueprint: allowAssistedResistance(exercise.blueprint) }
+        : exercise,
+    ),
+  }))
   .build<SessionJSON>();

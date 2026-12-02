@@ -109,26 +109,41 @@ export function TrainingReviewCard({
   );
 }
 
-export function TrainingReviewSection({ children, hasEvidence }: { children: React.ReactNode; hasEvidence: boolean }) {
+export function TrainingReviewSection({
+  children,
+  hasEvidence,
+  missCount = 0,
+  liftCount,
+}: {
+  children: React.ReactNode;
+  hasEvidence?: boolean;
+  missCount?: number;
+  liftCount?: number;
+}) {
   const { t } = useTranslate();
-  const [expanded, setExpanded] = useState(false);
+  const [expansion, setExpansion] = useState<boolean>();
+  const expanded = expansion ?? missCount > 0;
+  const hasLifts = hasEvidence ?? (liftCount ?? missCount) > 0;
   return (
     <ProgressSection
       title={t('progress.review.title')}
       action={
-        hasEvidence
+        hasLifts
           ? {
-              label: t(expanded ? 'progress.review.hide.button' : 'progress.review.show.button'),
-              onPress: () => setExpanded(!expanded),
+              label: t(
+                expanded
+                  ? 'progress.review.hide.button'
+                  : missCount > 0
+                    ? 'progress.review.show_misses.button'
+                    : 'progress.review.show.button',
+                { count: missCount },
+              ),
+              onPress: () => setExpansion(!expanded),
             }
           : undefined
       }
     >
-      {hasEvidence ? (
-        expanded && children
-      ) : (
-        <SurfaceText font="text-sm">{t('progress.review.sparse.body')}</SurfaceText>
-      )}
+      {hasLifts ? expanded && children : <SurfaceText font="text-sm">{t('progress.review.sparse.body')}</SurfaceText>}
     </ProgressSection>
   );
 }

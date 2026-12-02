@@ -240,7 +240,7 @@ var require_validate_schema = __commonJS({
     "use strict";
     module.exports = validate10;
     module.exports.default = validate10;
-    var schema34 = { "type": "string", "enum": ["none", "external", "bodyweight"] };
+    var schema34 = { "type": "string", "enum": ["none", "external", "bodyweight", "assisted"] };
     var schema17 = { "type": "string", "enum": ["kilograms", "pounds", "nil"] };
     var pattern0 = new RegExp("^-?\\d+(\\.\\d+)?$", "u");
     function validate15(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
@@ -342,8 +342,8 @@ var require_validate_schema = __commonJS({
           }
           errors++;
         }
-        if (data.startingWeight === void 0) {
-          const err2 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "startingWeight" }, message: "must have required property 'startingWeight'" };
+        if (data.increment === void 0) {
+          const err2 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "increment" }, message: "must have required property 'increment'" };
           if (vErrors === null) {
             vErrors = [err2];
           } else {
@@ -351,33 +351,24 @@ var require_validate_schema = __commonJS({
           }
           errors++;
         }
-        if (data.increment === void 0) {
-          const err3 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "increment" }, message: "must have required property 'increment'" };
-          if (vErrors === null) {
-            vErrors = [err3];
-          } else {
-            vErrors.push(err3);
-          }
-          errors++;
-        }
         if (data.slotId !== void 0) {
           if (typeof data.slotId !== "string") {
-            const err4 = { instancePath: instancePath + "/slotId", schemaPath: "#/properties/slotId/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            const err3 = { instancePath: instancePath + "/slotId", schemaPath: "#/properties/slotId/type", keyword: "type", params: { type: "string" }, message: "must be string" };
             if (vErrors === null) {
-              vErrors = [err4];
+              vErrors = [err3];
             } else {
-              vErrors.push(err4);
+              vErrors.push(err3);
             }
             errors++;
           }
         }
         if (data.baselineId !== void 0) {
           if (typeof data.baselineId !== "string") {
-            const err5 = { instancePath: instancePath + "/baselineId", schemaPath: "#/properties/baselineId/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            const err4 = { instancePath: instancePath + "/baselineId", schemaPath: "#/properties/baselineId/type", keyword: "type", params: { type: "string" }, message: "must be string" };
             if (vErrors === null) {
-              vErrors = [err5];
+              vErrors = [err4];
             } else {
-              vErrors.push(err5);
+              vErrors.push(err4);
             }
             errors++;
           }
@@ -398,7 +389,16 @@ var require_validate_schema = __commonJS({
           let data4 = data.targetRir;
           if (typeof data4 == "number" && isFinite(data4)) {
             if (data4 > 4 || isNaN(data4)) {
-              const err6 = { instancePath: instancePath + "/targetRir", schemaPath: "#/properties/targetRir/maximum", keyword: "maximum", params: { comparison: "<=", limit: 4 }, message: "must be <= 4" };
+              const err5 = { instancePath: instancePath + "/targetRir", schemaPath: "#/properties/targetRir/maximum", keyword: "maximum", params: { comparison: "<=", limit: 4 }, message: "must be <= 4" };
+              if (vErrors === null) {
+                vErrors = [err5];
+              } else {
+                vErrors.push(err5);
+              }
+              errors++;
+            }
+            if (data4 < 0 || isNaN(data4)) {
+              const err6 = { instancePath: instancePath + "/targetRir", schemaPath: "#/properties/targetRir/minimum", keyword: "minimum", params: { comparison: ">=", limit: 0 }, message: "must be >= 0" };
               if (vErrors === null) {
                 vErrors = [err6];
               } else {
@@ -406,31 +406,22 @@ var require_validate_schema = __commonJS({
               }
               errors++;
             }
-            if (data4 < 0 || isNaN(data4)) {
-              const err7 = { instancePath: instancePath + "/targetRir", schemaPath: "#/properties/targetRir/minimum", keyword: "minimum", params: { comparison: ">=", limit: 0 }, message: "must be >= 0" };
-              if (vErrors === null) {
-                vErrors = [err7];
-              } else {
-                vErrors.push(err7);
-              }
-              errors++;
-            }
           } else {
-            const err8 = { instancePath: instancePath + "/targetRir", schemaPath: "#/properties/targetRir/type", keyword: "type", params: { type: "number" }, message: "must be number" };
+            const err7 = { instancePath: instancePath + "/targetRir", schemaPath: "#/properties/targetRir/type", keyword: "type", params: { type: "number" }, message: "must be number" };
             if (vErrors === null) {
-              vErrors = [err8];
+              vErrors = [err7];
             } else {
-              vErrors.push(err8);
+              vErrors.push(err7);
             }
             errors++;
           }
         }
       } else {
-        const err9 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+        const err8 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
         if (vErrors === null) {
-          vErrors = [err9];
+          vErrors = [err8];
         } else {
-          vErrors.push(err9);
+          vErrors.push(err8);
         }
         errors++;
       }
@@ -1431,7 +1422,7 @@ var require_validate_schema = __commonJS({
             }
             errors++;
           }
-          if (!(data12 === "none" || data12 === "external" || data12 === "bodyweight")) {
+          if (!(data12 === "none" || data12 === "external" || data12 === "bodyweight" || data12 === "assisted")) {
             const err20 = { instancePath: instancePath + "/resistance", schemaPath: "#/definitions/Resistance/enum", keyword: "enum", params: { allowedValues: schema34.enum }, message: "must be equal to one of the allowed values" };
             if (vErrors === null) {
               vErrors = [err20];
@@ -2153,8 +2144,8 @@ var require_validate_schema = __commonJS({
             }
             errors++;
           }
-          if (11 !== data0) {
-            const err5 = { instancePath: instancePath + "/version", schemaPath: "#/properties/version/const", keyword: "const", params: { allowedValue: 11 }, message: "must be equal to constant" };
+          if (12 !== data0) {
+            const err5 = { instancePath: instancePath + "/version", schemaPath: "#/properties/version/const", keyword: "const", params: { allowedValue: 12 }, message: "must be equal to constant" };
             if (vErrors === null) {
               vErrors = [err5];
             } else {

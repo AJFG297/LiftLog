@@ -267,11 +267,14 @@ it('matches normalized unlinked movements and rechecks slot eligibility across a
   const linked = save(squat.with({ exerciseId: 'catalog-squat' }));
   expect(linked.adaptiveProgression).toEqual(squat.adaptiveProgression);
   expect(save(linked.with({ name: 'Back Squat' })).adaptiveProgression).toEqual(linked.adaptiveProgression);
+  const bodyweight = save(linked.with({ resistance: 'bodyweight' }));
+  expect(bodyweight.adaptiveProgression?.slotId).toBe(linked.adaptiveProgression?.slotId);
+  expect(bodyweight.adaptiveProgression?.baselineId).not.toBe(linked.adaptiveProgression?.baselineId);
   expect(
     save(
-      linked.with({
-        resistance: 'bodyweight',
-        adaptiveProgression: { ...linked.adaptiveProgression!, baselineId: 'other' },
+      bodyweight.with({
+        resistance: 'none',
+        adaptiveProgression: { ...bodyweight.adaptiveProgression!, baselineId: 'other' },
       }),
     ).adaptiveProgression,
   ).toBeUndefined();

@@ -9,7 +9,7 @@ import type {
 import type { WeightJSON } from '@/models/storage/versions/libs/weight';
 
 export interface SessionJSON {
-  version: 11;
+  version: 12;
   id: string;
   blueprint: { name: string; notes: string };
   recordedExercises: RecordedExerciseJSON[];
@@ -55,6 +55,7 @@ export interface AdaptiveAssignmentJSON {
   sourceWorkoutId?: string | undefined;
   reason:
     | 'starting'
+    | 'establish'
     | 'partial'
     | 'differentLoad'
     | 'buildReps'
@@ -63,12 +64,17 @@ export interface AdaptiveAssignmentJSON {
     | 'effortLow'
     | 'increase'
     | 'smallerIncrease'
+    | 'overrideHold'
+    | 'overrideIncrease'
+    | 'layoffHold'
+    | 'assistanceComplete'
     | 'equipmentLimit'
     | 'repeatedMiss';
+  layoffDays?: number | undefined;
   logged: number;
   atCeiling: number;
   previousReps: number[];
-  /** Actual increase over the source prescription, used to compare past jump outcomes. */
+  /** Magnitude of the load change from the source prescription, used to compare past jump outcomes. */
   appliedIncrement?: WeightJSON | undefined;
 }
 

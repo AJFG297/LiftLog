@@ -1,11 +1,16 @@
-import { adaptiveEligible } from '@/models/session-models/adaptive-progression';
-import { AdaptiveEditor, type AdaptiveEditorProps } from '@/components/presentation/workout-editor/adaptive-editor';
+import { adaptiveEligible, createAdaptiveProgression } from '@/models/session-models/adaptive-progression';
+import { AdaptiveControls, type AdaptiveEditorProps } from './adaptive-form';
 import { Chip } from '@/components/presentation/foundation/chip';
 import { RadioMark } from '@/components/presentation/foundation/radio-mark';
 import { SurfaceText } from '@/components/presentation/foundation/surface-text';
 import { MIN_TOUCH_TARGET } from '@/components/presentation/foundation/touch-target';
-import { progressionPreview, type PreviewRow } from '@/components/presentation/workout-editor/progression-preview';
 import {
+  adaptivePreviewWeightKnown,
+  progressionPreview,
+  type PreviewRow,
+} from '@/components/presentation/workout-editor/progression-preview';
+import {
+  adaptiveOptionBody,
   previewNoteOf,
   progressionOptionBody,
   repsTargetText,
@@ -29,97 +34,125 @@ import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import type { TranslateFn } from '@/i18n/translate-fn';
 import { ProgressionRule, uniformTarget, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { RecordedWeightedExercise } from '@/models/session-models';
-import { WeightUnit } from '@/models/weight';
+import { resistanceLoadText, Weight } from '@/models/weight';
+import type { AdaptiveEquipment } from '@/models/session-models/adaptive-progression';
 import { useTranslate } from '@tolgee/react';
 import BigNumber from 'bignumber.js';
 import { ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-export interface ProgressionSheetContentProps extends Omit<AdaptiveEditorProps, 'onAdaptiveChange'> {
+export interface ProgressionSheetContentProps extends Omit<
+  AdaptiveEditorProps,
+  'onAdaptiveChange' | 'suggestionRoutine'
+> {
   onAdaptiveChange?: AdaptiveEditorProps['onAdaptiveChange'];
-  exercise: WeightedExerciseBlueprint;
-  /** The step a preset adds when the exercise has none yet, such as the equipment's. */
-  fallbackStep: BigNumber;
-  /** A weight step with its unit, "2.5 kg". */
-  formatStep: (step: BigNumber) => string;
-  /** A weight with its unit, "102.5 kg". */
+  suggestedWeight?: Weight;
+  equipment?: AdaptiveEquipment;
   formatWeight: (weight: BigNumber) => string;
-  /** The complete exercise next time opens on, including earned progression. */
   nextExercise: RecordedWeightedExercise;
   weightKnown: boolean;
-  unit: WeightUnit;
   onChange: (progression: ProgressionRule[]) => void;
 }
 
-/**
- * The progression sheet's content (PM-48): Add weight, Reps then weight or Off as radio cards explained
- * with the exercise's numbers, the picked one's step and rep limit as chips, what the next sessions look
- * like if every target is hit, and the full rule list under Rules for anything else.
- */
+const ASSISTED_PRESET_LABELS = {
+  weight: 'progression_sheet.assisted.weight.label',
+  double: 'progression_sheet.assisted.double.label',
+} as const;
+
 export function ProgressionSheetContent(props: ProgressionSheetContentProps) {
   const { t } = useTranslate();
-  const { exercise } = props;
+  const { exercise, onAdaptiveChange, suggestedWeight } = props;
   const choice = progressionChoiceOf(exercise.progression);
   const presets = offersProgressionPresets(exercise);
-  const usesAdaptiveTraining = !!exercise.adaptiveProgression && adaptiveEligible(exercise);
-  const preview = usesAdaptiveTraining ? [] : progressionPreview(props.nextExercise, props.unit);
+  const eligible = adaptiveEligible(exercise);
+  const config = eligible ? exercise.adaptiveProgression : undefined;
+  const assisted = exercise.resistance === 'assisted';
+  const preview = progressionPreview(props.nextExercise, props.unit, props.equipment, props.weightKnown);
+  const weightKnown = config ? adaptivePreviewWeightKnown(props.nextExercise, props.weightKnown) : props.weightKnown;
+  const formatWeight = (weight: BigNumber) =>
+    resistanceLoadText(
+      new Weight(weight, props.unit),
+      exercise.resistance,
+      t('exercise.short_bodyweight.label'),
+      props.formatWeight(weight),
+    );
 
   return (
     <View style={{ gap: spacing[4] }}>
-      {usesAdaptiveTraining && !props.onAdaptiveChange ? (
-        <SurfaceText font="text-sm">{t('adaptive.workout_edit.body')}</SurfaceText>
+      {config && !onAdaptiveChange ? <SurfaceText font="text-sm">{t('adaptive.workout_edit.body')}</SurfaceText> : null}
+      {exercise.adaptiveProgression && !eligible ? (
+        <SurfaceText font="text-sm">{t('adaptive.ineligible.body')}</SurfaceText>
       ) : null}
-      {props.onAdaptiveChange ? <AdaptiveEditor {...props} onAdaptiveChange={props.onAdaptiveChange} /> : null}
-      {usesAdaptiveTraining ? null : (
-        <>
-          {presets ? (
-            <View
-              accessibilityRole="radiogroup"
-              accessibilityLabel={t('progression_sheet.choices.label')}
-              style={{ gap: 8 }}
+      {presets && (!config || onAdaptiveChange) ? (
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel={t('progression_sheet.choices.label')}
+          style={{ gap: 8 }}
+        >
+          {onAdaptiveChange && eligible ? (
+            <ChoiceCard
+              testID="progression-adaptive"
+              name={t('adaptive.choice.label')}
+              body={adaptiveOptionBody(t, exercise, new Weight(props.fallbackStep, props.unit), props.formatStep)}
+              selected={!!config}
+              onPress={() => {
+                if (!config)
+                  onAdaptiveChange(
+                    createAdaptiveProgression(suggestedWeight, new Weight(props.fallbackStep, props.unit)),
+                  );
+              }}
             >
-              {PROGRESSION_PRESETS.map((preset) => (
-                <ChoiceCard
-                  key={preset}
-                  testID={`progression-${preset}`}
-                  name={t(PRESET_LABELS[preset])}
-                  body={progressionOptionBody(t, preset, exercise, props.fallbackStep, props.formatStep)}
-                  selected={choice === preset}
-                  onPress={() => {
-                    if (choice !== preset) {
-                      props.onChange(rulesForPreset(preset, exercise, props.fallbackStep));
-                    }
-                  }}
-                >
-                  {choice === preset ? <PresetOptions {...props} preset={preset} /> : null}
-                </ChoiceCard>
-              ))}
-              {choice === 'custom' ? (
-                <ChoiceCard
-                  testID="progression-custom"
-                  name={t('routine_editor.progression.custom.label')}
-                  body={t('progression_sheet.custom.body')}
-                  selected
-                  onPress={() => {}}
-                />
-              ) : null}
-            </View>
+              {config && (
+                <View style={{ paddingLeft: 34 }}>
+                  <AdaptiveControls
+                    {...props}
+                    config={config}
+                    resistance={exercise.resistance}
+                    onChange={onAdaptiveChange}
+                  />
+                </View>
+              )}
+            </ChoiceCard>
           ) : null}
-
-          {preview.length ? (
-            <PreviewTable
-              rows={preview}
-              note={previewNoteOf(t, exercise)}
-              showWeight={exercise.resistance !== 'none'}
-              weightKnown={props.weightKnown}
-              formatWeight={props.formatWeight}
-              formatStep={props.formatStep}
+          {PROGRESSION_PRESETS.map((preset) => (
+            <ChoiceCard
+              key={preset}
+              testID={`progression-${preset}`}
+              name={t(assisted && preset !== 'off' ? ASSISTED_PRESET_LABELS[preset] : PRESET_LABELS[preset])}
+              body={progressionOptionBody(t, preset, exercise, props.fallbackStep, props.formatStep)}
+              selected={!config && choice === preset}
+              onPress={() => {
+                if (config || choice !== preset) {
+                  onAdaptiveChange?.(undefined);
+                  props.onChange(rulesForPreset(preset, exercise, props.fallbackStep));
+                }
+              }}
+            >
+              {!config && choice === preset ? <PresetOptions {...props} preset={preset} /> : null}
+            </ChoiceCard>
+          ))}
+          {!config && choice === 'custom' ? (
+            <ChoiceCard
+              testID="progression-custom"
+              name={t('routine_editor.progression.custom.label')}
+              body={t('progression_sheet.custom.body')}
+              selected
+              onPress={() => {}}
             />
           ) : null}
-
-          <RulesCard exercise={exercise} alwaysOpen={!presets} onChange={props.onChange} />
-        </>
-      )}
+        </View>
+      ) : null}
+      {preview.length ? (
+        <PreviewTable
+          rows={preview}
+          note={previewNoteOf(t, exercise)}
+          showWeight={exercise.resistance !== 'none'}
+          weightKnown={weightKnown}
+          formatWeight={formatWeight}
+          formatStep={props.formatStep}
+        />
+      ) : null}
+      {!config && <RulesCard exercise={exercise} alwaysOpen={!presets} onChange={props.onChange} />}
     </View>
   );
 }
@@ -156,14 +189,23 @@ function PresetOptions(props: ProgressionSheetContentProps & { preset: Progressi
           ))}
         </ChipLine>
       ) : null}
-      <ChipLine label={t('progression_sheet.step.label')}>
+      <ChipLine
+        label={t(
+          exercise.resistance === 'assisted' ? 'progression_sheet.step.assisted.label' : 'progression_sheet.step.label',
+        )}
+      >
         {stepChoices(step).map((choice) => (
           <Chip
             key={choice.toString()}
             testID={`progression-step-${choice.toString()}`}
             numeric
             label={props.formatStep(choice)}
-            accessibilityLabel={t('progression_sheet.step.accessibility_label', { step: props.formatStep(choice) })}
+            accessibilityLabel={t(
+              exercise.resistance === 'assisted'
+                ? 'progression_sheet.step.assisted.accessibility_label'
+                : 'progression_sheet.step.accessibility_label',
+              { step: props.formatStep(choice) },
+            )}
             selected={choice.isEqualTo(step)}
             onPress={() => props.onChange(withProgressionStep(exercise, choice).progression)}
           />
@@ -323,7 +365,7 @@ function previewCells(
       ? props.formatWeight(row.weight)
       : row.weight.isZero()
         ? t('progression_sheet.preview.start.label')
-        : `+${props.formatStep(row.weight)}`;
+        : `${row.weight.isNegative() ? '−' : '+'}${props.formatStep(row.weight.abs())}`;
   return {
     when:
       row.after === 0
@@ -334,7 +376,12 @@ function previewCells(
     tag: !row.change
       ? undefined
       : row.change.axis === 'load'
-        ? t('progression_sheet.preview.load_change.label', { amount: props.formatStep(row.change.amount) })
+        ? t(
+            row.change.assisted
+              ? 'progression_sheet.preview.assistance_change.label'
+              : 'progression_sheet.preview.load_change.label',
+            { amount: props.formatStep(row.change.amount) },
+          )
         : t(
             row.change.amount.isEqualTo(1)
               ? 'progression_sheet.preview.reps_change_one.label'

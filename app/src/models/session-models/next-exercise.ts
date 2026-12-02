@@ -1,4 +1,10 @@
-import { lineageKeys, MovementKey, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
+import {
+  lineageKeys,
+  MovementKey,
+  type Resistance,
+  SessionBlueprint,
+  WeightedExerciseBlueprint,
+} from '@/models/blueprint-models';
 import { CarryOverOptions, LatestByLineage, nextRecordedExercise } from '@/models/session-models/carry-over';
 import type { RecordedExercise } from '@/models/session-models/recorded-exercise';
 import { RecordedWeightedExercise } from '@/models/session-models/recorded-weighted-exercise';
@@ -39,6 +45,7 @@ export interface NextTime {
   target: TodaysTarget;
   /** A bodyweight movement: its weight is what is added, and none reads as bodyweight. */
   usesBodyweight: boolean;
+  resistance: Resistance;
 }
 
 /**
@@ -68,7 +75,14 @@ export function nextTimeOf(
     }
     const previous = carriedFrom(opened, sessionExercises, routine.exercises, latest);
     const target = todaysTarget(opened, previous, previous !== undefined);
-    return target && { routineName: routine.name, target, usesBodyweight: planned.resistance === 'bodyweight' };
+    return (
+      target && {
+        routineName: routine.name,
+        target,
+        usesBodyweight: planned.resistance === 'bodyweight',
+        resistance: planned.resistance,
+      }
+    );
   }
   return undefined;
 }

@@ -10,12 +10,15 @@ import { RecordedWeightedExercise } from './recorded-weighted-exercise';
 import { withAddedSet, withSetKind, withSetRemoved, withSetRestored, withSetLogged, withSetToggled } from './set-entry';
 import {
   adaptiveEligible,
+  DETRAINING_DAYS,
   copyAdaptiveBlueprint,
   createAdaptiveProgression,
   openAdaptiveExercise,
   qualifyingAdaptiveReps,
   reconcileAdaptiveBlueprint,
   sameAdaptivePrescription,
+  smallerStepCandidates,
+  suggestedDeloadWeight,
 } from './adaptive-progression';
 
 const kg = (n: number) => new Weight(n, 'kilograms');
@@ -140,13 +143,14 @@ describe('adaptive prescriptions', () => {
     for (const ex of [
       done,
       reverted.recordedExercises[0] as RecordedWeightedExercise,
-      RecordedWeightedExercise.fromJSON(legacy),
+      ...(resistance === 'none' ? [RecordedWeightedExercise.fromJSON(legacy)] : []),
     ]) {
       expect(ex.adaptiveAssignment).toEqual(issued.adaptiveAssignment);
       expect(ex.potentialSets.map((s) => s.set?.repsCompleted)).toEqual([12, 12, 12]);
       expect(qualifyingAdaptiveReps(ex)).toBeUndefined();
       expect(open([ex]).adaptiveAssignment!.reason).toBe('starting');
     }
+    expect(open([RecordedWeightedExercise.fromJSON(legacy)]).adaptiveAssignment!.reason).toBe('starting');
   });
 
   it('keeps logged sets without their assigned identity when the exercise editor swaps movements', () => {
@@ -296,8 +300,316 @@ describe('adaptive prescriptions', () => {
 
   it('leaves legacy and ineligible prescriptions on their existing path', () => {
     expect(openAdaptiveExercise(WeightedExerciseBlueprint.empty(), [], 'kilograms')).toBeUndefined();
-    expect(adaptiveEligible(plan.with({ resistance: 'bodyweight' }))).toBe(false);
+    expect(adaptiveEligible(plan.with({ resistance: 'none' }))).toBe(false);
     expect(adaptiveEligible(plan.with({ plannedSets: [{ kind: 'drop', reps: { min: 8, max: 12 } }] }))).toBe(false);
     expect(adaptiveEligible(plan.with({ plannedSets: [] }))).toBe(false);
+  });
+});
+
+describe('adaptive loads beyond the original prescription', () => {
+  const withLoad = (exercise: RecordedWeightedExercise, weight: Weight, ...reps: number[]) =>
+    log(exercise.with({ potentialSets: exercise.potentialSets.map((set) => set.with({ weight })) }), ...reps);
+
+  it('progresses bodyweight from zero added load and rejects a negative baseline or zero increment', () => {
+    const config = createAdaptiveProgression(kg(0), kg(2.5));
+    const pullUp = plan.with({ resistance: 'bodyweight', adaptiveProgression: config });
+    expect(adaptiveEligible(pullUp)).toBe(true);
+    const opened = open([], pullUp);
+    expect(opened.adaptiveAssignment).toMatchObject({ weight: kg(0), reason: 'starting' });
+    const recorded = RecordedWeightedExercise.fromJSON(log(opened, 12, 12, 12).toJSON());
+    expect(recorded.hasLoggedAdaptiveSet).toBe(true);
+    expect(qualifyingAdaptiveReps(recorded)).toBe(36);
+    expect(open([recorded], pullUp).adaptiveAssignment).toMatchObject({ weight: kg(2.5), reason: 'increase' });
+    expect(open([withLoad(opened, kg(-5), 12, 12, 12)], pullUp).adaptiveAssignment).toMatchObject({
+      weight: kg(0),
+      reason: 'differentLoad',
+    });
+    for (const invalid of [{ startingWeight: kg(-5) }, { increment: kg(0) }]) {
+      expect(
+        openAdaptiveExercise(pullUp.with({ adaptiveProgression: { ...config, ...invalid } }), [], 'kilograms'),
+      ).toBeUndefined();
+    }
+  });
+
+  it('round-trips an unset baseline and keeps it through step edits', () => {
+    const config = createAdaptiveProgression(undefined, kg(2.5));
+    const unset = plan.with({ adaptiveProgression: config });
+    const json = unset.toJSON();
+    expect(JSON.stringify(json)).not.toContain('startingWeight');
+    const parsed = WeightedExerciseBlueprint.fromJSON(json);
+    expect(parsed.equals(unset)).toBe(true);
+    expect(copyAdaptiveBlueprint(parsed).adaptiveProgression).toMatchObject({ startingWeight: undefined });
+    const changedStep = parsed.with({ adaptiveProgression: { ...config, increment: kg(5) } });
+    expect(reconcileAdaptiveBlueprint(unset, changedStep).adaptiveProgression?.baselineId).toBe(config.baselineId);
+    const changedStart = parsed.with({ adaptiveProgression: { ...config, startingWeight: kg(50) } });
+    expect(reconcileAdaptiveBlueprint(unset, changedStart).adaptiveProgression?.baselineId).not.toBe(config.baselineId);
+  });
+
+  it('establishes from complete, uniform, valid sets and evaluates performance at the logged load', () => {
+    const unset = plan.with({ adaptiveProgression: createAdaptiveProgression(undefined, kg(2.5)) });
+    const opened = open([], unset);
+    expect(opened.adaptiveAssignment).toMatchObject({ weight: kg(0), reason: 'establish' });
+    const withFallback = openAdaptiveExercise(unset, [], 'kilograms', {}, [], { fallbackStartWeight: kg(50) })!;
+    const mixed = withLoad(opened, kg(55), 12, 12, 12).withWeight(1, kg(50), 'thisSet');
+    for (const attempt of [withLoad(opened, kg(55), 12, 12), log(opened, 12, 12, 12), mixed]) {
+      expect(open([attempt], unset).adaptiveAssignment).toMatchObject({ weight: kg(0), reason: 'establish' });
+    }
+    expect(open([withLoad(withFallback, kg(55), 12)], unset).adaptiveAssignment).toMatchObject({
+      weight: kg(50),
+      reason: 'establish',
+    });
+    expect(open([withLoad(opened, kg(55), 12, 8, 7)], unset).adaptiveAssignment).toMatchObject({
+      weight: kg(55),
+      reason: 'buildReps',
+    });
+    expect(open([withLoad(opened, kg(55), 12, 12, 12)], unset).adaptiveAssignment).toMatchObject({
+      weight: kg(57.5),
+      reason: 'increase',
+    });
+    const bodyweight = unset.with({ resistance: 'bodyweight' });
+    expect(open([log(open([], bodyweight), 12, 12, 12)], bodyweight).adaptiveAssignment).toMatchObject({
+      weight: kg(2.5),
+      reason: 'increase',
+    });
+  });
+
+  it('promotes only complete, heavier, uniform attempts that reached the rep floor', () => {
+    const opened = open();
+    const hold = open([withLoad(opened, kg(65), 12, 8, 8)]).adaptiveAssignment;
+    expect(hold).toMatchObject({ weight: kg(65), reason: 'overrideHold' });
+    expect(hold?.appliedIncrement).toBeUndefined();
+    const hit = withLoad(opened, kg(65), 12, 12, 12);
+    expect(open([hit]).adaptiveAssignment).toMatchObject({
+      weight: kg(67.5),
+      appliedIncrement: kg(2.5),
+      reason: 'overrideIncrease',
+    });
+    const limited = openAdaptiveExercise(plan, [hit], 'kilograms', { maximum: kg(65) });
+    expect(limited?.adaptiveAssignment).toMatchObject({ weight: kg(65), reason: 'equipmentLimit' });
+    const mixed = hit.withWeight(1, kg(60), 'thisSet');
+    for (const attempt of [
+      withLoad(opened, kg(55), 12, 12, 12),
+      withLoad(opened, kg(65), 12, 12),
+      withLoad(opened, kg(65), 12, 12, 7),
+      mixed,
+    ]) {
+      expect(open([attempt]).adaptiveAssignment).toMatchObject({ weight: kg(60), reason: 'differentLoad' });
+    }
+  });
+
+  it.each([undefined, kg(60)])(
+    'checks effort at an established or promoted load with starting weight %s',
+    (startingWeight) => {
+      const effortPlan = plan.with({ adaptiveProgression: createAdaptiveProgression(startingWeight, kg(2.5), 2) });
+      const hit = withLoad(open([], effortPlan), kg(65), 12, 12, 12);
+      const low = hit.withRpe(0, 9);
+      const rated = hit.withRpe(0, 8).withRpe(1, 8).withRpe(2, 8);
+      const conflict = rated.withSet(0, (set) => set.with({ kind: 'failure' }));
+      for (const [attempt, reason] of [
+        [hit, 'effortMissing'],
+        [low, 'effortLow'],
+        [conflict, 'effortConflict'],
+      ] as const) {
+        expect(open([attempt], effortPlan).adaptiveAssignment).toMatchObject({ weight: kg(65), reason });
+      }
+      expect(open([rated], effortPlan).adaptiveAssignment).toMatchObject({
+        weight: kg(67.5),
+        reason: startingWeight ? 'overrideIncrease' : 'increase',
+      });
+    },
+  );
+
+  it('holds a working load at the 21-day threshold and waits for one fresh successful attempt', () => {
+    const atMs = at.toInstant().toEpochMilli();
+    const breakMs = DETRAINING_DAYS * 86_400_000;
+    const opened = open();
+    const recent = log(opened, 12, 12, 12);
+    const override = withLoad(opened, kg(65), 12, 12, 12);
+    const next = (attempt: RecordedWeightedExercise, elapsed: number, timeMs: number | undefined = atMs) =>
+      openAdaptiveExercise(plan, [opened, attempt], 'kilograms', {}, ['unlogged', 'last'], {
+        nowMs: atMs + elapsed,
+        attemptTimesMs: [atMs + elapsed, timeMs],
+      })!;
+    expect(next(recent, breakMs - 1).adaptiveAssignment?.reason).toBe('increase');
+    expect(next(recent, breakMs).adaptiveAssignment).toMatchObject({
+      weight: kg(60),
+      reason: 'layoffHold',
+      layoffDays: 21,
+      sourceWorkoutId: 'last',
+    });
+    const held = next(override, breakMs + 86_400_000);
+    expect(held.adaptiveAssignment).toMatchObject({ weight: kg(65), reason: 'layoffHold', layoffDays: 22 });
+    expect(held.adaptiveAssignment?.appliedIncrement).toBeUndefined();
+    expect(next(log(held, 12, 12, 12), breakMs, atMs + breakMs).adaptiveAssignment?.reason).toBe('increase');
+    expect(next(log(opened, 12, 11, 12), breakMs).adaptiveAssignment?.reason).toBe('buildReps');
+    expect(open([recent]).adaptiveAssignment?.reason).toBe('increase');
+  });
+
+  it('tries plate combinations nearest a half step before falling back to the full increase', () => {
+    const plates = [25, 20, 15, 10, 5, 2.5, 1.25, 0.5];
+    const weights = (steps: Weight[]) => steps.map((step) => step.value.toNumber());
+    expect(weights(smallerStepCandidates(kg(5), kg(1), plates))).toEqual([2.5, 2, 1.5, 1, 3, 3.5, 4, 4.5]);
+    expect(weights(smallerStepCandidates(kg(5), kg(1)))).toEqual([2, 1, 3, 4]);
+
+    const heavy = plan.with({ adaptiveProgression: createAdaptiveProgression(kg(60), kg(5)) });
+    const history = [log(open([], heavy), 12, 12, 12)];
+    for (let i = 0; i < 2; i++) {
+      const jump = open(history, heavy);
+      history.unshift(log(jump, 7, 8, 8));
+      history.unshift(log(open(history, heavy), 12, 12, 12));
+    }
+    const next = (canLoad: (weight: Weight) => boolean, nowMs?: number) =>
+      openAdaptiveExercise(heavy, history, 'kilograms', { quantum: kg(1), plateSizes: plates, canLoad }, [], {
+        nowMs,
+        attemptTimesMs: [0],
+      })?.adaptiveAssignment;
+    expect(next(() => true)).toMatchObject({ reason: 'smallerIncrease', weight: kg(72.5), appliedIncrement: kg(2.5) });
+    expect(next((w) => w.equals(kg(73)))).toMatchObject({ reason: 'smallerIncrease', weight: kg(73) });
+    expect(next((w) => w.equals(kg(75)))).toMatchObject({ reason: 'increase', weight: kg(75) });
+    expect(next(() => true, DETRAINING_DAYS * 86_400_000)).toMatchObject({ reason: 'layoffHold', weight: kg(70) });
+  });
+
+  it('suggests a lower load on the equipment grid and allows unloaded bodyweight', () => {
+    expect(suggestedDeloadWeight(kg(100), kg(2.5), 'external')).toEqual(kg(90));
+    expect(suggestedDeloadWeight(kg(20), kg(5), 'external')).toEqual(kg(15));
+    expect(
+      suggestedDeloadWeight(kg(61), kg(5), 'external', {
+        quantum: kg(2.5),
+        canLoad: (weight) => weight.equals(kg(51)),
+      }),
+    ).toEqual(kg(51));
+    expect(
+      suggestedDeloadWeight(kg(61), kg(5), 'external', {
+        quantum: kg(2.5),
+        canLoad: (weight) => weight.value.modulo(2.5).isZero(),
+      }),
+    ).toEqual(kg(52.5));
+    expect(
+      suggestedDeloadWeight(kg(61), kg(5), 'external', {
+        quantum: kg(2.5),
+        loadOrigin: kg(20.5),
+      }),
+    ).toEqual(kg(53));
+    expect(suggestedDeloadWeight(kg(5), kg(5), 'external')).toBeUndefined();
+    expect(suggestedDeloadWeight(kg(5), kg(5), 'bodyweight')).toEqual(kg(0));
+    expect(suggestedDeloadWeight(kg(0), kg(5), 'bodyweight')).toBeUndefined();
+    expect(suggestedDeloadWeight(kg(100), kg(5), 'external', { canLoad: () => false })).toBeUndefined();
+  });
+});
+
+describe('adaptive assistance', () => {
+  function assisted(startingWeight: Weight | undefined = kg(20)) {
+    return plan.with({
+      resistance: 'assisted',
+      adaptiveProgression: { ...plan.adaptiveProgression!, startingWeight },
+    });
+  }
+
+  it('is eligible and reduces assistance after every set reaches the ceiling', () => {
+    const blueprint = assisted();
+    expect(adaptiveEligible(blueprint)).toBe(true);
+    const attempt = log(open([], blueprint), 12, 12, 12);
+    expect(open([attempt], blueprint).adaptiveAssignment).toMatchObject({
+      reason: 'increase',
+      weight: kg(17.5),
+      appliedIncrement: kg(2.5),
+    });
+  });
+
+  it('reports the actual reduction when clamped, then graduates once all sets succeed at zero', () => {
+    const blueprint = assisted(kg(2));
+    const initial = log(open([], blueprint), 12, 12, 12);
+    const atBodyweight = open([initial], blueprint);
+    expect(atBodyweight.adaptiveAssignment).toMatchObject({
+      reason: 'increase',
+      weight: kg(0),
+      appliedIncrement: kg(2),
+    });
+    const finished = log(atBodyweight, 12, 12, 12);
+    expect(qualifyingAdaptiveReps(finished)).toBe(36);
+    expect(open([finished], blueprint).adaptiveAssignment).toMatchObject({
+      reason: 'assistanceComplete',
+      weight: kg(0),
+    });
+  });
+
+  it.each([
+    [15, [10, 10, 10], 'overrideHold', 15],
+    [15, [12, 12, 12], 'overrideIncrease', 12.5],
+    [25, [12, 12, 12], 'differentLoad', 20],
+    [15, [7, 12, 12], 'differentLoad', 20],
+    [15, [12, 12], 'differentLoad', 20],
+  ] as const)('handles a %s kg override with reps %j as %s', (weight, reps, reason, next) => {
+    const blueprint = assisted();
+    const attempt = log(open([], blueprint).withWeight(0, kg(weight), 'allSets'), ...reps);
+    expect(open([attempt], blueprint).adaptiveAssignment).toMatchObject({ reason, weight: kg(next) });
+  });
+
+  it('keeps the assigned assistance after mixed overrides', () => {
+    const blueprint = assisted();
+    const attempt = log(open([], blueprint).withWeight(0, kg(15), 'thisSet'), 12, 12, 12);
+    expect(open([attempt], blueprint).adaptiveAssignment).toMatchObject({ reason: 'differentLoad', weight: kg(20) });
+  });
+
+  it('holds after a layoff and requires the effort goal before reducing assistance', () => {
+    const blueprint = assisted();
+    const attempt = log(open([], blueprint), 12, 12, 12);
+    const hold = openAdaptiveExercise(blueprint, [attempt], 'kilograms', {}, [], {
+      attemptTimesMs: [at.toInstant().toEpochMilli()],
+      nowMs: at.plusDays(DETRAINING_DAYS).toInstant().toEpochMilli(),
+    });
+    expect(hold?.adaptiveAssignment).toMatchObject({
+      reason: 'layoffHold',
+      weight: kg(20),
+      layoffDays: DETRAINING_DAYS,
+    });
+
+    const withEffort = blueprint.with({ adaptiveProgression: { ...blueprint.adaptiveProgression!, targetRir: 2 } });
+    expect(open([log(open([], withEffort), 12, 12, 12)], withEffort).adaptiveAssignment).toMatchObject({
+      reason: 'effortMissing',
+      weight: kg(20),
+    });
+  });
+
+  it('establishes assistance from a first complete workout at one load', () => {
+    const baseline = assisted();
+    const blueprint = baseline.with({
+      adaptiveProgression: { ...baseline.adaptiveProgression!, startingWeight: undefined },
+    });
+    const first = open([], blueprint);
+    expect(first.adaptiveAssignment).toMatchObject({ reason: 'establish', weight: kg(0) });
+    const attempt = log(first.withWeight(0, kg(20), 'allSets'), 10, 10, 10);
+    expect(open([attempt], blueprint).adaptiveAssignment).toMatchObject({ reason: 'buildReps', weight: kg(20) });
+  });
+
+  it.each([
+    [20, 22.5],
+    [50, 55],
+    [0, 2.5],
+    [21, 25],
+  ])('deloads %s kg to %s kg of assistance', (start, next) => {
+    expect(suggestedDeloadWeight(kg(start), kg(2.5), 'assisted')).toEqual(kg(next));
+  });
+
+  it('checks the equipment grid, maximum, and supported loads when adding assistance', () => {
+    const equipment = {
+      quantum: kg(5),
+      loadOrigin: kg(1),
+      maximum: kg(31),
+      canLoad: (weight: Weight) => weight.equals(kg(31)),
+    };
+    expect(suggestedDeloadWeight(kg(20), kg(2.5), 'assisted', equipment)).toEqual(kg(31));
+    expect(suggestedDeloadWeight(kg(20), kg(2.5), 'assisted', { ...equipment, maximum: kg(30) })).toBeUndefined();
+  });
+});
+
+it('discards an issued target when an active exercise switches to assisted resistance', () => {
+  const started = open();
+  const session = makeSession([plan]).withExercise(0, started);
+  const assistance = plan.with({ resistance: 'assisted' });
+  const result = sessionWithExerciseEdited(session, 0, assistance, { latest: {}, unit: 'kilograms' });
+  expect(result.recordedExercises[0]).toMatchObject({
+    blueprint: { resistance: 'assisted' },
+    adaptiveAssignment: undefined,
   });
 });

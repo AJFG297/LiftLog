@@ -119,7 +119,10 @@ export default function ProgressScreen() {
           <TrainingSection
             review={
               review.enabled && (
-                <TrainingReviewSection hasEvidence={review.lifts.length > 0}>
+                <TrainingReviewSection
+                  missCount={review.lifts.filter((lift) => lift.kind === 'miss').length}
+                  liftCount={review.lifts.length}
+                >
                   {review.lifts.map((lift) => {
                     const shares = muscleSharesOf(exercises[lift.exercise.exerciseId]);
                     return (

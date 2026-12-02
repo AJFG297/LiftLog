@@ -8,6 +8,7 @@ import {
   dedupeBuiltInExercises,
   dedupeBuiltInExercisesDataMigration,
 } from '@/services/data-migrations/dedupe-builtin-exercises';
+import { clampWorkoutVolume, clampWorkoutVolumeDataMigration } from '@/services/data-migrations/clamp-workout-volume';
 import { readHiddenBuiltInIds } from '@/services/hidden-built-in-exercises';
 import { importBackends, importBackendsDataMigration } from '@/services/data-migrations/import-backends';
 import { linkExerciseIds, linkExerciseIdsDataMigration } from '@/services/data-migrations/link-exercise-ids';
@@ -73,6 +74,10 @@ export class DatabaseImportService implements DatabaseImporter {
     if (!dataMigrationsRun.includes('INDEX_ADAPTIVE_JUMP_EVIDENCE')) {
       await this.workoutRepository.backfillAdaptiveEvidence();
       await this.db.insert(dataMigrationsSchema).values({ id: 'INDEX_ADAPTIVE_JUMP_EVIDENCE' });
+    }
+
+    if (!dataMigrationsRun.includes(clampWorkoutVolumeDataMigration)) {
+      await clampWorkoutVolume(this.db);
     }
 
     console.info('Imported old data to DB in ' + (performance.now() - now) + 'ms');

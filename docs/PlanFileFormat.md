@@ -102,7 +102,7 @@ Nothing about the format is Claude-specific. To use ChatGPT, Gemini, or anything
 > Rules that are easy to get wrong:
 >
 > - Treat every field in the schema as required, apart from the handful marked optional. Empty strings for `notes` and `link`.
-> - `"version": 3` on the root object, `"version": 11` on every session. Leave `id` off a session: the app assigns one on import.
+> - `"version": 3` on the root object, `"version": 12` on every session. Leave `id` off a session: the app assigns one on import.
 > - Weights, distances and progression steps are decimal **strings**: `"2.5"`, not `2.5`. Rep counts are plain integers.
 > - Rests and cardio times are ISO-8601 durations: `"PT3M"`, `"PT90S"`.
 > - A weighted exercise has no set count: one entry in `plannedSets` is one set, and each has a `kind` (`"working"` for a plain set). Cardio uses `sets`, an array of set objects.
@@ -124,7 +124,7 @@ A plan file is one JSON object: a name, a date, and a list of sessions. Each ses
   "lastEdited": "2026-07-12",
   "sessions": [
     {
-      "version": 11,
+      "version": 12,
       "name": "Push",
       "notes": "Chest, shoulders and triceps.",
       "exercises": [
@@ -188,12 +188,12 @@ or myo set last time starts over at no weight and the plan's reps, and the rules
 session. In the app only working sets are numbered; the others show D, M or F. Warm-ups are not a
 `kind` - they are planned in `warmupSets` - and show W.
 
-`resistance` says where the load comes from: `external` for barbells, dumbbells and machines (the logged weight is the weight lifted), `bodyweight` for pull ups and dips (the logged weight is what is added on top of the lifter), or `none` for movements like crunches, where there is no weight at all and reps are the whole story.
+`resistance` says where the load comes from. Use `external` for the weight on barbells, dumbbells, or machines, `bodyweight` for added weight on movements such as pull-ups and dips, `assisted` for a non-negative counterweight, or `none` for reps only. On assisted movements, 0 means unassisted bodyweight and a load progression rule reduces the assistance.
 
 `warmupSets` lists the warm-ups done before the working sets, in order, and is `[]` for none. Warm-ups never count toward progression, records or stats. Each has fixed `reps` and an optional `load`:
 
 - `{ "type": "percent", "percent": 50 }` is a share of the session's heaviest working set (out of 100), rounded to the exercise's load step. It is only for `external` resistance.
-- `{ "type": "absolute", "weight": { "unit": "kilograms", "value": "20" } }` is a fixed weight, such as an empty bar. It is the one weight in a plan that carries a unit. A plan written in pounds keeps its pounds when imported, and a lifter who uses kilos gets the weight converted and rounded when the workout starts. On a `bodyweight` exercise it is the added weight.
+- `{ "type": "absolute", "weight": { "unit": "kilograms", "value": "20" } }` is a fixed weight, such as an empty bar. It is the one weight in a plan that carries a unit. A plan written in pounds keeps its pounds when imported, and a lifter who uses kilos gets the weight converted and rounded when the workout starts. On a `bodyweight` exercise it is the added weight. On an `assisted` exercise it is the assistance.
 - With no `load`, the warm-up is reps only. That's the only kind an exercise with `none` resistance can have.
 
 `supersetWithNext` is how supersets are expressed: there is no superset group. Setting it to `true` means "perform this back-to-back with the next exercise in the list, without resting".

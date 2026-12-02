@@ -11,7 +11,12 @@ const state = vi.hoisted(() => ({ draft: false, push: vi.fn() }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock('@/store', () => ({ useAppSelector: () => 'program' }));
 vi.mock('@/components/smart/routine-draft', () => ({ useRoutineDraft: () => state.draft }));
-vi.mock('@tolgee/react', () => ({ useTranslate: () => ({ t: (key: string) => key }) }));
+vi.mock('@tolgee/react', () => ({
+  useTranslate: () => ({
+    t: (key: string, args?: { count?: number }) =>
+      key === 'progress.review.show_misses.button' ? 'Review volume (' + args?.count + ')' : key,
+  }),
+}));
 vi.mock('react-native', () => ({ View: ({ children }: PropsWithChildren) => <div>{children}</div> }));
 vi.mock('@/hooks/useAppTheme', () => ({ spacing: {}, useAppTheme: () => ({ tokens: {} }) }));
 vi.mock('@/hooks/useFormatDate', () => ({ useFormatDate: () => String }));
@@ -60,11 +65,10 @@ const lift: ReviewedLift = {
 };
 function open() {
   const screen = render(
-    <TrainingReviewSection hasEvidence>
+    <TrainingReviewSection liftCount={1} missCount={1}>
       <TrainingReviewCard lift={lift} muscle={undefined} muscleLabel={String} />
     </TrainingReviewSection>,
   );
-  fireEvent.click(screen.getByText('progress.review.show.button'));
   return screen;
 }
 afterEach(() => {
@@ -92,4 +96,31 @@ it('reopens the existing draft without inserting another edit', () => {
   fireEvent.click(screen.getByText('progress.review.more_recovery.button'));
   fireEvent.click(screen.getByText('progress.review.open_draft.button'));
   expect(state.push).toHaveBeenCalledWith('/routines/manage-workouts/program/manage-session/1');
+});
+
+it('expands for actionable misses, shows their count when collapsed, and reopens', () => {
+  const screen = open();
+  expect(screen.getByText('progress.review.more_recovery.button')).toBeTruthy();
+  fireEvent.click(screen.getByText('progress.review.hide.button'));
+  expect(screen.queryByText('progress.review.more_recovery.button')).toBeNull();
+  fireEvent.click(screen.getByText('Review volume (1)'));
+  expect(screen.getByText('progress.review.more_recovery.button')).toBeTruthy();
+});
+
+it('starts collapsed for gain and hold and opens when the asynchronous review reports a miss', () => {
+  const view = (missCount: number) => (
+    <TrainingReviewSection liftCount={2} missCount={missCount}>
+      Reviewed lifts
+    </TrainingReviewSection>
+  );
+  const screen = render(view(0));
+  expect(screen.getByText('progress.review.show.button')).toBeTruthy();
+  expect(screen.queryByText('Reviewed lifts')).toBeNull();
+  screen.rerender(view(1));
+  expect(screen.getByText('Reviewed lifts')).toBeTruthy();
+  fireEvent.click(screen.getByText('progress.review.hide.button'));
+  screen.rerender(view(0));
+  screen.rerender(view(2));
+  expect(screen.queryByText('Reviewed lifts')).toBeNull();
+  expect(screen.getByText('Review volume (2)')).toBeTruthy();
 });

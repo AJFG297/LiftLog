@@ -51,6 +51,6 @@ export function useTodaysTarget(session: Session): (exercise: RecordedExercise) 
   };
 }
 
-export function usesBodyweight(exercise: RecordedExercise): boolean {
-  return exercise instanceof RecordedWeightedExercise && exercise.blueprint.resistance === 'bodyweight';
+export function targetResistance(exercise: RecordedExercise) {
+  return exercise instanceof RecordedWeightedExercise ? exercise.blueprint.resistance : undefined;
 }

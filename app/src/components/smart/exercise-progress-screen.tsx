@@ -1,3 +1,8 @@
+import { routineDraftAt } from './routine-draft';
+import { applyAdaptiveDeload, deloadWeightFor } from './adaptive-deload';
+import { routineEditorHref } from './routines-href';
+import { useToast } from '@/components/presentation/foundation/toast';
+import { formatWeightText } from '@/components/presentation/foundation/weight-format';
 import { getRoutineExerciseEditorHref } from './routine-exercise-editor';
 import { homeWorkoutHref } from './home-workout-href';
 import { Card } from '@/components/presentation/foundation/card';
@@ -31,12 +36,13 @@ import { numberStyle, spacing } from '@/hooks/useAppTheme';
 import { useFormatDate } from '@/hooks/useFormatDate';
 import { usePreferredWeightSuffix, usePreferredWeightUnit } from '@/hooks/usePreferredWeightUnit';
 import { useProgressHistory } from '@/hooks/useProgressHistory';
+import { useNow } from '@/hooks/useNow';
 import { useToday } from '@/hooks/useToday';
 import { ExerciseId, movementKeyFor } from '@/models/blueprint-models';
 import { ExerciseDescriptor } from '@/models/exercise-models';
 import { nextTimeOf, upcomingRoutineOrder } from '@/models/session-models/next-exercise';
-import { shortFormatWeightUnit } from '@/models/weight';
-import { useAppSelector, useAppSelectorWithArg } from '@/store';
+import { shortFormatWeightUnit, type Weight } from '@/models/weight';
+import { useAppSelector, useAppSelectorWithArg, useAppStore } from '@/store';
 import { selectActiveProgram } from '@/store/program';
 import { setPinnedLifts } from '@/store/settings';
 import { togglePinned } from '@/store/settings/pinned-lifts';
@@ -119,9 +125,12 @@ export function ExerciseProgressScreen({ exerciseId }: { exerciseId: ExerciseId 
   const dispatch = useDispatch();
   const router = useRouter();
   const formatDate = useFormatDate();
+  const store = useAppStore();
+  const toast = useToast();
   const [dismissedReview, setDismissedReview] = useState<string>();
   const programId = useAppSelector((x) => x.program.activePlanId);
   const adaptiveOptions = useAppSelector(selectAdaptiveOptions);
+  const nowMs = useNow(60_000).toInstant().toEpochMilli();
   const unit = usePreferredWeightUnit();
   const history = useProgressHistory();
   const descriptor = useAppSelectorWithArg(selectExerciseById, exerciseId);
@@ -137,7 +146,7 @@ export function ExerciseProgressScreen({ exerciseId }: { exerciseId: ExerciseId 
 
   // Upcoming sessions are in the order the plan comes up; until they load, the plan's own order stands in.
   const routines = upcoming.isSuccess() ? upcomingRoutineOrder(program.sessions, upcoming.data) : program.sessions;
-  const nextTime = nextTimeOf(routines, key, latestExercises, unit, adaptiveOptions);
+  const nextTime = nextTimeOf(routines, key, latestExercises, unit, { ...adaptiveOptions, nowMs });
   const assignment = nextTime?.target.reason.kind === 'adaptive' ? nextTime.target.reason.assignment : undefined;
   const comparison = exercise && comparableAttempts(exercise.points, assignment);
   const routineIndex = assignment
@@ -147,20 +156,52 @@ export function ExerciseProgressScreen({ exerciseId }: { exerciseId: ExerciseId 
         ),
       )
     : -1;
+  const routine = program.sessions[routineIndex];
   const exerciseIndex =
-    program.sessions[routineIndex]?.exercises.findIndex(
+    routine?.exercises.findIndex(
       (e) => e instanceof WeightedExerciseBlueprint && e.adaptiveProgression?.slotId === assignment?.slotId,
     ) ?? -1;
+  const candidate = routine?.exercises[exerciseIndex];
+  const routineExercise = candidate instanceof WeightedExerciseBlueprint ? candidate : undefined;
+  const resistance = routineExercise?.resistance;
+  const assisted = resistance === 'assisted';
+  const displayLoad = (weight: Weight) => {
+    const converted = weight.convertTo(unit);
+    return formatWeightText(
+      converted.with({ value: converted.value.decimalPlaces(2) }),
+      resistance,
+      t('exercise.short_bodyweight.label'),
+    );
+  };
+  const deloadWeight = deloadWeightFor(routineExercise, assignment, adaptiveOptions);
+  const weight = deloadWeight && displayLoad(deloadWeight);
   const review =
     assignment?.reason === 'repeatedMiss'
       ? JSON.stringify([assignment.baselineId, assignment.sourceWorkoutId])
       : undefined;
-  const nextTimeTarget = nextTime && targetLabel(t, nextTime.target, nextTime.usesBodyweight, unit);
+  const location = { programId, sessionIndex: routineIndex };
+  function deload() {
+    if (!routine || !assignment || !deloadWeight || !review || !weight) return;
+    const result = applyAdaptiveDeload(store, location, routine, assignment, deloadWeight);
+    if (result === 'openDraft') {
+      router.push(routineEditorHref(programId, routineIndex));
+    } else if (result) {
+      setDismissedReview(review);
+      toast.show({
+        message: t(result === 'draft' ? 'adaptive.deload.draft.body' : 'adaptive.deload.saved.body', {
+          exercise: routineExercise?.name ?? name,
+          weight,
+          routine: routine.name,
+        }),
+      });
+    }
+  }
+  const nextTimeTarget = nextTime && targetLabel(t, nextTime.target, nextTime.resistance, unit);
   const nextTimeLine =
     nextTime &&
     t('progress.exercise.next.line.label', {
       routine: nextTime.routineName,
-      reason: targetReasonText(t, nextTime.target.reason, 'short'),
+      reason: targetReasonText(t, nextTime.target.reason, 'short', nextTime.resistance),
     });
   const nextTimeCard =
     nextTimeTarget && nextTimeLine ? (
@@ -198,7 +239,7 @@ export function ExerciseProgressScreen({ exerciseId }: { exerciseId: ExerciseId 
                 routine: comparison.current.routine,
                 previous: comparison.previous.reps,
                 current: comparison.current.reps,
-                weight: comparison.current.assignment.weight.convertTo(unit).shortLocaleFormat(2),
+                weight: displayLoad(comparison.current.assignment.weight),
               })}
             </SurfaceText>
             {[comparison.previous, comparison.current].map((attempt) => (
@@ -216,21 +257,38 @@ export function ExerciseProgressScreen({ exerciseId }: { exerciseId: ExerciseId 
         ) : null}
         {assignment ? nextTimeCard : null}
         {review && review !== dismissedReview && exerciseIndex >= 0 ? (
-          <>
+          <Card style={{ gap: spacing[2] }}>
+            {weight && (
+              <ActionButton
+                testID="adaptive-deload"
+                label={t(assisted ? 'adaptive.deload.assisted.button' : 'adaptive.deload.button', { weight })}
+                onPress={deload}
+              />
+            )}
             <ActionButton
               testID="adaptive-review"
               variant="secondary"
-              label={t('adaptive.review.button')}
-              onPress={() =>
-                router.push(getRoutineExerciseEditorHref({ programId, sessionIndex: routineIndex, exerciseIndex }))
-              }
+              label={t(assisted ? 'adaptive.review.assisted.button' : 'adaptive.review.button')}
+              onPress={() => {
+                const draft = routineDraftAt(location);
+                const index =
+                  draft?.routine.exercises.findIndex(
+                    (e) =>
+                      e instanceof WeightedExerciseBlueprint && e.adaptiveProgression?.slotId === assignment?.slotId,
+                  ) ?? exerciseIndex;
+                router.push(
+                  index >= 0
+                    ? getRoutineExerciseEditorHref({ ...location, exerciseIndex: index })
+                    : routineEditorHref(programId, routineIndex),
+                );
+              }}
             />
             <ActionButton
               variant="secondary"
               label={t('generic.not_now.button')}
               onPress={() => setDismissedReview(review)}
             />
-          </>
+          </Card>
         ) : null}
         {history && exercise ? (
           <ExerciseBody history={history} exercise={exercise} nextTime={assignment ? null : nextTimeCard} />
@@ -274,7 +332,7 @@ function ExerciseBody({
   const isReps = axisOf(exercise) === 'reps';
   const valueUnit = isReps ? t('progress.reps_unit.label') : unitLabel;
   const setLabels: SetLabels = {
-    usesBodyweight: exercise.blueprint.resistance === 'bodyweight',
+    resistance: exercise.blueprint.resistance,
     bodyweight: t('exercise.short_bodyweight.label'),
     reps: t('progress.reps_unit.label'),
   };

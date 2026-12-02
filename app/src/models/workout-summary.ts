@@ -1,8 +1,7 @@
-import { MovementKey, RepsTarget } from '@/models/blueprint-models';
+import { MovementKey, RepsTarget, type Resistance } from '@/models/blueprint-models';
 import { sameRoutine } from '@/models/routine-identity';
 import { RecordedCardioExercise, RecordedWeightedExercise, Session } from '@/models/session-models';
-import { setKindHas } from '@/models/session-models/set-kind';
-import { todaysTarget } from '@/models/session-models/todays-target';
+import { todaysTarget, topSetIndex } from '@/models/session-models/todays-target';
 import { ADAPTIVE_HISTORY_LIMIT, type AdaptiveHistory } from '@/models/session-models/carry-over';
 import {
   qualifyingAdaptiveReps,
@@ -150,6 +149,7 @@ export interface BestSetComparison {
   best: BestSet;
   /** False for a movement with no load, where only reps are compared. */
   tracksWeight: boolean;
+  assisted?: true;
   change: BestSetChange;
 }
 
@@ -159,31 +159,36 @@ export interface BestSetComparison {
  */
 export function bestSetComparisons(session: Session, previous: Session | undefined): BestSetComparison[] {
   const before = previous ? bestSets(previous) : new Map<MovementKey, ExerciseBest>();
-  return Array.from(bestSets(session), ([key, { name, best, tracksWeight }]) => ({
+  return Array.from(bestSets(session), ([key, { name, best, resistance }]) => ({
     key,
     name,
     best,
-    tracksWeight,
-    change: changeBetween(best, before.get(key)?.best, tracksWeight),
+    tracksWeight: resistance !== 'none',
+    ...(resistance === 'assisted' && { assisted: true }),
+    change: changeBetween(best, before.get(key), resistance),
   }));
 }
 
-function changeBetween(best: BestSet, previous: BestSet | undefined, tracksWeight: boolean): BestSetChange {
-  if (!previous) {
+function changeBetween(best: BestSet, previous: ExerciseBest | undefined, resistance: Resistance): BestSetChange {
+  if (
+    !previous ||
+    (resistance !== previous.resistance && (resistance === 'assisted' || previous.resistance === 'assisted'))
+  ) {
     return { type: 'new' };
   }
-  const delta = best.weight.minus(previous.weight);
-  if (tracksWeight && !delta.value.isZero()) {
+  const delta =
+    resistance === 'assisted' ? previous.best.weight.minus(best.weight) : best.weight.minus(previous.best.weight);
+  if (resistance !== 'none' && !delta.value.isZero()) {
     return { type: 'weight', delta };
   }
-  const reps = best.reps - previous.reps;
+  const reps = best.reps - previous.best.reps;
   return reps === 0 ? { type: 'same' } : { type: 'reps', delta: reps };
 }
 
 interface ExerciseBest {
   name: string;
   best: BestSet;
-  tracksWeight: boolean;
+  resistance: Resistance;
 }
 
 function bestSets(session: Session): Map<MovementKey, ExerciseBest> {
@@ -200,7 +205,7 @@ function bestSets(session: Session): Map<MovementKey, ExerciseBest> {
         continue;
       }
       const candidate = { weight: slot.weight, reps: slot.set.repsCompleted };
-      if (!top || isBetter(candidate, top, exercise.tracksResistance)) {
+      if (!top || isBetter(candidate, top, exercise.blueprint.resistance)) {
         top = candidate;
       }
     }
@@ -208,22 +213,25 @@ function bestSets(session: Session): Map<MovementKey, ExerciseBest> {
       best.set(key, {
         name: current?.name ?? exercise.blueprint.name,
         best: top,
-        tracksWeight: exercise.tracksResistance,
+        resistance: exercise.blueprint.resistance,
       });
     }
   }
   return best;
 }
 
-function isBetter(candidate: BestSet, top: BestSet, tracksWeight: boolean): boolean {
-  if (tracksWeight && !candidate.weight.equals(top.weight, true)) {
-    return candidate.weight.isGreaterThan(top.weight);
+function isBetter(candidate: BestSet, top: BestSet, resistance: Resistance): boolean {
+  if (resistance !== 'none' && !candidate.weight.equals(top.weight, true)) {
+    return resistance === 'assisted'
+      ? candidate.weight.isLessThan(top.weight)
+      : candidate.weight.isGreaterThan(top.weight);
   }
   return candidate.reps > top.reps;
 }
 
 export interface NextTarget {
   name: string;
+  assisted?: true;
   /** Undefined for a movement with no load, or one done with none. */
   weight: Weight | undefined;
   reps: RepsTarget;
@@ -244,17 +252,16 @@ export function nextTargets(next: Session, done: Session): NextTarget[] {
     if (!(exercise instanceof RecordedWeightedExercise) || !logged.has(exercise.movementKey())) {
       return [];
     }
-    const progressed = exercise.potentialSets.filter((s) => setKindHas(s.kind, 'countsTowardsProgression'));
-    const top = (progressed.length ? progressed : exercise.potentialSets).reduce<
-      (typeof exercise.potentialSets)[number] | undefined
-    >((max, slot) => (!max || slot.weight.isGreaterThan(max.weight) ? slot : max), undefined);
+    const top = exercise.potentialSets[topSetIndex(exercise)];
+    const assisted = exercise.blueprint.resistance === 'assisted';
     if (!top) {
       return [];
     }
     return [
       {
         name: exercise.blueprint.name,
-        weight: exercise.tracksResistance && !top.weight.value.isZero() ? top.weight : undefined,
+        weight: exercise.tracksResistance && (assisted || !top.weight.value.isZero()) ? top.weight : undefined,
+        ...(assisted && { assisted: true }),
         reps: top.target,
       },
     ];

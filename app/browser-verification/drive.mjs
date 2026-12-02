@@ -170,8 +170,14 @@ export async function drive({ state, restart, scenario, preset }) {
           await shot(surface + '-' + theme.toLowerCase());
         }
       };
-      await press('Set up adaptive training');
+      await app.getByTestId('progression-adaptive').click();
+      await expect(app.getByTestId('progression-preview').getByText('Start', { exact: true })).toBeVisible();
+      await app.getByTestId('adaptive-rir-2').click();
+      await expect(app.getByTestId('progression-preview').getByText(/at least 2 reps in reserve/)).toBeVisible();
+      await app.getByTestId('adaptive-rir-off').click();
       await app.getByTestId('adaptive-start').fill('60');
+      await app.getByTestId('adaptive-start-apply').click();
+      await expect(app.getByTestId('progression-preview').getByText('62.5 kg', { exact: true })).toBeVisible();
       await themes('setup');
       await press('Apply adaptive training');
       await expect(app.getByText(/Last time: 5 \/ 3 reps/)).toBeVisible();
@@ -215,7 +221,7 @@ export async function drive({ state, restart, scenario, preset }) {
       await expect(app.getByText(/Logged 5 \/ 4 reps/)).toBeVisible();
       await expect(app.getByText(/Next Browser verification/)).toBeVisible();
       await themes('finished');
-      await app.getByRole('link', { name: 'Review volume' }).click();
+      await expect(app.getByRole('link', { name: 'Hide review' })).toBeVisible();
       await app.getByText('Recovered', { exact: true }).click();
       await expect(app.getByText(/Keep the set count/)).toBeVisible();
       await app.getByText('Needed more rest', { exact: true }).click();

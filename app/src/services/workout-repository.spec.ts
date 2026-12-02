@@ -1,3 +1,4 @@
+import { clampWorkoutVolume } from '@/services/data-migrations/clamp-workout-volume';
 import { openAdaptiveExercise } from '@/models/session-models/adaptive-progression';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
@@ -140,6 +141,74 @@ describe('WorkoutRepository', () => {
     expect(history['baseline']?.[0]?.exercise.getSet(0).plannedSetId).toBe(
       exercise.adaptiveAssignment!.plannedSetIds[0],
     );
+  });
+
+  it('reads finished zero-added-load bodyweight attempts with their layoff reference time', async () => {
+    const plan = makeWeightedBlueprint({ sets: 2 }).with({
+      resistance: 'bodyweight',
+      adaptiveProgression: {
+        slotId: 'bodyweight-slot',
+        baselineId: 'bodyweight-baseline',
+        startingWeight: new Weight(0, 'kilograms'),
+        increment: new Weight(2.5, 'kilograms'),
+      },
+    });
+    const at = OffsetDateTime.parse('2026-03-04T12:15:00Z');
+    const opened = openAdaptiveExercise(plan, [], 'kilograms')!;
+    const logged = opened.withRepCount(0, 10, at).withRepCount(1, 10, at);
+    const workout = makeSession([plan], at.toLocalDate()).withExercise(0, logged);
+    await repository.put(workout);
+    const history = await repository.adaptiveHistory(['bodyweight-baseline']);
+    expect(history['bodyweight-baseline']).toHaveLength(1);
+    const [row] = history['bodyweight-baseline']!;
+    expect(row).toMatchObject({ workoutId: workout.id, timeMs: at.toInstant().toEpochMilli() });
+    expect(row?.exercise.equals(logged)).toBe(true);
+  });
+
+  it('repairs a legacy cached volume without changing signed bodyweight history', async () => {
+    const date = LocalDate.of(2026, 4, 10);
+    const plan = makeWeightedBlueprint({ resistance: 'bodyweight', sets: 2 });
+    const recorded = makeRecordedExercise(plan, [5, 6], new Weight(-20, 'kilograms')).withWeight(
+      1,
+      new Weight(10, 'kilograms'),
+      'thisSet',
+    );
+    const workout = makeSession([plan], date).withExercise(0, recorded);
+    await repository.put(workout);
+    expect(await repository.dailyActivity()).toEqual([{ date, workouts: 1, volumeKg: 60 }]);
+
+    await Promise.resolve(db.run(sql`update workout set volume_kg = -40 where id = ${workout.id}`));
+    await clampWorkoutVolume(db);
+    await clampWorkoutVolume(db);
+    expect(await repository.dailyActivity()).toEqual([{ date, workouts: 1, volumeKg: 60 }]);
+    const stored = (await repository.previousPerformances([plan.movementKey()])).get(plan.movementKey())?.[0];
+    expect(stored?.toJSON()).toEqual(recorded.toJSON());
+  });
+
+  it('round-trips an assisted attempt and scores assisted records using effective load', async () => {
+    const kg = (n: number) => new Weight(n, 'kilograms');
+    const plan = makeWeightedBlueprint({ sets: 1, resistance: 'assisted' }).with({
+      adaptiveProgression: { slotId: 's', baselineId: 'assisted-baseline', startingWeight: kg(20), increment: kg(2.5) },
+    });
+    const opened = openAdaptiveExercise(plan, [], 'kilograms')!;
+    const at = OffsetDateTime.parse('2026-03-04T12:15:00Z');
+    const recorded = (days: number, weight: number, bodyweight?: Weight) => {
+      const time = at.plusDays(days);
+      const exercise = opened.withWeight(0, kg(weight), 'thisSet').withRepCount(0, 6, time);
+      return makeSession([plan], time.toLocalDate()).with({ bodyweight }).withExercise(0, exercise);
+    };
+    const unknown = recorded(0, 20);
+    const first = recorded(1, 20, kg(80));
+    const harder = recorded(2, 15, kg(80));
+    await repository.putMany([unknown, first, harder]);
+
+    const history = await repository.adaptiveHistory(['assisted-baseline']);
+    expect(history['assisted-baseline']?.map((row) => row.workoutId)).toEqual([harder.id, first.id, unknown.id]);
+    expect(history['assisted-baseline']?.[1]?.exercise.equals(first.recordedExercises[0])).toBe(true);
+    expect(await repository.bestsBefore(first)).toEqual(new Map());
+    expect((await repository.bestsBefore(harder)).get(plan.movementKey())).toEqual({ oneRepMax: kg(72) });
+    expect(await repository.personalRecords()).toEqual(findPersonalRecords([unknown, first, harder]));
+    expect((await repository.personalRecords()).get(harder.id)).toMatchObject([{ oneRepMax: kg(78) }]);
   });
 
   it('retains the first complete result of each distinct jump across plateaus, imports and corrections', async () => {

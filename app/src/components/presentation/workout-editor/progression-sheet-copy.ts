@@ -14,6 +14,8 @@ import {
   WeightedExerciseBlueprint,
 } from '@/models/blueprint-models';
 import { setKindHas } from '@/models/session-models/set-kind';
+import { adaptiveEligible } from '@/models/session-models/adaptive-progression';
+import type { Weight } from '@/models/weight';
 import BigNumber from 'bignumber.js';
 
 /** "8–12" or "8", with the en dash the sheet's copy uses for a range. */
@@ -51,21 +53,31 @@ export function progressionOptionBody(
   formatStep: (step: BigNumber) => string,
 ): string {
   const step = formatStep(presetLoadStep(exercise, fallbackStep));
+  const assisted = exercise.resistance === 'assisted';
   switch (preset) {
     case 'off':
       return t('progression_sheet.off.body');
     case 'weight': {
       const reps = sharedWorkingTopReps(exercise);
       return reps === undefined
-        ? t('progression_sheet.weight.per_set_body', { step })
-        : t('progression_sheet.weight.body', { step, reps });
+        ? t(assisted ? 'progression_sheet.assisted.weight.per_set_body' : 'progression_sheet.weight.per_set_body', {
+            step,
+          })
+        : t(assisted ? 'progression_sheet.assisted.weight.body' : 'progression_sheet.weight.body', { step, reps });
     }
     case 'double': {
       const to = ladderCeilingFor(exercise).toNumber();
       const from = sharedWorkingTarget(exercise);
       return from === undefined
-        ? t('progression_sheet.double.per_set_body', { to, step })
-        : t('progression_sheet.double.body', { to, step, from: repsTargetText(from) });
+        ? t(assisted ? 'progression_sheet.assisted.double.per_set_body' : 'progression_sheet.double.per_set_body', {
+            to,
+            step,
+          })
+        : t(assisted ? 'progression_sheet.assisted.double.body' : 'progression_sheet.double.body', {
+            to,
+            step,
+            from: repsTargetText(from),
+          });
     }
   }
 }
@@ -84,23 +96,61 @@ export function rulesSummaryOf(t: TranslateFn, rules: readonly ProgressionRule[]
   return progressionChoiceOf(rules) === 'custom' ? count : t('progression_sheet.rules.preset.label', { count });
 }
 
+export function adaptiveOptionBody(
+  t: TranslateFn,
+  exercise: WeightedExerciseBlueprint,
+  fallback: Weight,
+  formatStep: (step: BigNumber) => string,
+): string {
+  const increment = exercise.adaptiveProgression?.increment ?? fallback;
+  const step = increment.unit === fallback.unit ? formatStep(increment.value) : increment.shortLocaleFormat(2);
+  return t(exercise.resistance === 'assisted' ? 'adaptive.choice.assisted.body' : 'adaptive.choice.body', {
+    step,
+    reps: exercise.repsTargetForSet(0).max,
+  });
+}
+
 /** The line under the preview: what a session has to do for the next row to happen. */
 export function previewNoteOf(t: TranslateFn, exercise: WeightedExerciseBlueprint): string {
+  const assisted = exercise.resistance === 'assisted';
+  if (exercise.adaptiveProgression && adaptiveEligible(exercise)) {
+    const rir = exercise.adaptiveProgression.targetRir;
+    return t(
+      rir === undefined
+        ? assisted
+          ? 'progression_sheet.preview.assisted.adaptive.note'
+          : 'progression_sheet.preview.adaptive.note'
+        : assisted
+          ? 'progression_sheet.preview.assisted.adaptive_rir.note'
+          : 'progression_sheet.preview.adaptive_rir.note',
+      {
+        reps: exercise.repsTargetForSet(0).max,
+        rir,
+      },
+    );
+  }
   switch (progressionChoiceOf(exercise.progression)) {
     case 'weight': {
       const reps = sharedWorkingTopReps(exercise);
       return reps === undefined
-        ? t('progression_sheet.preview.weight.per_set_note')
-        : t('progression_sheet.preview.weight.note', { reps });
+        ? t(
+            assisted
+              ? 'progression_sheet.preview.assisted.weight.per_set_note'
+              : 'progression_sheet.preview.weight.per_set_note',
+          )
+        : t(assisted ? 'progression_sheet.preview.assisted.weight.note' : 'progression_sheet.preview.weight.note', {
+            reps,
+          });
     }
     case 'double': {
       const target = sharedWorkingTarget(exercise);
+      if (assisted) return t('progression_sheet.preview.assisted.double.note');
       return target && target.min !== target.max
         ? t('progression_sheet.preview.double.range_note')
         : t('progression_sheet.preview.double.note');
     }
     case 'custom':
-      return t('progression_sheet.preview.custom.note');
+      return t(assisted ? 'progression_sheet.preview.assisted.custom.note' : 'progression_sheet.preview.custom.note');
     case 'off':
       return '';
   }

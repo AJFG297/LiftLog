@@ -1,4 +1,4 @@
-import { openAdaptiveExercise } from './adaptive-progression';
+import { openAdaptiveExercise, type AdaptiveEquipment } from './adaptive-progression';
 import BigNumber from 'bignumber.js';
 import { configuredPlates, platesFor, type PlateSettings } from '@/models/plates';
 import { equipmentClassOf } from '@/models/equipment';
@@ -22,7 +22,10 @@ import { Weight, WeightUnit, type PerUnit } from '@/models/weight';
 export type LatestByLineage = Readonly<Record<ProgressionKey, RecordedExercise | undefined>>;
 
 /** Finished occurrences keyed by baseline, newest first. */
-export type AdaptiveHistory = Record<string, { workoutId: string; exercise: RecordedWeightedExercise }[]>;
+export type AdaptiveHistory = Record<
+  string,
+  { workoutId: string; exercise: RecordedWeightedExercise; timeMs?: number | undefined }[]
+>;
 export const ADAPTIVE_HISTORY_LIMIT = 12;
 
 export function adaptiveBaselineIds(exercises: readonly ExerciseBlueprint[]): string[] {
@@ -40,12 +43,45 @@ export interface CarryOver extends CarryOverOptions {
 
 export interface CarryOverOptions {
   adaptiveHistory?: AdaptiveHistory;
+  nowMs?: number | undefined;
   availablePlates?: PlateSettings;
   barWeight?: PerUnit<number>;
   catalog?: Readonly<Record<string, ExerciseDescriptor>>;
   excludeWorkoutId?: string;
   /** When true, percentage warm-ups recalculate from today's working weight instead of keeping last session's weight. */
   scaleWarmupsWithWorkingWeight?: boolean;
+}
+
+export function adaptiveEquipmentFor(
+  blueprint: WeightedExerciseBlueprint,
+  options: CarryOverOptions,
+): AdaptiveEquipment {
+  const unit = blueprint.adaptiveProgression?.increment.unit;
+  const equipment = equipmentClassOf(options.catalog?.[blueprint.exerciseId]?.equipment ?? null);
+  if (
+    !unit ||
+    unit === 'nil' ||
+    equipment !== 'barbell' ||
+    blueprint.resistance === 'assisted' ||
+    !options.availablePlates
+  )
+    return {};
+  const plates = configuredPlates(options.availablePlates, unit);
+  const bar = options.barWeight?.[unit];
+  if (!plates || bar === undefined) return {};
+
+  // The keypad defaults are suggestions. Only confirmed plates establish loadable steps.
+  return {
+    plateSizes: plates,
+    loadOrigin: new Weight(bar, unit),
+    quantum: plates.length ? new Weight(2 * Math.min(...plates), unit) : undefined,
+    canLoad: (weight) =>
+      platesFor(
+        weight.convertTo(unit).value,
+        new BigNumber(bar),
+        plates.map((size) => new BigNumber(size)),
+      ).kind === 'exact',
+  };
 }
 
 /**
@@ -95,32 +131,20 @@ export function nextRecordedExercise(
         ? options.adaptiveHistory[config.baselineId]
         : undefined;
     const history = (rows ?? []).filter((row) => row.workoutId !== options.excludeWorkoutId);
-    const equipment = equipmentClassOf(options.catalog?.[blueprint.exerciseId]?.equipment ?? null);
-    const loadUnit = config.increment.unit;
-    const plates =
-      equipment === 'barbell' && loadUnit !== 'nil' && options.availablePlates
-        ? configuredPlates(options.availablePlates, loadUnit)
-        : undefined;
-    const bar = loadUnit === 'nil' ? undefined : options.barWeight?.[loadUnit];
-    // The equipment catalog's keypad steps are defaults. Only configured plates establish a smaller loadable step.
-    const constraints =
-      plates && bar !== undefined && loadUnit !== 'nil'
-        ? {
-            quantum: plates.length ? new Weight(2 * Math.min(...plates), loadUnit) : undefined,
-            canLoad: (weight: Weight) =>
-              platesFor(
-                weight.convertTo(loadUnit).value,
-                new BigNumber(bar),
-                plates.map((size) => new BigNumber(size)),
-              ).kind === 'exact',
-          }
-        : {};
     const opened = openAdaptiveExercise(
       blueprint,
       history.map((row) => row.exercise),
       unit,
-      constraints,
+      adaptiveEquipmentFor(blueprint, options),
       history.map((row) => row.workoutId),
+      {
+        attemptTimesMs: history.map((row) => row.timeMs),
+        nowMs: options.nowMs,
+        fallbackStartWeight:
+          lastExercise instanceof RecordedWeightedExercise && lastExercise.blueprint.resistance === blueprint.resistance
+            ? lastExercise.bestSet?.weight
+            : undefined,
+      },
     );
     if (opened) {
       const previous = history.find((row) => row.exercise.adaptiveAssignment?.slotId === config.slotId)?.exercise;

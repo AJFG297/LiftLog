@@ -18,6 +18,7 @@ export class SessionService {
   constructor(
     private workoutRepository: PlanPositionSource,
     private getState: () => RootState,
+    private nowMs: () => number = Date.now,
   ) {}
 
   async *getUpcomingSessions(
@@ -78,7 +79,7 @@ export class SessionService {
     const history = ids.length ? await this.workoutRepository.adaptiveHistory(ids) : undefined;
     const state = this.getState();
     const options = history ? { ...selectAdaptiveOptions(state), adaptiveHistory: history } : undefined;
-    return this.createNewSession(blueprint, selectLatestExercises(state), options).with({
+    return this.hydrateSessionFromBlueprint(blueprint, selectLatestExercises(state), options).with({
       bodyweight: session.bodyweight,
     });
   }
@@ -102,6 +103,7 @@ export class SessionService {
       sessionBlueprint,
       nextSessionExercises(sessionBlueprint, latestRecordedExercises, this.getDefaultWeightUnit(), {
         ...options,
+        nowMs: options?.nowMs ?? this.nowMs(),
         scaleWarmupsWithWorkingWeight: state.settings.scaleWarmupsWithWorkingWeight,
       }),
       LocalDate.now(),

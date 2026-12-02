@@ -205,3 +205,17 @@ describe('progressSince', () => {
     expect(trendValues(progressSince(crunchHistory, day(1, 1)), 'pounds')).toEqual([20, 25]);
   });
 });
+
+it('switches assisted progress from reps to effective load once a workout records bodyweight', () => {
+  const assisted = makeWeightedBlueprint({ name: 'Assisted Dip', resistance: 'assisted' });
+  const noBodyweight = session('unknown', day(10, 1), [lift(assisted, [set(20, 6)])]);
+  const tooMuchAssistance = session('over', day(10, 2), [lift(assisted, [set(90, 8)])]).with({ bodyweight: kg(80) });
+  const known = session('known', day(10, 3), [lift(assisted, [set(20, 6)])]).with({ bodyweight: kg(80) });
+  const key = assisted.movementKey();
+  const reps = buildProgressHistory([noBodyweight, tooMuchAssistance]).exercises.get(key)!;
+  expect(progressSince(reps, day(10, 1)).axis).toBe('reps');
+  expect(reps.points.map((point) => point.volume)).toEqual([kg(0), kg(0)]);
+  const loaded = buildProgressHistory([noBodyweight, tooMuchAssistance, known]).exercises.get(key)!;
+  expect(progressSince(loaded, day(10, 1)).axis).toBe('load');
+  expect(loaded.points[2]).toMatchObject({ oneRepMax: kg(72), volume: kg(360) });
+});

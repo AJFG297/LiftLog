@@ -37,6 +37,7 @@
       "type": "string",
       "enum": [
         "starting",
+        "establish",
         "partial",
         "differentLoad",
         "buildReps",
@@ -45,9 +46,16 @@
         "effortLow",
         "increase",
         "smallerIncrease",
+        "overrideHold",
+        "overrideIncrease",
+        "layoffHold",
+        "assistanceComplete",
         "equipmentLimit",
         "repeatedMiss"
       ]
+    },
+    "layoffDays": {
+      "type": "number"
     },
     "logged": {
       "type": "number"
@@ -63,7 +71,7 @@
     },
     "appliedIncrement": {
       "$ref": "./Weight.json",
-      "description": "Actual increase over the source prescription, used to compare past jump outcomes."
+      "description": "Magnitude of the load change from the source prescription, used to compare past jump outcomes."
     }
   },
   "required": [

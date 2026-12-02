@@ -19,7 +19,7 @@ export function getExerciseLoadHref(editId: string): Href {
 }
 
 /**
- * Picks what the weight of a set means (external, bodyweight or none), each choice with what it changes.
+ * Picks what the weight of a set means, including assistance from a counterweight or band.
  * Opened from the edit exercise sheet's Load row; a pick applies and closes.
  */
 export function ExerciseLoadSheet() {

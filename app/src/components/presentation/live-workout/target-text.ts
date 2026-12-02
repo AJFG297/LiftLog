@@ -1,11 +1,14 @@
 import { formatWeightText } from '@/components/presentation/foundation/weight-format';
-import { formatRepsTarget } from '@/models/blueprint-models';
+import { formatRepsTarget, type Resistance } from '@/models/blueprint-models';
 import { LastTime, TargetReason, TodaysTarget } from '@/models/session-models/todays-target';
+import type { AdaptiveAssignment } from '@/models/session-models/adaptive-progression';
 import type { WeightUnit } from '@/models/weight';
+import type { TranslationKey } from '@tolgee/react';
 import type { TranslateFn } from '@/i18n/translate-fn';
 
 const ADAPTIVE_REASONS = {
   starting: 'adaptive.reason.starting',
+  establish: 'adaptive.reason.establish',
   partial: 'adaptive.reason.partial',
   differentLoad: 'adaptive.reason.different_load',
   buildReps: 'adaptive.reason.build',
@@ -14,41 +17,57 @@ const ADAPTIVE_REASONS = {
   effortLow: 'adaptive.reason.effort_low',
   increase: 'adaptive.reason.increase',
   smallerIncrease: 'adaptive.reason.smaller',
+  overrideHold: 'adaptive.reason.override_hold',
+  overrideIncrease: 'adaptive.reason.override_increase',
+  assistanceComplete: 'adaptive.reason.assistance_complete',
+  layoffHold: 'adaptive.reason.layoff_hold',
   equipmentLimit: 'adaptive.reason.equipment',
   repeatedMiss: 'adaptive.reason.review',
-} as const;
+} as const satisfies Record<AdaptiveAssignment['reason'], string>;
 
 /** "87.5 kg × 5", "BW +10 kg × 8-12", or "12 reps" for a movement with no load. */
 export function targetLabel(
   t: TranslateFn,
   target: TodaysTarget,
-  usesBodyweight: boolean,
+  resistance: Resistance | undefined,
   displayUnit?: WeightUnit,
 ): string {
   const reps = formatRepsTarget(target.reps);
-  if (!target.weight) {
-    return t('live_workout.target.reps_only.label', { reps });
-  }
   if (target.reason.kind === 'adaptive') {
+    const count = target.reason.assignment.plannedSetIds.length;
+    if (!target.weight) return t('adaptive.target.reps_only.label', { reps, count });
     const weight = target.weight.convertTo(displayUnit ?? target.weight.unit);
     return t('adaptive.target.label', {
-      weight: formatWeightText(weight.with({ value: weight.value.decimalPlaces(2) })),
+      weight: formatWeightText(
+        weight.with({ value: weight.value.decimalPlaces(2) }),
+        resistance,
+        t('exercise.short_bodyweight.label'),
+      ),
       reps,
-      count: target.reason.assignment.plannedSetIds.length,
+      count,
     });
   }
-  return `${formatWeightText(target.weight, usesBodyweight, t('exercise.short_bodyweight.label'))} × ${reps}`;
+  if (!target.weight) return t('live_workout.target.reps_only.label', { reps });
+  const weight = target.weight.convertTo(displayUnit ?? target.weight.unit);
+  return `${formatWeightText(weight.with({ value: weight.value.decimalPlaces(2) }), resistance, t('exercise.short_bodyweight.label'))} × ${reps}`;
 }
 
-/**
- * Why the target is what it is. `sentence` is the line under the workout's "Today:", with last time's sets
- * after a rise; `short` follows a routine's name on the exercise page's Next time card ("you hit 8 reps, so
- * +2.5 kg"). One switch for both, so the two never give different reasons.
- */
+const ASSISTED_REASONS: Partial<Record<AdaptiveAssignment['reason'], TranslationKey>> = {
+  establish: 'adaptive.reason.assisted.establish',
+  increase: 'adaptive.reason.assisted.increase',
+  smallerIncrease: 'adaptive.reason.assisted.smaller',
+  overrideHold: 'adaptive.reason.assisted.override_hold',
+  overrideIncrease: 'adaptive.reason.assisted.override_increase',
+  layoffHold: 'adaptive.reason.assisted.layoff_hold',
+  equipmentLimit: 'adaptive.reason.assisted.equipment',
+};
+
+/** The reason beneath Today or, in short form, the exercise page’s Next time target. */
 export function targetReasonText(
   t: TranslateFn,
   reason: TargetReason,
   length: 'sentence' | 'short' = 'sentence',
+  resistance?: Resistance,
 ): string {
   const short = length === 'short';
   const lastTime = (summary: LastTime | undefined) =>
@@ -56,12 +75,14 @@ export function targetReasonText(
   switch (reason.kind) {
     case 'adaptive': {
       const a = reason.assignment;
-      const explanation = t(ADAPTIVE_REASONS[a.reason], {
+      const assistedKey = resistance === 'assisted' ? ASSISTED_REASONS[a.reason] : undefined;
+      const explanation = t(assistedKey ?? ADAPTIVE_REASONS[a.reason], {
         count: a.plannedSetIds.length,
         logged: a.logged,
         ceiling: a.reps.max,
         hit: a.atCeiling,
         rir: a.targetRir ?? 0,
+        days: a.layoffDays ?? 0,
       });
       return !short && a.previousReps.length
         ? explanation + ' ' + t('adaptive.previous.body', { reps: a.previousReps.join(' / ') })
@@ -73,6 +94,11 @@ export function targetReasonText(
       return short ? t('progress.exercise.next.reason.new_scheme.label') : t('live_workout.target.new_scheme.body');
     case 'weightUp': {
       const weight = formatWeightText(reason.by);
+      if (reason.assisted) {
+        return short
+          ? t('live_workout.target.assistance_down.label', { weight })
+          : t('live_workout.target.assistance_down.body', { weight }) + lastTime(reason.lastTime);
+      }
       if (!short) {
         return t('live_workout.target.weight_up.body', { weight }) + lastTime(reason.lastTime);
       }
@@ -82,6 +108,11 @@ export function targetReasonText(
     }
     case 'weightDown': {
       const weight = formatWeightText(reason.by);
+      if (reason.assisted) {
+        return t(short ? 'live_workout.target.assistance_up.label' : 'live_workout.target.assistance_up.body', {
+          weight,
+        });
+      }
       return short
         ? t('progress.exercise.next.reason.weight_down.label', { weight })
         : t('live_workout.target.weight_down.body', { weight });

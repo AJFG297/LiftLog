@@ -22,6 +22,7 @@ export function blueprintsForPick(
       name: exercise.name,
       exerciseId: exercise.id,
       sets: 3,
+      resistance: /\bassisted\b/i.test(exercise.name) ? 'assisted' : 'external',
       repsConfig: { type: 'fixed', reps: 10 },
       restBetweenSets: Rest.medium,
       supersetWithNext: asSuperset && index < picked.length - 1,

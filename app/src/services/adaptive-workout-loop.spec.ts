@@ -3,9 +3,9 @@ import { LocalDate, OffsetDateTime } from '@js-joda/core';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import { openDatabaseAsync } from 'expo-sqlite';
 import { expect, it, vi } from 'vitest';
-import { SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
+import { lineageKeys, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { RecordedWeightedExercise, type Session } from '@/models/session-models';
-import { createAdaptiveProgression } from '@/models/session-models/adaptive-progression';
+import { createAdaptiveProgression, DETRAINING_DAYS } from '@/models/session-models/adaptive-progression';
 import { nextTimeOf } from '@/models/session-models/next-exercise';
 import { todaysTarget } from '@/models/session-models/todays-target';
 import { adaptiveSummaryComparison, adaptiveSummaryTarget } from '@/models/workout-summary';
@@ -43,17 +43,27 @@ it('keeps the routine preview, rep progress and saved workout consistent through
   );
   const baselines = adaptiveBaselineIds([...heavy.exercises, ...light.exercises]);
   const start = LocalDate.of(2026, 8, 1);
-  const serviceForHistory = async () => {
+  const serviceForHistory = async (now = start.plusDays(3)) => {
     const adaptiveHistory = await repository.adaptiveHistory(baselines);
     const state = {
       settings: { useImperialUnits: false },
       storedSessions: { ...storedSessionsReducer(undefined, { type: 'init' }), adaptiveHistory },
     } as RootState;
-    return { service: new SessionService(repository, () => state), adaptiveHistory };
+    const nowMs = OffsetDateTime.parse(now.toString() + 'T09:00:00Z')
+      .toInstant()
+      .toEpochMilli();
+    return {
+      service: new SessionService(
+        repository,
+        () => state,
+        () => nowMs,
+      ),
+      adaptiveHistory,
+    };
   };
   async function logRoutine(routine: SessionBlueprint, day: number, reps: number[]) {
-    const { service } = await serviceForHistory();
     const date = start.plusDays(day);
+    const { service } = await serviceForHistory(date);
     const time = OffsetDateTime.parse(date.toString() + 'T09:00:00Z');
     const session = service.hydrateSessionFromBlueprint(routine, {}).with({ date });
     const logged = reps.reduce((exercise, count, i) => exercise.withRepCount(i, count, time), firstLift(session));
@@ -135,4 +145,54 @@ it('keeps the routine preview, rep progress and saved workout consistent through
     previous: { workoutId: earlier.id, reps: 35 },
     current: { workoutId: earned.id, reps: 34 },
   });
+});
+
+it('carries a prior added load into an unset baseline and holds it on the live workout after a layoff', async () => {
+  const db = drizzle(await openDatabaseAsync(':memory:'));
+  await new DatabaseMigrationService(db, { info: vi.fn() } as never, { importOldData: async () => {} }).migrate();
+  const repository = new WorkoutRepository(db);
+  const kg = (value: number) => new Weight(value, 'kilograms');
+  const at = OffsetDateTime.parse('2026-03-04T12:15:00Z');
+  const prior = WeightedExerciseBlueprint.of({
+    name: 'Pull-up',
+    exerciseId: 'pull-up',
+    resistance: 'bodyweight',
+    repsConfig: { type: 'range', min: 8, max: 12 },
+  });
+  const exercise = prior.with({ adaptiveProgression: createAdaptiveProgression(undefined, kg(2.5)) });
+  const routine = new SessionBlueprint('Pull day', [exercise], '');
+  const lineage = lineageKeys(routine.exercises)[0]!;
+  let nowMs = at.toInstant().toEpochMilli();
+  let adaptiveHistory = await repository.adaptiveHistory(adaptiveBaselineIds(routine.exercises));
+  const service = new SessionService(
+    repository,
+    () =>
+      ({
+        settings: { useImperialUnits: false },
+        storedSessions: { ...storedSessionsReducer(undefined, { type: 'init' }), adaptiveHistory },
+      }) as RootState,
+    () => nowMs,
+  );
+  const casual = firstLift(service.hydrateSessionFromBlueprint(new SessionBlueprint('Pull-up', [prior], ''), {}))
+    .withWeight(0, kg(10), 'thisSet')
+    .withRepCount(0, 10, at.minusDays(1));
+  const opened = service.hydrateSessionFromBlueprint(routine, { [lineage]: casual }).with({ date: at.toLocalDate() });
+  expect(firstLift(opened).adaptiveAssignment).toMatchObject({ weight: kg(10), reason: 'establish' });
+  const logged = [0, 1, 2].reduce((lift, i) => lift.withRepCount(i, 12, at), firstLift(opened));
+  await repository.put(opened.withExercise(0, logged));
+  adaptiveHistory = await repository.adaptiveHistory(adaptiveBaselineIds(routine.exercises));
+  expect(firstLift(service.hydrateSessionFromBlueprint(routine, {})).adaptiveAssignment).toMatchObject({
+    weight: kg(12.5),
+    reason: 'increase',
+  });
+  nowMs += DETRAINING_DAYS * 86_400_000;
+  expect(firstLift(service.hydrateSessionFromBlueprint(routine, {})).adaptiveAssignment).toMatchObject({
+    weight: kg(10),
+    reason: 'layoffHold',
+    layoffDays: DETRAINING_DAYS,
+    sourceWorkoutId: opened.id,
+  });
+  const upcoming = await service.getUpcomingSessions([routine], {}).next();
+  if (upcoming.done) throw new Error('Expected the upcoming routine');
+  expect(firstLift(upcoming.value).adaptiveAssignment?.reason).toBe('layoffHold');
 });

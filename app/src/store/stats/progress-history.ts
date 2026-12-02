@@ -219,7 +219,10 @@ export function axisOf(history: ExerciseHistory): StatAxis {
   if (primaryAxisFor(history.blueprint) === 'reps') {
     return 'reps';
   }
-  return history.blueprint.resistance === 'bodyweight' && !history.points.some(hasEffectiveLoad) ? 'reps' : 'load';
+  const { resistance } = history.blueprint;
+  return (resistance === 'bodyweight' || resistance === 'assisted') && !history.points.some(hasEffectiveLoad)
+    ? 'reps'
+    : 'load';
 }
 
 /** Whether a workout moved any load, bodyweight folded in. */

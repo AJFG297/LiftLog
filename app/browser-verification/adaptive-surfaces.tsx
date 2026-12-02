@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useTranslate } from '@tolgee/react';
 import BigNumber from 'bignumber.js';
-import { AdaptiveForm } from '@/components/presentation/workout-editor/adaptive-form';
+import { ProgressionSheetContent } from '@/components/presentation/workout-editor/progression-sheet';
+import { ActionButton } from '@/components/presentation/foundation/action-button';
+import { nextRecordedExercise } from '@/models/session-models/carry-over';
 import { AdaptiveSummaryCard } from '@/components/presentation/summary/adaptive-summary-card';
 import {
   TrainingReviewCard,
@@ -40,7 +42,7 @@ export function AdaptiveSurfaces({
   children: React.ReactNode;
 }) {
   const { t } = useTranslate();
-  const [form, setForm] = useState(false);
+  const [draft, setDraft] = useState(exercise.blueprint);
   const [result, setResult] = useState<{ history: Session[]; next: Session }>();
   const [failure, setFailure] = useState<string>();
   const failed = (error: unknown) => setFailure(String(error));
@@ -65,13 +67,17 @@ export function AdaptiveSurfaces({
           routineName={routine.name}
           nextRoutineName={routine.name}
           issued={issued}
+          resistance={exercise.blueprint.resistance}
           actual={exercise.potentialSets.flatMap((s) => (s.set ? [s.set.repsCompleted] : []))}
           currentReps={pair?.current.reps}
           previousReps={pair?.previous.reps}
           target={adaptiveSummaryTarget(result.next, issued.slotId, session.id)}
           unit="kilograms"
         />
-        <TrainingReviewSection hasEvidence={!!review.lifts.length}>
+        <TrainingReviewSection
+          missCount={review.lifts.filter((lift) => lift.kind === 'miss').length}
+          liftCount={review.lifts.length}
+        >
           {review.lifts.map((lift) => (
             <TrainingReviewCard key={lift.edit.slotId} lift={lift} muscle={undefined} muscleLabel={(name) => name} />
           ))}
@@ -88,23 +94,35 @@ export function AdaptiveSurfaces({
       </>
     );
   }
-  if (!exercise.adaptiveAssignment)
-    return form ? (
-      <AdaptiveForm
-        exercise={exercise.blueprint}
-        unit="kilograms"
-        fallbackStep={new BigNumber(2.5)}
-        close={() => setForm(false)}
-        onAdaptiveChange={(config) => {
-          const routine = session.blueprint.withExercise(0, exercise.blueprint.with({ adaptiveProgression: config }));
-          void post('start', Session.getEmptySession(routine, 'kilograms').with({ id: session.id, date: session.date }))
-            .then(() => location.reload())
-            .catch(failed);
-        }}
-      />
-    ) : (
-      <button onClick={() => setForm(true)}>{t('adaptive.enable.button')}</button>
+  if (!exercise.adaptiveAssignment) {
+    const unit = 'kilograms';
+    const formatWeight = (weight: BigNumber) => weight.toString() + ' kg';
+    return (
+      <>
+        <ProgressionSheetContent
+          exercise={draft}
+          unit={unit}
+          fallbackStep={new BigNumber(2.5)}
+          formatStep={formatWeight}
+          formatWeight={formatWeight}
+          nextExercise={nextRecordedExercise(draft, draft.progressionKey(), {}, unit)}
+          weightKnown={false}
+          onAdaptiveChange={(adaptiveProgression) => setDraft((current) => current.with({ adaptiveProgression }))}
+          onChange={(progression) => setDraft((current) => current.with({ progression }))}
+        />
+        <ActionButton
+          label={t('adaptive.apply.button')}
+          disabled={!draft.adaptiveProgression}
+          onPress={() => {
+            const routine = session.blueprint.withExercise(0, draft);
+            void post('start', Session.getEmptySession(routine, unit).with({ id: session.id, date: session.date }))
+              .then(() => location.reload())
+              .catch(failed);
+          }}
+        />
+      </>
     );
+  }
   const target = todaysTarget(exercise, undefined)!;
   return (
     <>
@@ -114,8 +132,8 @@ export function AdaptiveSurfaces({
         compact={false}
         shortcuts={[]}
         target={{
-          title: t('live_workout.target.title', { target: targetLabel(t, target, false) }),
-          body: targetReasonText(t, target.reason),
+          title: t('live_workout.target.title', { target: targetLabel(t, target, exercise.blueprint.resistance) }),
+          body: targetReasonText(t, target.reason, 'sentence', exercise.blueprint.resistance),
         }}
       >
         {children}

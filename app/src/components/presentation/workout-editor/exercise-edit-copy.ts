@@ -15,6 +15,8 @@ import {
 import { ExerciseDescriptor, musclesOf } from '@/models/exercise-models';
 import { adaptiveEligible } from '@/models/session-models/adaptive-progression';
 import { Session } from '@/models/session-models';
+import { assistedLoadText, shortFormatWeightUnit } from '@/models/weight';
+import { localeFormatBigNumber } from '@/utils/locale-bignumber';
 import { exerciseMetaLabel, translateExerciseMeta } from '@/utils/exercise-meta';
 import type { TranslationKey } from '@tolgee/react';
 import BigNumber from 'bignumber.js';
@@ -133,7 +135,7 @@ export function exerciseMetaOf(t: TranslateFn, descriptor: ExerciseDescriptor | 
 }
 
 /**
- * The three loads an exercise can have, each with what picking it changes, since "load" names the field
+ * The resistance options an exercise can have, each with what picking it changes, since "load" names the field
  * without saying what it does to the set counter or the stats built off it. `summary` is the Load row's
  * one line.
  */
@@ -151,6 +153,12 @@ export const LOAD_OPTIONS = [
     summary: 'exercise_editor.load.bodyweight.summary',
   },
   {
+    value: 'assisted',
+    label: 'exercise.resistance.assisted.label',
+    body: 'exercise.resistance.assisted.body',
+    summary: 'exercise_editor.load.assisted.summary',
+  },
+  {
     value: 'none',
     label: 'exercise.resistance.none.label',
     body: 'exercise.resistance.none.body',
@@ -163,7 +171,7 @@ export function loadSummaryOf(t: TranslateFn, resistance: Resistance): string {
 }
 
 /** The Warm-ups row's line: "2 sets · 50% × 8, 75% × 5", or that there are none. */
-export function warmupsSummaryOf(t: TranslateFn, warmups: PlannedWarmupSet[]): string {
+export function warmupsSummaryOf(t: TranslateFn, warmups: PlannedWarmupSet[], resistance?: Resistance): string {
   if (!warmups.length) {
     return t('exercise_editor.warmups.none.label');
   }
@@ -171,6 +179,15 @@ export function warmupsSummaryOf(t: TranslateFn, warmups: PlannedWarmupSet[]): s
     warmups.length === 1 ? 'exercise_editor.warmups.count_one.label' : 'exercise_editor.warmups.count_many.label',
     { count: warmups.length },
   );
+  if (resistance === 'assisted') {
+    const label = t('exercise.short_bodyweight.label');
+    const sets = warmups.map(({ load, reps }) =>
+      load?.type === 'absolute'
+        ? `${assistedLoadText(load.weight, label, `${localeFormatBigNumber(load.weight.value)} ${shortFormatWeightUnit(load.weight.unit)}`)} × ${reps}`
+        : String(reps),
+    );
+    return `${count} · ${sets.join(', ')}`;
+  }
   return `${count} · ${formatPlannedWarmupSets(warmups, (percent) => `${percent}%`)}`;
 }
 
@@ -187,6 +204,7 @@ export function progressionSummaryOf(
   const choice = progressionChoiceOf(exercise.progression);
   const step = () => formatStep(exercise.progression.find((rule) => rule.axis === 'load')!.step);
   const reps = sharedWorkingTopReps(exercise);
+  const assisted = exercise.resistance === 'assisted';
   switch (choice) {
     case 'off':
       return t('routine_editor.progression.off.label');
@@ -194,13 +212,26 @@ export function progressionSummaryOf(
       return t('routine_editor.progression.custom.label');
     case 'weight':
       return reps === undefined
-        ? t('exercise_editor.progression.weight.per_set_summary', { step: step() })
-        : t('exercise_editor.progression.weight.summary', { step: step(), reps });
+        ? t(
+            assisted
+              ? 'exercise_editor.progression.assisted.weight.per_set_summary'
+              : 'exercise_editor.progression.weight.per_set_summary',
+            { step: step() },
+          )
+        : t(
+            assisted
+              ? 'exercise_editor.progression.assisted.weight.summary'
+              : 'exercise_editor.progression.weight.summary',
+            { step: step(), reps },
+          );
     case 'double':
-      return t('exercise_editor.progression.double.summary', {
-        to: ladderCeilingFor(exercise).toNumber(),
-        step: step(),
-      });
+      return t(
+        assisted ? 'exercise_editor.progression.assisted.double.summary' : 'exercise_editor.progression.double.summary',
+        {
+          to: ladderCeilingFor(exercise).toNumber(),
+          step: step(),
+        },
+      );
   }
 }
 

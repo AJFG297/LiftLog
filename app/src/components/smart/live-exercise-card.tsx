@@ -13,7 +13,7 @@ import { getSessionWarmupsHref } from '@/components/smart/exercise-warmups-sheet
 import { useServices } from '@/components/smart/services-provider';
 import { useExerciseSearch } from '@/hooks/useExerciseSearch';
 import { LiveSetEntry } from '@/hooks/useLiveSetEntry';
-import { usesBodyweight, useTodaysTarget } from '@/hooks/useTodaysTarget';
+import { targetResistance, useTodaysTarget } from '@/hooks/useTodaysTarget';
 import { RecordedExercise, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { exerciseGroupsOf, exerciseLabelOf } from '@/models/session-models/exercise-groups';
 import { useAppSelector } from '@/store';
@@ -196,9 +196,9 @@ export function LiveExerciseCard(props: LiveExerciseCardProps) {
           target
             ? {
                 title: t('live_workout.target.title', {
-                  target: targetLabel(t, target, usesBodyweight(exercise), displayUnit),
+                  target: targetLabel(t, target, targetResistance(exercise), displayUnit),
                 }),
-                body: targetReasonText(t, target.reason),
+                body: targetReasonText(t, target.reason, 'sentence', targetResistance(exercise)),
               }
             : undefined
         }

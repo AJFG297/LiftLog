@@ -27,7 +27,10 @@ export function NumberPadAccessoryRow(props: NumberPadAccessoryRowProps) {
 }
 
 function AccessoryContent({ accessory, value }: NumberPadAccessoryRowProps) {
+  const { t } = useTranslate();
   switch (accessory?.kind) {
+    case 'assistance':
+      return <AccessoryText>{t('exercise_editor.load.assisted.summary')}</AccessoryText>;
     case 'rpe':
       return <RpeRow value={accessory.value} onChange={accessory.onChange} />;
     case 'plates':

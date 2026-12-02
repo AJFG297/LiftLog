@@ -12,7 +12,7 @@ export interface ProgramBlueprintJSON {
 }
 
 export interface SessionBlueprintJSON {
-  version: 11;
+  version: 12;
   name: string;
   /**
    * Stable id of this routine. Everything the app saves has one. Leave it out of a hand-written plan:
@@ -87,7 +87,7 @@ export interface CardioExerciseBlueprintJSON {
 export interface AdaptiveProgressionJSON {
   slotId: string;
   baselineId: string;
-  startingWeight: WeightJSON;
+  startingWeight?: WeightJSON | undefined;
   increment: WeightJSON;
   /** @minimum 0
    * @maximum 4 */
@@ -137,8 +137,8 @@ export interface WeightedExerciseBlueprintJSON {
 /** What the plan asks for on one warm-up set. */
 export interface PlannedWarmupSetJSON {
   /**
-   * Absent for an exercise with no resistance, where a warm-up is reps only. A bodyweight exercise
-   * only takes an absolute (added) weight.
+   * Absent for an exercise with no resistance, where a warm-up is reps only. Bodyweight and assisted
+   * exercises take an absolute load.
    */
   load?: WarmupLoadJSON | undefined;
   /**
@@ -168,7 +168,7 @@ export interface AbsoluteWarmupLoadJSON {
   weight: WeightJSON;
 }
 
-export type ResistanceJSON = 'none' | 'external' | 'bodyweight';
+export type ResistanceJSON = 'none' | 'external' | 'bodyweight' | 'assisted';
 
 /** What the plan asks for on one set. */
 export interface PlannedSetJSON {

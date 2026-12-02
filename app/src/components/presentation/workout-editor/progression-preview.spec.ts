@@ -1,3 +1,4 @@
+import { createAdaptiveProgression } from '@/models/session-models/adaptive-progression';
 import { describe, expect, it } from 'vitest';
 import BigNumber from 'bignumber.js';
 import {
@@ -7,7 +8,11 @@ import {
   uniformTarget,
   WeightedExerciseBlueprint,
 } from '@/models/blueprint-models';
-import { progressionPreview, type PreviewRow } from '@/components/presentation/workout-editor/progression-preview';
+import {
+  adaptivePreviewWeightKnown,
+  progressionPreview,
+  type PreviewRow,
+} from '@/components/presentation/workout-editor/progression-preview';
 import { rulesForPreset, withLadderCeiling } from '@/components/presentation/workout-editor/routine-progression';
 import { makeRecordedExercise, makeWeightedBlueprint } from '@/models/session-models/__test__/helpers';
 import { RecordedWeightedExercise } from '@/models/session-models';
@@ -42,7 +47,7 @@ function read(rows: PreviewRow[]): string[] {
     const change = !row.change
       ? ''
       : row.change.axis === 'load'
-        ? ` (+${row.change.amount.toString()} kg)`
+        ? ` (${row.change.assisted ? '−' : '+'}${row.change.amount.toString()} kg)`
         : ` (+${row.change.amount.toString()} reps)`;
     return `${row.after}: ${row.weight.toString()} × ${reps}${change}`;
   });
@@ -206,6 +211,72 @@ describe('progressionPreview', () => {
       '1: 80 × 12, 10, 8 (+5 kg)',
       '2: 80 × 12, 10, 8 (+5 kg)',
       '3: 80 × 12, 10, 8 (+5 kg)',
+    ]);
+  });
+});
+
+describe('adaptive preview', () => {
+  it.each([
+    { resistance: 'external' as const, load: 60, expected: [60, 62.5, 65, 67.5], known: true },
+    { resistance: 'bodyweight' as const, load: 0, expected: [0, 2.5, 5, 7.5], known: true },
+    { resistance: 'external' as const, load: undefined, expected: [0, 2.5, 5, 7.5], known: false },
+  ])(
+    'simulates successful sets at the effort goal for $resistance and starting load $load',
+    ({ resistance, load, expected, known }) => {
+      const exercise = benchWith({ type: 'range', min: 8, max: 12 }).with({
+        resistance,
+        adaptiveProgression: createAdaptiveProgression(
+          load === undefined ? undefined : new Weight(load, 'kilograms'),
+          new Weight(step, 'kilograms'),
+          2,
+        ),
+      });
+      const next = nextRecordedExercise(exercise, exercise.progressionKey(), {}, 'kilograms');
+      const rows = progressionPreview(next, 'kilograms');
+      expect(adaptivePreviewWeightKnown(next)).toBe(known);
+      expect(rows.map((row) => (row.kind === 'session' ? row.weight.toNumber() : undefined))).toEqual(expected);
+    },
+  );
+});
+
+describe('assisted progression preview', () => {
+  const manual = withPreset({ type: 'fixed', reps: 5 }, 'weight').with({ resistance: 'assisted' });
+  const adaptive = (start?: number) =>
+    manual.with({
+      progression: [],
+      adaptiveProgression: createAdaptiveProgression(
+        start === undefined ? undefined : new Weight(start, 'kilograms'),
+        new Weight(step, 'kilograms'),
+      ),
+    });
+
+  it.each([manual, adaptive(20)])('shows three reductions from 20 kg', (exercise) => {
+    expect(read(previewFromWeight(exercise, new BigNumber(20)))).toEqual([
+      '0: 20 × 5',
+      '1: 17.5 × 5 (−2.5 kg)',
+      '2: 15 × 5 (−2.5 kg)',
+      '3: 12.5 × 5 (−2.5 kg)',
+    ]);
+  });
+
+  it.each([manual, adaptive(3)])('clamps the final reduction and stops at bodyweight', (exercise) => {
+    expect(read(previewFromWeight(exercise, new BigNumber(3)))).toEqual([
+      '0: 3 × 5',
+      '1: 0.5 × 5 (−2.5 kg)',
+      '2: 0 × 5 (−0.5 kg)',
+    ]);
+  });
+
+  it('shows only bodyweight when zero assistance is the known adaptive starting load', () => {
+    expect(read(previewFromWeight(adaptive(0), undefined))).toEqual(['0: 0 × 5']);
+  });
+
+  it('shows relative reductions when the user has yet to establish assistance', () => {
+    expect(read(previewFromWeight(adaptive(), undefined))).toEqual([
+      '0: 0 × 5',
+      '1: -2.5 × 5 (−2.5 kg)',
+      '2: -5 × 5 (−2.5 kg)',
+      '3: -7.5 × 5 (−2.5 kg)',
     ]);
   });
 });

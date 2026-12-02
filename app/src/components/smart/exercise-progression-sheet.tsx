@@ -1,3 +1,7 @@
+import { useAdaptiveSuggestion } from '@/components/presentation/workout-editor/adaptive-editor';
+import { adaptivePreviewWeightKnown } from '@/components/presentation/workout-editor/progression-preview';
+import { topSetIndex } from '@/models/session-models/todays-target';
+import { resistanceLoadText, Weight } from '@/models/weight';
 import { adaptiveDraftHistory } from './routine-draft';
 import { HeaderPillButton } from '@/components/presentation/foundation/header-pill-button';
 import { SurfaceText } from '@/components/presentation/foundation/surface-text';
@@ -10,7 +14,7 @@ import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { equipmentClassOf, weightStepFor } from '@/models/equipment';
 import { RecordedWeightedExercise } from '@/models/session-models';
-import { nextRecordedExercise } from '@/models/session-models/carry-over';
+import { adaptiveEquipmentFor, nextRecordedExercise } from '@/models/session-models/carry-over';
 import { useAppSelector } from '@/store';
 import { selectAdaptiveOptions, selectExercises, selectLatestExercises } from '@/store/stored-sessions';
 import { useTranslate } from '@tolgee/react';
@@ -54,6 +58,11 @@ export function ExerciseProgressionSheet() {
   const latest = useAppSelector(selectLatestExercises);
   const exercise = useExerciseEdit(editId ?? '');
   const weighted = exercise instanceof WeightedExerciseBlueprint ? exercise : undefined;
+  const suggestedWeight = useAdaptiveSuggestion({
+    exercise: weighted,
+    unit,
+    suggestionRoutine: routine === '1' && routineName ? { id: routineId, name: routineName } : undefined,
+  });
   // A second tap on Done while the sheet animates away would go back past the editor.
   const [closing, setClosing] = useState(false);
   useBackWhenGone(!weighted && !closing);
@@ -79,15 +88,30 @@ export function ExerciseProgressionSheet() {
     };
   }
   const nextExercise = nextRecordedExercise(weighted, weighted.progressionKey(), latest, unit, options);
-  const weightKnown = weighted.resistance !== 'none' && last instanceof RecordedWeightedExercise && !!last.bestSet;
+  const weightKnown =
+    weighted.resistance !== 'none' &&
+    last instanceof RecordedWeightedExercise &&
+    !!last.bestSet &&
+    (weighted.resistance === last.blueprint.resistance ||
+      (weighted.resistance !== 'assisted' && last.blueprint.resistance !== 'assisted'));
   const startWeight = nextExercise.adaptiveAssignment
-    ? nextExercise.adaptiveAssignment.weight.convertTo(unit).value
+    ? adaptivePreviewWeightKnown(nextExercise, weightKnown)
+      ? nextExercise.adaptiveAssignment.weight.convertTo(unit).value
+      : undefined
     : weightKnown
-      ? nextExercise.maxWeight.convertTo(unit).value
+      ? nextExercise.potentialSets[topSetIndex(nextExercise)]?.weight.convertTo(unit).value
       : undefined;
   const targets = plannedTargetsOf(weighted);
-  const subtitle = startWeight
-    ? t('progression_sheet.subtitle_with_weight', { name: weighted.name, targets, weight: formatWeight(startWeight) })
+  const formattedStart =
+    startWeight &&
+    resistanceLoadText(
+      new Weight(startWeight, unit),
+      weighted.resistance,
+      t('exercise.short_bodyweight.label'),
+      formatWeight(startWeight),
+    );
+  const subtitle = formattedStart
+    ? t('progression_sheet.subtitle_with_weight', { name: weighted.name, targets, weight: formattedStart })
     : t('progression_sheet.subtitle', { name: weighted.name, targets });
 
   return (
@@ -122,6 +146,7 @@ export function ExerciseProgressionSheet() {
         />
       </View>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: spacing.pageHorizontalMargin,
           paddingBottom: insets.bottom + spacing[6],
@@ -139,7 +164,8 @@ export function ExerciseProgressionSheet() {
           nextExercise={nextExercise}
           weightKnown={weightKnown}
           unit={unit}
-          suggestionRoutine={routineName ? { id: routineId, name: routineName } : undefined}
+          suggestedWeight={suggestedWeight}
+          equipment={adaptiveEquipmentFor(weighted, options)}
           onAdaptiveChange={
             routine === '1'
               ? (adaptiveProgression) =>

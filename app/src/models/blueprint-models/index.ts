@@ -22,6 +22,7 @@ import {
   toLocalDateJSON,
 } from '../storage/versions/latest';
 import { RecordedWeightedExercise } from '@/models/session-models';
+import { equal } from '@/models/session-models/helpers';
 import { setLabels, type SetKind, type WorkingListKind } from '@/models/session-models/set-kind';
 import { Weight, WeightUnit } from '@/models/weight';
 import { parseRoutineColor, type RoutineColor } from '@/models/routine-color';
@@ -174,7 +175,7 @@ export class SessionBlueprint {
 
   toJSON(): SessionBlueprintJSON {
     return {
-      version: 11,
+      version: 12,
       name: this.name,
       exercises: this.exercises.map((exercise) => exercise.toJSON()),
       notes: this.notes,
@@ -592,11 +593,16 @@ export class ProgressionRule {
     );
   }
 
-  private moveLoad(exercise: RecordedWeightedExercise, indices: number[]): RecordedWeightedExercise {
-    return indices.reduce(
-      (ex, index) => ex.withSet(index, (s) => s.with({ weight: s.weight.plus(this.step) })),
-      exercise,
-    );
+  private moveLoad(exercise: RecordedWeightedExercise, indices: number[]): RecordedWeightedExercise | undefined {
+    const assisted = exercise.blueprint.resistance === 'assisted';
+    const moved = indices.reduce((ex, index) => {
+      const current = ex.potentialSets[index]!.weight;
+      const weight = assisted
+        ? Weight.max(new Weight(0, current.unit), current.minus(this.step))
+        : current.plus(this.step);
+      return assisted && weight.equals(current) ? ex : ex.withSet(index, (s) => s.with({ weight }));
+    }, exercise);
+    return moved === exercise ? undefined : moved;
   }
 
   /**
@@ -648,12 +654,11 @@ export class ProgressionRule {
 }
 
 function lowestByWeight(exercise: RecordedWeightedExercise, eligible: number[]): number[] {
+  if (!eligible.length) return [];
   const sets = exercise.potentialSets;
-  const lowest = eligible.map((index) => sets[index]!).sort((a, b) => (a.weight.isGreaterThan(b.weight) ? 1 : -1))[0];
-  if (!lowest) {
-    return [];
-  }
-  return eligible.filter((index) => sets[index]!.weight.equals(lowest.weight));
+  const easiest = exercise.blueprint.resistance === 'assisted' ? Weight.max : Weight.min;
+  const weight = easiest(...eligible.map((index) => sets[index]!.weight));
+  return eligible.filter((index) => sets[index]!.weight.equals(weight, true));
 }
 
 function lowestByNumber(eligible: number[], valueAt: (index: number) => number): number[] {
@@ -826,7 +831,7 @@ export interface PlannedSet {
  * Where a movement's load comes from: the whole stored weight (`external`), what is added on top of
  * the lifter (`bodyweight`), or nothing at all (`none`).
  */
-export const LoadBases = ['none', 'external', 'bodyweight'] as const;
+export const LoadBases = ['none', 'external', 'bodyweight', 'assisted'] as const;
 export type Resistance = (typeof LoadBases)[number];
 
 /** How the editor lays rep targets out before projecting them onto a {@link PlannedSet} list. */
@@ -911,13 +916,16 @@ export function warmupLoadTypesFor(resistance: Resistance): readonly WarmupLoadT
   return match(resistance)
     .returnType<readonly WarmupLoadType[]>()
     .with('external', () => ['percent', 'absolute'])
-    .with('bodyweight', () => ['absolute'])
+    .with('bodyweight', 'assisted', () => ['absolute'])
     .with('none', () => [])
     .exhaustive();
 }
 
 /** The warm-up as the resistance allows it, dropping a load it cannot take. */
 function warmupSetFor(resistance: Resistance, warmup: PlannedWarmupSet): PlannedWarmupSet {
+  if (resistance === 'assisted' && warmup.load?.type === 'absolute' && warmup.load.weight.value.lt(0)) {
+    return { ...warmup, load: { type: 'absolute', weight: new Weight(0, warmup.load.weight.unit) } };
+  }
   if (!warmup.load || warmupLoadTypesFor(resistance).includes(warmup.load.type)) {
     return warmup;
   }
@@ -1091,7 +1099,7 @@ function plannedWarmupSetToJSON(warmup: PlannedWarmupSet): PlannedWarmupSetJSON 
 export interface AdaptiveProgression {
   slotId: string;
   baselineId: string;
-  startingWeight: Weight;
+  startingWeight?: Weight | undefined;
   increment: Weight;
   targetRir?: number | undefined;
 }
@@ -1179,7 +1187,8 @@ export class WeightedExerciseBlueprint {
       json.exerciseId,
       json.adaptiveProgression && {
         ...json.adaptiveProgression,
-        startingWeight: Weight.fromJSON(json.adaptiveProgression.startingWeight),
+        startingWeight:
+          json.adaptiveProgression.startingWeight && Weight.fromJSON(json.adaptiveProgression.startingWeight),
         increment: Weight.fromJSON(json.adaptiveProgression.increment),
       },
     );
@@ -1266,7 +1275,7 @@ export class WeightedExerciseBlueprint {
       this.adaptiveProgression?.targetRir === other.adaptiveProgression?.targetRir &&
       (!this.adaptiveProgression ||
         (!!other.adaptiveProgression &&
-          this.adaptiveProgression.startingWeight.equals(other.adaptiveProgression.startingWeight) &&
+          equal(this.adaptiveProgression.startingWeight, other.adaptiveProgression.startingWeight) &&
           this.adaptiveProgression.increment.equals(other.adaptiveProgression.increment))) &&
       progressionEquals(this.progression, other.progression) &&
       restEquals(this.restBetweenSets, other.restBetweenSets) &&
@@ -1284,7 +1293,7 @@ export class WeightedExerciseBlueprint {
       ...(this.adaptiveProgression && {
         adaptiveProgression: {
           ...this.adaptiveProgression,
-          startingWeight: this.adaptiveProgression.startingWeight.toJSON(),
+          startingWeight: this.adaptiveProgression.startingWeight?.toJSON(),
           increment: this.adaptiveProgression.increment.toJSON(),
         },
       }),

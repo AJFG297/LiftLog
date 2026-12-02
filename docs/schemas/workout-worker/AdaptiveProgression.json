@@ -23,7 +23,6 @@
   "required": [
     "slotId",
     "baselineId",
-    "startingWeight",
     "increment"
   ]
 }

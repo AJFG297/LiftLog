@@ -58,6 +58,11 @@ export function effectiveLoad(resistance: Resistance, weight: Weight, bodyweight
   if (resistance === 'none') {
     return Weight.NIL;
   }
+  if (resistance === 'assisted') {
+    return bodyweight && bodyweight.unit !== 'nil'
+      ? Weight.max(new Weight(0, bodyweight.unit), bodyweight.minus(weight))
+      : new Weight(0, weight.unit);
+  }
   return resistance === 'bodyweight' ? (bodyweight ?? Weight.NIL).plus(weight) : weight;
 }
 
@@ -89,6 +94,7 @@ function assignmentsEqual(a: AdaptiveAssignment | undefined, b: AdaptiveAssignme
     a.targetRir === b.targetRir &&
     a.sourceWorkoutId === b.sourceWorkoutId &&
     a.reason === b.reason &&
+    a.layoffDays === b.layoffDays &&
     a.logged === b.logged &&
     a.atCeiling === b.atCeiling &&
     equal(a.appliedIncrement, b.appliedIncrement) &&
@@ -99,6 +105,12 @@ function assignmentsEqual(a: AdaptiveAssignment | undefined, b: AdaptiveAssignme
     a.previousReps.length === b.previousReps.length &&
     a.previousReps.every((reps, i) => reps === b.previousReps[i])
   );
+}
+
+function clampAssistance(slots: PotentialSet[]): PotentialSet[] {
+  return slots.some((slot) => slot.weight.value.lt(0))
+    ? slots.map((slot) => (slot.weight.value.lt(0) ? slot.with({ weight: new Weight(0, slot.weight.unit) }) : slot))
+    : slots;
 }
 
 export class RecordedWeightedExercise {
@@ -123,9 +135,12 @@ export class RecordedWeightedExercise {
     warmupSets: PotentialSet[] = [],
     readonly adaptiveAssignment?: AdaptiveAssignment,
   ) {
-    // Resistance applies to the whole exercise. Once changed, its sets can no longer attest
-    // to the external-load assignment, including in older saved workouts that retained the IDs.
-    if (adaptiveAssignment && blueprint.resistance !== 'external' && potentialSets.some((set) => set.plannedSetId)) {
+    if (blueprint.resistance === 'assisted') {
+      this.potentialSets = clampAssistance(potentialSets);
+      warmupSets = clampAssistance(warmupSets);
+    }
+    // Older saved workouts can retain assigned set IDs even after switching to no resistance.
+    if (adaptiveAssignment && blueprint.resistance === 'none' && potentialSets.some((set) => set.plannedSetId)) {
       this.potentialSets = potentialSets.map((set) => set.with({ plannedSetId: undefined }));
     }
     this.warmupSets = warmupSets.every((s) => s.kind === 'warmup')
@@ -462,17 +477,21 @@ export class RecordedWeightedExercise {
     return this.blueprint.resistance !== 'none';
   }
 
-  /**
-   * The load actually moved for a set: the stored weight for a plain exercise, or the
-   * bodyweight plus the stored (added/assisted) weight for a bodyweight exercise. When the
-   * session bodyweight is unknown the bodyweight contribution is treated as zero.
-   */
+  /** The load moved, with bodyweight included for movements that use it. */
   effectiveWeight(set: PotentialSet, bodyweight: Weight | undefined): Weight {
     return effectiveLoad(this.blueprint.resistance, set.weight, bodyweight);
   }
 
+  effectiveWeightForVolume(set: PotentialSet, bodyweight: Weight | undefined): Weight {
+    const load = this.effectiveWeight(set, bodyweight);
+    return load.value.lt(0) ? new Weight(0, load.unit) : load;
+  }
+
   get maxWeight(): Weight {
-    return this.heaviestWorkingWeight ?? new Weight(0, 'kilograms');
+    return (
+      (this.blueprint.resistance === 'assisted' ? this.bestSet?.weight : this.heaviestWorkingWeight) ??
+      new Weight(0, 'kilograms')
+    );
   }
 
   maxWeightWith(bodyweight: Weight | undefined): Weight {
@@ -492,10 +511,10 @@ export class RecordedWeightedExercise {
   }
 
   totalWeightLiftedWith(bodyweight: Weight | undefined): Weight {
-    return this.setsCountingTowards('countsTowardsVolume').reduce(
-      (accum, set) => accum.plus(this.effectiveWeight(set, bodyweight).multipliedBy(set.set?.repsCompleted ?? 0)),
-      Weight.NIL,
-    );
+    return this.setsCountingTowards('countsTowardsVolume').reduce((accum, set) => {
+      const load = this.effectiveWeight(set, bodyweight);
+      return accum.plus(Weight.max(new Weight(0, load.unit), load).multipliedBy(set.set?.repsCompleted ?? 0));
+    }, Weight.NIL);
   }
 
   /**
@@ -511,7 +530,7 @@ export class RecordedWeightedExercise {
     const assignment = this.adaptiveAssignment;
     return (
       !!assignment &&
-      this.blueprint.resistance === 'external' &&
+      this.tracksResistance &&
       this.potentialSets.some(
         (slot) =>
           !!slot.set &&
@@ -647,17 +666,21 @@ export class RecordedWeightedExercise {
   }
 
   /**
-   * The set the next session carries over from: the heaviest logged set whose kind carries over, and on a
+   * The set the next session carries over from: the hardest logged set whose kind carries over, and on a
    * tie on weight the one with more reps, then the earlier. Warm-up, drop and myo sets never count. When
-   * none of those sets was logged it is the heaviest of them as loaded. Undefined when no slot carries
+   * none of those sets was logged it is the hardest of them as loaded. Undefined when no slot carries
    * over at all.
    */
   get bestSetIndex(): number | undefined {
+    return this.bestSetIndexFor(this.blueprint.resistance === 'assisted');
+  }
+
+  private bestSetIndexFor(isAssisted: boolean): number | undefined {
     const carrying = this.workingIndicesCountingTowards('carriesOver');
     const logged = carrying.filter((index) => this.potentialSets[index]!.set);
     let best: number | undefined;
     for (const index of logged.length ? logged : carrying) {
-      if (best === undefined || beatsForBest(this.potentialSets[index]!, this.potentialSets[best]!)) {
+      if (best === undefined || beatsForBest(this.potentialSets[index]!, this.potentialSets[best]!, isAssisted)) {
         best = index;
       }
     }
@@ -683,15 +706,17 @@ export class RecordedWeightedExercise {
    * Each slot whose kind carries over opens from the {@link bestSet}. When the plan asks the same reps of
    * every one of them, they are straight sets and all open on the best weight, wherever it was done. When
    * the plan's targets differ (a pyramid, a top set with back-offs), the plan holds no weights, so this
-   * time's weights are the only record of the shape: the heaviest logged slot, matched in order, moves to
-   * the best weight and the rest keep their gap below it. A slot with nothing to match opens on the best
+   * time's weights are the only record of the shape: the hardest logged slot, matched in order, moves to
+   * the best weight and the rest keep their gap from it. A slot with nothing to match opens on the best
    * weight. Reps carry with them only where they are progressed. Otherwise each slot takes the plan's target,
    * since only an edit to the plan could have changed it: a rep edit made mid-workout is for that workout.
    *
    * A drop or myo slot opens on the weight of the same slot of its kind from this time, in order, or none.
    */
   carriedInto(plan: WeightedExerciseBlueprint, fallbackUnit: WeightUnit): RecordedWeightedExercise {
-    const best = this.bestSet;
+    const assisted = this.blueprint.resistance === 'assisted' || plan.resistance === 'assisted';
+    const bestIndex = this.bestSetIndexFor(assisted);
+    const best = bestIndex === undefined ? undefined : this.potentialSets[bestIndex];
     const carried = this.setsCountingTowards('carriesOver');
     const carryingPlanned = plan.plannedSets.filter((s) => setKindHas(s.kind, 'carriesOver'));
     const straight = uniformTarget(carryingPlanned) !== undefined;
@@ -700,7 +725,8 @@ export class RecordedWeightedExercise {
     // be pulled down to the best set; it keeps its place as it was loaded.
     const logged = matched.filter((s) => s.set);
     const shapedBy = logged.length ? logged : matched;
-    const top = shapedBy.length ? Weight.max(...shapedBy.map((s) => s.weight)) : undefined;
+    const hardest = assisted ? Weight.min : Weight.max;
+    const top = shapedBy.length ? hardest(...shapedBy.map((s) => s.weight)) : undefined;
     const delta = best && top ? best.weight.minus(top) : undefined;
 
     const seen = new Map<SetKind, number>();
@@ -711,7 +737,9 @@ export class RecordedWeightedExercise {
       const planTarget = plan.repsTargetForSet(index);
       if (best && setKindHas(planned.kind, 'carriesOver')) {
         const from = carried[carryingBefore++];
-        const weight = straight || !from ? best.weight : delta!.value.isZero() ? from.weight : from.weight.plus(delta!);
+        const base = straight || !from ? best.weight : from.weight;
+        const shifted = !straight && from && delta && !delta.value.isZero() ? base.plus(delta) : base;
+        const weight = assisted ? Weight.max(new Weight(0, shifted.unit), shifted) : shifted;
         const target = plan.repsAreProgressed ? (from ?? best).target : planTarget;
         return PotentialSet.of({ weight, target, kind: planned.kind });
       }
@@ -724,10 +752,10 @@ export class RecordedWeightedExercise {
   }
 }
 
-/** Heavier wins, and more reps breaks a tie on weight. An unlogged set counts as no reps. */
-function beatsForBest(a: PotentialSet, b: PotentialSet): boolean {
+/** Harder load wins, and more reps breaks a tie on weight. An unlogged set counts as no reps. */
+function beatsForBest(a: PotentialSet, b: PotentialSet, isAssisted: boolean): boolean {
   if (!a.weight.equals(b.weight, true)) {
-    return a.weight.isGreaterThan(b.weight);
+    return isAssisted ? a.weight.isLessThan(b.weight) : a.weight.isGreaterThan(b.weight);
   }
   return (a.set?.repsCompleted ?? 0) > (b.set?.repsCompleted ?? 0);
 }

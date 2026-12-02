@@ -31,6 +31,7 @@ describe('nextTimeOf', () => {
     expect(nextTimeOf([pull, push], bench.movementKey(), { [bench.progressionKey()]: last }, 'kilograms')).toEqual({
       routineName: 'Push',
       usesBodyweight: false,
+      resistance: 'external',
       target: {
         weight: kg(62.5),
         reps: { min: 8, max: 8 },
@@ -103,5 +104,20 @@ describe('nextTimeOf', () => {
     expect(
       nextTimeOf([new SessionBlueprint('Push', [dip], '')], dip.movementKey(), {}, 'kilograms')?.usesBodyweight,
     ).toBe(true);
+  });
+});
+
+it('opens an assisted routine on the same reduction shown in its next-time card', () => {
+  const assisted = bench.with({ resistance: 'assisted' });
+  const routine = new SessionBlueprint('Pull', [assisted], '');
+  const previous = makeRecordedExercise(assisted, [8, 8, 8], kg(2));
+  const history = { [assisted.progressionKey()]: previous };
+  const [exercise] = nextSessionExercises(routine, history, 'kilograms');
+  expect(exercise).toBeInstanceOf(RecordedWeightedExercise);
+  if (!(exercise instanceof RecordedWeightedExercise)) throw new Error('Missing assisted exercise');
+  expect(exercise.potentialSets.map((set) => set.weight)).toEqual([kg(0), kg(0), kg(0)]);
+  expect(nextTimeOf([routine], assisted.movementKey(), history, 'kilograms')).toMatchObject({
+    resistance: 'assisted',
+    target: { weight: kg(0), reason: { kind: 'weightUp', by: kg(2), assisted: true } },
   });
 });

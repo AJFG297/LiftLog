@@ -43,9 +43,9 @@ The ± step depends on the exercise's equipment (`models/equipment.ts`):
 | cable, machine | 2.5 | 5   |
 
 Anything else (kettlebells, bands, an e-z curl bar, a custom exercise with no equipment) uses the
-blueprint's weight increment and shows nothing in the accessory row. An e-z curl bar is plate-loaded, but
-it's far lighter than the bar in the preferences, so plate maths for it would be wrong. `equipmentClassOf`
-maps the exercise descriptor's `equipment` string.
+blueprint's weight increment. The accessory depends on the load type and equipment. An e-z curl bar is
+plate-loaded, but it's far lighter than the bar in the preferences, so plate maths for it would be wrong.
+`equipmentClassOf` maps the exercise descriptor's `equipment` string.
 
 ## The accessory row
 
@@ -56,6 +56,9 @@ The row above the keys explains the value being typed:
   can't make exactly gets the heaviest load under it and says how far short that is. A weight lighter than
   the bar says so. The drawing shows up to eight plates a side, then a count of the rest.
 - **Dumbbell:** the weight is per dumbbell. **Cable and machine:** the weight is what's on the stack.
+- **Assisted:** “Assistance weight · lower is harder.” Enter the counterweight as a positive number
+  matching the machine. With a 2.5 kg step, − changes 20 to 17.5 and + changes 20 to 22.5.
+  Once you leave the field, the set shows the assistance as a deduction or **BW** at zero.
 - **Reps:** RPE chips, 6 to 10 in half steps. The row opens scrolled to its right end, so 8 to 10 are in
   view, or to the chip already picked. Tapping the selected chip clears it.
 
@@ -70,7 +73,7 @@ every preference, they aren't in backups (see [Storage.md](./Storage.md)).
 
 The workout screen mounts the pad under the page, in place of the Up next dock, and passes `bottomInset`:
 iOS keeps the bottom safe-area inset, and Android, whose screen already ends above the tab bar, keeps
-none. Plate maths shows only for a load on external resistance; bodyweight exercises get no accessory.
+none. Plate maths is available for external barbell loads. Assisted loads always get the counterweight hint.
 See [LiveWorkout.md](./LiveWorkout.md#logging-a-set).
 
 ## In the routine editor

@@ -13,7 +13,7 @@ export function sessionVolume(session: Session): number {
         continue;
       }
       total +=
-        exercise.effectiveWeight(potentialSet, session.bodyweight).convertTo('kilograms').value.toNumber() *
+        exercise.effectiveWeightForVolume(potentialSet, session.bodyweight).convertTo('kilograms').value.toNumber() *
         potentialSet.set.repsCompleted;
     }
   }

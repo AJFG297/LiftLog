@@ -1,6 +1,6 @@
-import { formatPlannedSets, formatRepsTarget, uniformWorkingTarget } from '@/models/blueprint-models';
+import { type Resistance, formatPlannedSets, formatRepsTarget, uniformWorkingTarget } from '@/models/blueprint-models';
 import { RecordedExercise, RecordedWeightedExercise, Session } from '@/models/session-models';
-import { bodyweightLoadText, Weight } from '@/models/weight';
+import { assistedLoadText, bodyweightLoadText, shortFormatWeightUnit, Weight } from '@/models/weight';
 import { formatDistance } from '@/utils/distance';
 import { formatCardioTarget } from '@/utils/format-cardio-target';
 import { formatTimeSpan } from '@/utils/format-time-span';
@@ -22,13 +22,13 @@ export function formatExerciseSummary(
   options: { isFilled: boolean; showWeight: boolean; bodyweightLabel: string },
 ): string {
   if (exercise instanceof RecordedWeightedExercise) {
-    const usesBodyweight = exercise.blueprint.resistance === 'bodyweight';
+    const { resistance } = exercise.blueprint;
     // An exercise with no load has nothing to say about one.
     const showWeight = options.showWeight && exercise.tracksResistance;
     const label = options.bodyweightLabel;
     return options.isFilled
-      ? formatRuns(filledRuns(exercise, showWeight, usesBodyweight, label))
-      : formatPlanned(exercise, showWeight, usesBodyweight, label);
+      ? formatRuns(filledRuns(exercise, showWeight, resistance, label))
+      : formatPlanned(exercise, showWeight, resistance, label);
   }
 
   const sets = options.isFilled
@@ -77,7 +77,7 @@ interface SetRun {
 function filledRuns(
   exercise: RecordedWeightedExercise,
   showWeight: boolean,
-  usesBodyweight: boolean,
+  resistance: Resistance,
   bodyweightLabel: string,
 ): SetRun[] {
   const kindLabels = setLabels(exercise.potentialSets.map((potentialSet) => potentialSet.kind));
@@ -88,17 +88,12 @@ function filledRuns(
       return [
         {
           label: potentialSet.kind === 'working' ? reps : `${kindLabels[index]}\u00A0${reps}`,
-          weight: weightOf(potentialSet.weight, showWeight, usesBodyweight, bodyweightLabel),
+          weight: weightOf(potentialSet.weight, showWeight, resistance, bodyweightLabel),
           rpe: potentialSet.loggedRpe,
         },
       ];
     }),
   );
-}
-
-/** See {@link bodyweightLoadText}: `BW`, `BW +10kg`, `BW -20kg`. */
-function bodyweightWeightLabel(weight: Weight, bodyweightLabel: string): string {
-  return bodyweightLoadText(weight, bodyweightLabel, weight.shortLocaleFormat());
 }
 
 /**
@@ -112,7 +107,7 @@ function bodyweightWeightLabel(weight: Weight, bodyweightLabel: string): string 
 function formatPlanned(
   exercise: RecordedWeightedExercise,
   showWeight: boolean,
-  usesBodyweight: boolean,
+  resistance: Resistance,
   bodyweightLabel: string,
 ): string {
   const sets = exercise.potentialSets;
@@ -121,15 +116,17 @@ function formatPlanned(
   const shape =
     uniform === undefined ? formatPlannedSets(targets, '/') : `${sets.length} × ${formatRepsTarget(uniform)}`;
 
-  if (usesBodyweight) {
+  if (resistance === 'assisted' || resistance === 'bodyweight') {
     if (!showWeight) {
       return shape;
     }
     const heaviest = Weight.max(...sets.map((set) => set.weight));
     const lightest = Weight.min(...sets.map((set) => set.weight));
     const suffix = heaviest.equals(lightest)
-      ? bodyweightWeightLabel(heaviest, bodyweightLabel)
-      : `${bodyweightLabel} ${signedWeight(lightest)}–${signedWeight(heaviest)}`;
+      ? weightOf(heaviest, true, resistance, bodyweightLabel)
+      : resistance === 'assisted'
+        ? `${weightOf(heaviest, true, resistance, bodyweightLabel)} to ${weightOf(lightest, true, resistance, bodyweightLabel)}`
+        : `${bodyweightLabel} ${signedWeight(lightest)}–${signedWeight(heaviest)}`;
     return `${shape} ${suffix}`;
   }
 
@@ -153,12 +150,19 @@ function signedWeight(weight: Weight): string {
   return `${sign}${weight.shortLocaleFormat()}`;
 }
 
-function weightOf(weight: Weight, showWeight: boolean, usesBodyweight: boolean, bodyweightLabel: string): string {
+function weightOf(weight: Weight, showWeight: boolean, resistance: Resistance, bodyweightLabel: string): string {
   if (!showWeight) {
     return '';
   }
-  if (usesBodyweight) {
-    return bodyweightWeightLabel(weight, bodyweightLabel);
+  if (resistance === 'assisted') {
+    return assistedLoadText(
+      weight,
+      bodyweightLabel,
+      `${localeFormatBigNumber(weight.value)} ${shortFormatWeightUnit(weight.unit)}`,
+    );
+  }
+  if (resistance === 'bodyweight') {
+    return bodyweightLoadText(weight, bodyweightLabel, weight.shortLocaleFormat());
   }
   return !weight.value.isZero() ? weight.shortLocaleFormat() : '';
 }

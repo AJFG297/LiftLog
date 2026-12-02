@@ -6,6 +6,7 @@ import type { LoadUnit } from '@/models/weight';
 export type NumberPadAccessory =
   | { kind: 'plates'; unit: LoadUnit; bar: BigNumber; plates: readonly BigNumber[] }
   | { kind: Exclude<LoadKind, 'plates'>; unit: LoadUnit }
+  | { kind: 'assistance' }
   | { kind: 'rpe'; value: Rpe | undefined; onChange: (rpe: Rpe | undefined) => void };
 
 export function weightAccessoryFor(

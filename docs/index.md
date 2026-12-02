@@ -67,10 +67,12 @@ work to find the docs relevant to your area, and update it whenever you add, rem
 - [FeedProcess.md](./FeedProcess.md) - the opt-in social feed: the follow/accept flow, what is and isn't
   visible to the server, and the end-to-end encryption model (AES-CBC payloads, RSA-PSS signatures).
 - [Progression.md](./Progression.md) - how to set up adaptive training for a routine exercise, how
-  optional effort and equipment affect its targets, and how carry-over and custom overload rules work.
+  optional effort and equipment affect its targets, and how carry-over, assisted loads, and custom
+  overload rules work.
 - [NumberPad.md](./NumberPad.md) - the in-screen number pad for weight and reps: how a field's buffer
   behaves (placeholder, typing, ± steps), the step per equipment and unit, the accessory row (plate
-  maths, per dumbbell, on the stack, RPE chips), and the bar and plate preferences behind plate maths.
+  maths, per dumbbell, on the stack, assisted counterweight hint, RPE chips), and the bar and plate
+  preferences behind plate maths.
   Also the edit exercise sheet's targets pad, for sets and reps and for cardio rounds, minutes and distance.
 - [PlanFileFormat.md](./PlanFileFormat.md) - the `.liftlogplan` file format, how plans are imported and
   exported (exercises linked by name, `exerciseId` optional), importing a routine from an `.xlsx` or `.csv`

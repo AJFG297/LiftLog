@@ -7,7 +7,7 @@ A `.liftlogplan` file is a single JSON object. `ProgramBlueprint.json` in this d
 Read these first. They are the reason most generated plans fail to import.
 
 1. **Check the schema’s required fields.** Include `notes` and `link` even when empty. Use `""`. Leave `exerciseId` and session `id` out when creating a plan. The app links exercises by name and assigns routine IDs on import.
-2. **`"version": 3`** goes on the root object, and **`"version": 11`** on every session. These are not the plan's own version number; they are the format's, and they differ from each other. Leave `id` off a session. The app assigns one on import, and that is what keeps a routine's history when it is renamed.
+2. **`"version": 3`** goes on the root object, and **`"version": 12`** on every session. These are not the plan's own version number; they are the format's, and they differ from each other. Leave `id` off a session. The app assigns one on import, and that is what keeps a routine's history when it is renamed.
 3. **Weights and steps are strings, not numbers.** `"step": "2.5"`, never `"step": 2.5`. Rep counts (`min`, `max`) are the exception: those are plain integers.
 4. **Rests and times are ISO-8601 durations.** `"PT3M"` is three minutes, `"PT90S"` is ninety seconds, `"PT1M30S"` also works. A bare `"90"` or `90` is invalid.
 5. **A weighted exercise has no set count.** One entry in `plannedSets` _is_ one set, so three sets of five means three identical entries. Cardio exercises use `sets`, an array, one entry per interval.
@@ -35,7 +35,7 @@ Read these first. They are the reason most generated plans fail to import.
 
 ```json
 {
-  "version": 11,
+  "version": 12,
   "name": "Push",
   "notes": "Chest, shoulders and triceps.",
   "exercises": [ ... ]
@@ -177,7 +177,7 @@ warm-ups, or the plan is for heavy compound lifts where a ramp is normal. Each e
   The app rounds it to the exercise's load step. Only for `"external"` resistance.
 - `{ "type": "absolute", "weight": { "unit": "kilograms", "value": "20" } }` is a fixed weight, such as
   an empty bar. This is the one weight in a plan that carries a unit (`"kilograms"` or `"pounds"`), and
-  the app converts it to the lifter's unit. For `"bodyweight"` resistance, it is the added weight.
+  the app converts it to the lifter's unit. For `"bodyweight"` resistance it is the added weight. For `"assisted"` resistance it is the assistance amount.
 - Leave `load` out for `"none"` resistance, where a warm-up is reps only.
 
 ### Resistance
@@ -188,6 +188,7 @@ Where the load on the movement comes from. One of:
 | -------------- | ------------------------------------ | ---------------------------------------------------------------------------------------- |
 | `"external"`   | Barbells, dumbbells, machines.       | The default. The weight logged is the weight lifted.                                     |
 | `"bodyweight"` | Pull ups, dips, push ups.            | The weight logged is what is _added_ to the lifter (belt weight, or negative for assistance). |
+| `"assisted"`   | Assisted pull-ups and dips.          | The weight logged is non-negative assistance. Zero means unassisted bodyweight.               |
 | `"none"`       | Crunches, planks, air squats.        | No weight at all. The app hides weight while logging and in stats; reps are the whole story. |
 
 Use `"none"` whenever added weight is not part of the exercise - it is better than `"external"` with a

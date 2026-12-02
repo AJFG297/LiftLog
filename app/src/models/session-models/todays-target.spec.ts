@@ -1,3 +1,4 @@
+import { openAdaptiveExercise } from './adaptive-progression';
 import { describe, expect, it } from 'vitest';
 import { Weight } from '@/models/weight';
 import { RecordedWeightedExercise } from '@/models/session-models/recorded-weighted-exercise';
@@ -217,5 +218,35 @@ describe('plannedExerciseFor', () => {
   it('has none for an exercise outside the session', () => {
     expect(plannedExerciseFor(today([85, 85, 85]), [], routine)).toBeUndefined();
     expect(plannedLineageFor(today([85, 85, 85]), [], routine)).toBeUndefined();
+  });
+});
+
+describe('assisted targets', () => {
+  const assisted = bench.with({ resistance: 'assisted' });
+
+  it('uses the hardest set and explains a reduction in assistance as progress', () => {
+    const target = todaysTarget(today([25, 0, 10], assisted), lastTime([5, 5, 5], 10, assisted));
+    expect(target?.weight).toEqual(new Weight(0, 'kilograms'));
+    expect(target?.reason).toMatchObject({ kind: 'weightUp', by: new Weight(10, 'kilograms'), assisted: true });
+  });
+
+  it('explains an increase in assistance as a lighter target', () => {
+    const target = todaysTarget(today([25, 20, 25], assisted), lastTime([5, 5, 5], 15, assisted));
+    expect(target?.reason).toEqual({ kind: 'weightDown', by: new Weight(5, 'kilograms'), assisted: true });
+  });
+
+  it('keeps the zero assistance target when establishing an adaptive load', () => {
+    const plan = assisted.with({
+      adaptiveProgression: {
+        slotId: 's',
+        baselineId: 'b',
+        increment: new Weight(2.5, 'kilograms'),
+      },
+    });
+    const exercise = openAdaptiveExercise(plan, [], 'kilograms')!;
+    expect(todaysTarget(exercise, undefined)).toMatchObject({
+      weight: new Weight(0, 'kilograms'),
+      reason: { kind: 'adaptive', assignment: { reason: 'establish' } },
+    });
   });
 });

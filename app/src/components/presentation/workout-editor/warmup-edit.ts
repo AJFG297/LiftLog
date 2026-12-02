@@ -58,7 +58,7 @@ export const WARMUP_PRESETS = [
 
 /**
  * The preset as planned warm-ups for an exercise with `resistance`. The bar and the percentages only mean
- * something for added weight, so a bodyweight or unloaded exercise gets the same ramp as reps alone.
+ * something for added weight, so a bodyweight, assisted, or unloaded exercise gets the same ramp as reps alone.
  */
 export function warmupPresetSets(id: WarmupPresetId, resistance: Resistance, bar: Weight): PlannedWarmupSet[] {
   const preset = WARMUP_PRESETS.find((p) => p.id === id)!;

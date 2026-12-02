@@ -1129,11 +1129,13 @@ describe('adaptive workouts through SQLite', () => {
       },
     });
     const routine = new SessionBlueprint('Lunge day', [plan], '');
-    const service = serviceOf(app);
+    const at = OffsetDateTime.now().minusDays(1);
+    const service = new SessionService(app.workoutRepository, app.getState, () =>
+      at.plusDays(1).toInstant().toEpochMilli(),
+    );
     const start = () => service.hydrateSessionFromBlueprint(routine, selectLatestExercises(app.getState()));
     const weighted = (session: Session) => session.recordedExercises[0] as RecordedWeightedExercise;
     const workout = start();
-    const at = OffsetDateTime.parse('2026-03-04T12:15:00Z');
     const logged = [0, 1, 2].reduce((exercise, index) => exercise.withRepCount(index, 10, at), weighted(workout));
     const finished = workout.withExercise(0, logged);
     app.store.dispatch(putStoredSession(finished));

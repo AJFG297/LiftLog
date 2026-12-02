@@ -106,7 +106,7 @@ export interface DetailSetRow {
   /** Stable within the exercise: the list and the index in it. */
   key: string;
   label: DetailSetLabel;
-  /** What was entered, before any bodyweight, as the workout screen shows it. */
+  /** The entered load, including the positive counterweight for an assisted set. */
   weight: Weight;
   reps: number;
   partialReps?: number;

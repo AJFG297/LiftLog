@@ -163,7 +163,7 @@ describe('real migrations', () => {
     it('migrates a weighted exercise from v1 to latest: repsPerSet → plannedSets, weightIncrease → a load rule', () => {
       const result = sessionBlueprintMigrations.migrate(initialSessionBlueprint());
       const weighted = result.exercises[0]!;
-      expect(result.version).toBe(11);
+      expect(result.version).toBe(12);
       expect(weighted).toMatchObject({
         type: 'WeightedExerciseBlueprint',
         plannedSets: [
@@ -198,7 +198,7 @@ describe('real migrations', () => {
       expect(v10).not.toHaveProperty('color');
       const coloured = { ...v10, color: 'green', id: 'push' } as never;
       const latest = sessionBlueprintMigrations.migrate(coloured);
-      expect(latest.version).toBe(11);
+      expect(latest.version).toBe(12);
       expect(latest.color).toBe('green');
       expect(latest.id).toBe('push');
     });
@@ -214,7 +214,7 @@ describe('real migrations', () => {
       const result = programBlueprintMigrations.migrate(initialProgramBlueprint());
       expect(result.version).toBe(3);
       expect(result.name).toBe('PPL');
-      expect(result.sessions.every((s) => s.version === 11)).toBe(true);
+      expect(result.sessions.every((s) => s.version === 12)).toBe(true);
     });
 
     it('accepts embedded session blueprints at mixed versions and brings them all to latest', () => {
@@ -229,7 +229,7 @@ describe('real migrations', () => {
       });
 
       expect(result.sessions).toHaveLength(3);
-      expect(result.sessions.every((s) => s.version === 11)).toBe(true);
+      expect(result.sessions.every((s) => s.version === 12)).toBe(true);
       // every embedded session ends up identical to migrating it directly, regardless of the version it came in at
       const expected = sessionBlueprintMigrations.migrate(initialSessionBlueprint());
       for (const session of result.sessions) {
@@ -241,7 +241,7 @@ describe('real migrations', () => {
       // the wrapper stamps its own legacy pseudo-version; the child carries its own
       const result = programBlueprintMigrations.migrate(initialProgramBlueprint());
       expect(result.version).toBe(3);
-      expect(result.sessions[0]!.version).toBe(11);
+      expect(result.sessions[0]!.version).toBe(12);
     });
 
     it('is idempotent', () => {
@@ -267,7 +267,7 @@ describe('real migrations', () => {
       const current = makeSession([blueprint]).withExercise(0, makeRecordedExercise(blueprint, [5, undefined]));
       const v7 = { ...current.toJSON(), version: 7 } as never;
       const result = sessionMigrations.migrate(v7);
-      expect(result.version).toBe(11);
+      expect(result.version).toBe(12);
       expect(Session.fromJSON(result).equals(current)).toBe(true);
       expect(JSON.stringify(result)).not.toContain('"rpe"');
     });
@@ -299,7 +299,7 @@ describe('real migrations', () => {
 
       const result = sessionMigrations.migrate(v8);
 
-      expect(result.version).toBe(11);
+      expect(result.version).toBe(12);
       const recorded = result.recordedExercises[0];
       expect(recorded).toMatchObject({ warmupSets: [], blueprint: { warmupSets: [] } });
       expect(Session.fromJSON(result).equals(current)).toBe(true);
@@ -348,7 +348,7 @@ describe('real migrations', () => {
 
       const result = sessionBlueprintMigrations.migrate(v7);
 
-      expect(result.version).toBe(11);
+      expect(result.version).toBe(12);
       expect(result.exercises[0]).toMatchObject({
         plannedSets: [
           { reps: { min: 10, max: 10 }, kind: 'working' },
@@ -376,7 +376,7 @@ describe('real migrations', () => {
 
       const result = sessionMigrations.migrate(v9);
 
-      expect(result.version).toBe(11);
+      expect(result.version).toBe(12);
       expect(result.recordedExercises[0]).toMatchObject({
         potentialSets: [{ kind: 'working' }, { kind: 'working' }, { kind: 'working' }],
         warmupSets: [{ kind: 'warmup' }, { kind: 'warmup' }],
@@ -415,9 +415,22 @@ describe('real migrations', () => {
   describe('sessionMigrations (started with an embedded blueprint, then moved away from it)', () => {
     it('strips the exercises off the stored blueprint', () => {
       const result = sessionMigrations.migrate(initialSession());
-      expect(result.version).toBe(11);
+      expect(result.version).toBe(12);
       expect(result.blueprint).toEqual({ name: 'Push Day', notes: 'session notes' });
       expect('exercises' in result.blueprint).toBe(false);
+    });
+
+    it('preserves signed bodyweight history when upgrading a v11 workout', () => {
+      const current = sessionMigrations.migrate(initialSession());
+      const recorded = current.recordedExercises[0];
+      if (recorded?.type !== 'RecordedWeightedExercise') throw new Error('Expected a weighted exercise');
+      const legacy = {
+        ...recorded,
+        blueprint: { ...recorded.blueprint, resistance: 'bodyweight' as const },
+        potentialSets: recorded.potentialSets.map((set) => ({ ...set, weight: wt('-20') })),
+      };
+      const upgraded = sessionMigrations.migrate({ ...current, version: 11, recordedExercises: [legacy] });
+      expect(upgraded).toMatchObject({ version: 12, recordedExercises: [legacy] });
     });
 
     it('migrates the recorded weighted exercise blueprint to latest', () => {
@@ -473,7 +486,7 @@ describe('real migrations', () => {
       expect(result.name).toBe('Strength');
       expect(result.description).toBe('get strong');
       expect(result.blueprint.version).toBe(3);
-      expect(result.blueprint.sessions.every((s) => s.version === 11)).toBe(true);
+      expect(result.blueprint.sessions.every((s) => s.version === 12)).toBe(true);
     });
 
     it('stamps a v3 plan as v4, the contract the planner compares against', () => {
@@ -492,7 +505,7 @@ describe('real migrations', () => {
     it('sessionUserEvent brings its embedded session to latest', () => {
       const result = sessionUserEventMigrations.migrate(initialSessionUserEvent());
       expect(result.version).toBe(3);
-      expect(result.session.version).toBe(11);
+      expect(result.session.version).toBe(12);
       expect(result.session.blueprint).toEqual({ name: 'Push Day', notes: 'session notes' });
     });
 
@@ -500,7 +513,7 @@ describe('real migrations', () => {
       const shared: InitialSharedSessionJSON = { type: 'SharedSession', session: initialSession() };
       const result = sharedSessionMigrations.migrate(shared);
       expect(result.version).toBe(3);
-      expect(result.session.version).toBe(11);
+      expect(result.session.version).toBe(12);
     });
 
     it('sharedProgramBlueprint brings its embedded program to latest', () => {
@@ -511,14 +524,14 @@ describe('real migrations', () => {
       const result = sharedProgramBlueprintMigrations.migrate(shared);
       expect(result.version).toBe(3);
       expect(result.programBlueprint.version).toBe(3);
-      expect(result.programBlueprint.sessions.every((s) => s.version === 11)).toBe(true);
+      expect(result.programBlueprint.sessions.every((s) => s.version === 12)).toBe(true);
     });
 
     it('followedFeedUser brings its currentPlan to latest', () => {
       const result = followedFeedUserMigrations.migrate(initialFollowedFeedUser(initialProgramBlueprint()));
       expect(result.version).toBe(3);
       expect(result.currentPlan?.version).toBe(3);
-      expect(result.currentPlan?.sessions.every((s) => s.version === 11)).toBe(true);
+      expect(result.currentPlan?.sessions.every((s) => s.version === 12)).toBe(true);
     });
 
     it('followedFeedUser leaves an absent currentPlan absent', () => {
@@ -551,7 +564,9 @@ describe('real migrations', () => {
 
   describe('untrusted / future-version data', () => {
     it('rejects a session from a newer app version', () => {
-      expect(() => sessionMigrations.migrate({ ...initialSession(), version: 12 } as never)).toThrow();
+      expect(() =>
+        sessionMigrations.migrate({ ...initialSession(), version: sessionMigrations.latestVersion + 1 } as never),
+      ).toThrow();
     });
 
     it('rejects a feed event whose own version is from the future', () => {
@@ -560,7 +575,7 @@ describe('real migrations', () => {
 
     it('rejects a feed event whose embedded session is from the future', () => {
       const event = initialSessionUserEvent();
-      const poisoned = { ...event, session: { ...event.session, version: 12 } };
+      const poisoned = { ...event, session: { ...event.session, version: sessionMigrations.latestVersion + 1 } };
       expect(() => sessionUserEventMigrations.migrate(poisoned as never)).toThrow();
     });
   });
@@ -570,7 +585,7 @@ describe('real migrations', () => {
       const result = userEventMigrations.migrate(initialSessionUserEvent());
       expect(result.type).toBe('SessionUserEvent');
       if (result.type === 'SessionUserEvent') {
-        expect(result.session.version).toBe(11);
+        expect(result.session.version).toBe(12);
       }
     });
 
@@ -600,7 +615,7 @@ describe('real migrations', () => {
 
     it('migrates a session with no recorded exercises', () => {
       const result = sessionMigrations.migrate({ ...initialSession(), recordedExercises: [] });
-      expect(result.version).toBe(11);
+      expect(result.version).toBe(12);
       expect(result.recordedExercises).toEqual([]);
       expect(result.blueprint).toEqual({ name: 'Push Day', notes: 'session notes' });
     });
