@@ -1,11 +1,23 @@
 import { BackupImportGate } from '@/components/smart/backup-import-gate';
-import { importDataFromBytes, receiveIncomingBackup } from '@/store/settings';
+import {
+  backupRestoreFinished,
+  backupRestoreStarted,
+  importDataFromBytes,
+  receiveIncomingBackup,
+  settingsReducer,
+} from '@/store/settings';
 import { configureStore, createListenerMiddleware, type Middleware, type UnknownAction } from '@reduxjs/toolkit';
 import { render, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const alertMock = vi.hoisted(() => vi.fn());
+type AlertButton = { text: string; onPress?: () => void };
+const alertMock = vi.hoisted(() => vi.fn<(title: string, body: string, buttons: AlertButton[]) => void>());
+
+vi.mock('@/store', async () => {
+  const { useSelector, useStore } = await import('react-redux');
+  return { useAppSelector: useSelector, useAppStore: useStore };
+});
 
 vi.mock('react-native', () => ({
   Alert: { alert: alertMock },
@@ -30,12 +42,18 @@ vi.mock('@/components/presentation/foundation/limited-html', () => ({
 function makeStore() {
   const dispatched: UnknownAction[] = [];
   const listener = createListenerMiddleware();
+  listener.startListening({
+    actionCreator: importDataFromBytes,
+    effect: (_, { dispatch }) => {
+      dispatch(backupRestoreStarted());
+    },
+  });
   const recordActions: Middleware = () => (next) => (action) => {
     dispatched.push(action as UnknownAction);
     return next(action);
   };
   const store = configureStore({
-    reducer: (state: Record<string, never> = {}) => state,
+    reducer: { settings: settingsReducer },
     middleware: (getDefault) =>
       getDefault({ serializableCheck: false }).prepend(listener.middleware).concat(recordActions),
   });
@@ -61,11 +79,7 @@ describe('BackupImportGate', () => {
     });
 
     expect(alertMock).toHaveBeenCalledOnce();
-    const [title, body, buttons] = alertMock.mock.calls[0] as [
-      string,
-      string,
-      Array<{ text: string; onPress?: () => void }>,
-    ];
+    const [title, body, buttons] = alertMock.mock.calls[0]!;
     expect(title).toBe('backup.incoming.confirm.title');
     expect(body).toBe('backup.incoming.confirm.body');
     expect(buttons).toHaveLength(2);
@@ -75,11 +89,49 @@ describe('BackupImportGate', () => {
     buttons[0]?.onPress?.();
     expect(dispatched.some(importDataFromBytes.match)).toBe(false);
 
-    // Confirming triggers backup import with the received bytes.
+    // A new open after cancelling can still be confirmed.
     act(() => {
-      buttons[1]?.onPress?.();
+      store.dispatch(receiveIncomingBackup({ bytes }));
+      alertMock.mock.calls[1]?.[2][1]?.onPress?.();
     });
     const action = dispatched.find(importDataFromBytes.match);
     expect(action?.payload.bytes).toBe(bytes);
+  });
+  it('ignores overlapping prompts and restores and accepts another backup when the restore finishes', () => {
+    const { store, dispatched } = makeStore();
+    const gate = (
+      <Provider store={store}>
+        <BackupImportGate />
+      </Provider>
+    );
+
+    const mounted = render(gate);
+    const incoming = receiveIncomingBackup({ bytes: new Uint8Array([0x1f, 0x8b]) });
+    act(() => {
+      store.dispatch(incoming);
+      store.dispatch(incoming);
+    });
+    expect(alertMock).toHaveBeenCalledOnce();
+
+    act(() => {
+      alertMock.mock.calls[0]?.[2][1]?.onPress?.();
+      alertMock.mock.calls[0]?.[2][1]?.onPress?.();
+      store.dispatch(incoming);
+    });
+    expect(alertMock).toHaveBeenCalledOnce();
+    expect(dispatched.filter(importDataFromBytes.match)).toHaveLength(1);
+
+    mounted.unmount();
+    render(gate);
+    act(() => {
+      store.dispatch(incoming);
+    });
+    expect(alertMock).toHaveBeenCalledOnce();
+
+    act(() => {
+      store.dispatch(backupRestoreFinished());
+      store.dispatch(incoming);
+    });
+    expect(alertMock).toHaveBeenCalledTimes(2);
   });
 });

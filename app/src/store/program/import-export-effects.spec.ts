@@ -124,6 +124,17 @@ describe('sharing from the import and export effects', () => {
 });
 
 describe('incoming file URIs', () => {
+  it('reports a file-open error when the handed-off URI cannot be read', async () => {
+    mockReadUriBytes.mockRejectedValueOnce(new Error('Permission denied'));
+    const testBed = makeTestBed();
+
+    await testBed.dispatchHandled(importPlanFromUri({ uri: 'content://provider/backup.sqlite.gz' }));
+
+    expect(testBed.getDispatchedAction(showSnackbar).payload.text).toBe('file.open.error.message');
+    testBed.expectNotDispatched(receiveIncomingBackup);
+    testBed.expectNotDispatched(importPlanFromFile);
+  });
+
   it('routes gzipped backup files to receiveIncomingBackup instead of plan import', async () => {
     const backupBytes = new Uint8Array(gzipSync(Buffer.from('SQLite format 3\0')));
     mockReadUriBytes.mockResolvedValueOnce(backupBytes);

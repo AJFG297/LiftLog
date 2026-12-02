@@ -85,3 +85,17 @@ describe('writeInChunks', () => {
     frameSpy.mockRestore();
   });
 });
+
+it('cancels the readable stream when the total byte limit is exceeded', async () => {
+  const cancel = vi.fn();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller: { enqueue(chunk: Uint8Array): void }) {
+      controller.enqueue(new Uint8Array(4));
+      controller.enqueue(new Uint8Array(5));
+    },
+    cancel,
+  });
+
+  await expect(streamToUint8Array(stream, 8)).rejects.toThrow('size limit');
+  expect(cancel).toHaveBeenCalledOnce();
+});

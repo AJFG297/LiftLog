@@ -1,9 +1,9 @@
-import { setIsHydrated as setProgramHydrated } from '@/store/program';
+import programReducer, { setActivePlan, setIsHydrated as setProgramHydrated, setSavedPlans } from '@/store/program';
+import { applyHistoryImport } from '@/store/history-import-actions';
 import {
   beginFeedImport,
   importData,
   importDataFromBytes,
-  importDataSql,
   setLastSeenWhatsNewId,
   setWelcomeWizardCompleted,
 } from '@/store/settings';
@@ -76,7 +76,6 @@ async function restore(bytes: Uint8Array, outcome: ImportOutcome = { kind: 'comp
   });
   addImportBackupEffects(testBed.addEffect);
   await testBed.dispatchHandled(importData());
-  await testBed.dispatchHandled(testBed.getDispatchedAction(importDataSql));
   expect(apply).toHaveBeenCalledOnce();
   return { ...data!, testBed };
 }
@@ -126,12 +125,59 @@ describe('import-backup-effects', () => {
     addImportBackupEffects(testBed.addEffect);
 
     await testBed.dispatchHandled(importData());
-    await testBed.dispatchHandled(testBed.getDispatchedAction(importDataSql));
 
     expect(testBed.mockServices.historyImport.apply).not.toHaveBeenCalled();
     expect(testBed.dispatchedActions.filter(showSnackbar.match).at(-1)?.payload.text).toBe(
       "This backup is from an older version of Forza and can't be restored.",
     );
+  });
+
+  it.each([
+    [
+      'unrelated SQLite',
+      async () => {
+        const db = await openDatabaseAsync(':memory:');
+        try {
+          await db.execAsync('CREATE TABLE foo (id INTEGER PRIMARY KEY)');
+          return await db.serializeAsync();
+        } finally {
+          await db.closeAsync();
+        }
+      },
+    ],
+    ['gzipped JSON', () => gzipSync('{}')],
+    ['invalid gzip', () => new Uint8Array([0x1f, 0x8b, 0x08])],
+    [
+      'gzip with a damaged checksum',
+      async () => {
+        const bytes = await readFile(resolve(__dirname, '../../utils/__test__/backup.liftlogbackup.sqlite.gz'));
+        const trailer = new DataView(bytes.buffer, bytes.byteOffset + bytes.length - 8, 8);
+        trailer.setUint32(0, trailer.getUint32(0, true) ^ 1, true);
+        return bytes;
+      },
+    ],
+  ])('rejects %s before migration or onboarding', async (_, getBytes) => {
+    const bytes = await getBytes();
+    const migrate = vi.spyOn(DatabaseMigrationService.prototype, 'migrate');
+    try {
+      const apply = vi.fn();
+      const testBed = createAddEffectTestBed({
+        initialState: { settings: { welcomeWizardCompleted: false } },
+        services: { logger: silentLogger, tolgee: { t: (key: string) => key }, historyImport: { apply } },
+      });
+      addImportBackupEffects(testBed.addEffect);
+
+      await testBed.dispatchHandled(importDataFromBytes({ bytes }));
+
+      expect(migrate).not.toHaveBeenCalled();
+      expect(apply).not.toHaveBeenCalled();
+      testBed.expectNotDispatched(setWelcomeWizardCompleted);
+      expect(testBed.dispatchedActions.filter(showSnackbar.match).at(-1)?.payload.text).toBe(
+        'backup.restore.error.format',
+      );
+    } finally {
+      migrate.mockRestore();
+    }
   });
 
   it('reports partial failure and gates feed confirmation on local completion', async () => {
@@ -190,6 +236,7 @@ describe('export then restore', () => {
     expect(restored.workouts.map((x) => x.toJSON())).toEqual(expect.arrayContaining(expected.map((x) => x.toJSON())));
     expect(restored.workouts).toHaveLength(expected.length);
     expect(restored.programs.program?.toJSON()).toEqual(program.toJSON());
+    expect(restored.activeProgramId).toBe('program');
     expect(restored.exercises?.custom).toEqual({
       name: 'Custom exercise',
       force: null,
@@ -202,6 +249,51 @@ describe('export then restore', () => {
       category: '',
     });
     expect(restored.feed).toBeUndefined();
+  });
+
+  it.each([
+    ['fresh', [], 'restored'],
+    ['existing', [new SessionBlueprint('Local routine', [], '')], 'local'],
+  ] as const)('restores active program on a %s install', async (_, localSessions, expectedActive) => {
+    const expoDb = await openDatabaseAsync(':memory:');
+    try {
+      const db = drizzle(expoDb);
+      await new DatabaseMigrationService(db, silentLogger as never, { importOldData: async () => {} }).migrate();
+      const harness = createEffectStore({
+        db,
+        workoutRepository: new WorkoutRepository(db),
+        keyValueStore: { getItem: async () => undefined, setItem: async () => {} } as never,
+        logger: silentLogger as never,
+      });
+      harness.store.dispatch(setIsHydrated(true));
+      harness.store.dispatch(setSettingsIsHydrated(true));
+      harness.store.dispatch(setProgramHydrated(true));
+      harness.store.dispatch(
+        setSavedPlans({
+          local: new ProgramBlueprint('My Plan', [...localSessions], LocalDate.now()),
+        }),
+      );
+      harness.store.dispatch(setActivePlan({ activePlanId: 'local' }));
+      const restored = new ProgramBlueprint(
+        'Restored',
+        [new SessionBlueprint('Restored routine', [], '')],
+        LocalDate.now(),
+      );
+
+      expect(
+        await harness.historyImport?.apply({
+          kind: 'backup',
+          data: { workouts: [], programs: { restored }, activeProgramId: 'restored' },
+        }),
+      ).toMatchObject({ kind: 'complete' });
+
+      expect(harness.getState().program.activePlanId).toBe(expectedActive);
+      const programs = await db.select().from(programsSchema);
+      expect(programs.find((row) => row.active)?.id).toBe(expectedActive);
+      expect(programs.some((row) => row.id === 'restored')).toBe(true);
+    } finally {
+      await expoDb.closeAsync();
+    }
   });
 
   it('stores restored workouts with their ids, and never resumes one', async () => {
@@ -345,12 +437,87 @@ describe('restoring a backup taken before the plural merge', () => {
     addImportBackupEffects(testBed.addEffect);
 
     await testBed.dispatchHandled(importDataFromBytes({ bytes }));
-    await testBed.dispatchHandled(testBed.getDispatchedAction(importDataSql));
 
     expect(apply).toHaveBeenCalledOnce();
     expect(testBed.getDispatchedAction(setStatsIsDirty).payload).toBe(true);
     expect(testBed.getDispatchedAction(setWelcomeWizardCompleted).payload).toBe(true);
     expect(testBed.getDispatchedAction(setLastSeenWhatsNewId).payload).toBe(latestWhatsNewId);
     expect(testBed.dispatchedActions.filter(showSnackbar.match).at(-1)?.payload.text).toBe('Restore complete!');
+  });
+
+  it('rejects a Drizzle journal-only SQLite database without completing onboarding', async () => {
+    const unrelatedDb = await openDatabaseAsync(':memory:', { useNewConnection: true });
+    try {
+      await unrelatedDb.execAsync(
+        'CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY, hash TEXT, created_at NUMERIC);',
+      );
+      const bytes = new Uint8Array(gzipSync(await unrelatedDb.serializeAsync()));
+      const apply = vi.fn();
+      const testBed = createAddEffectTestBed({
+        initialState: { settings: { welcomeWizardCompleted: false, backupImport: { kind: 'idle' } } },
+        services: {
+          logger: silentLogger,
+          tolgee: { t: (s: string) => s },
+          historyImport: { apply },
+        },
+      });
+      addImportBackupEffects(testBed.addEffect);
+
+      await testBed.dispatchHandled(importDataFromBytes({ bytes }));
+
+      expect(apply).not.toHaveBeenCalled();
+      testBed.expectNotDispatched(setWelcomeWizardCompleted);
+      expect(testBed.dispatchedActions.filter(showSnackbar.match).at(-1)?.payload.text).toBe(
+        'backup.restore.error.format',
+      );
+    } finally {
+      await unrelatedDb.closeAsync();
+    }
+  });
+
+  it('ignores Settings importData while feed confirmation is active', async () => {
+    const pickFile = vi.fn();
+    const testBed = createAddEffectTestBed({
+      initialState: {
+        settings: {
+          backupImport: { kind: 'confirmFeed', backup: {} as never },
+        },
+      },
+      services: {
+        filePickerService: { pickFile },
+        logger: silentLogger,
+        tolgee: { t: (s: string) => s },
+      },
+    });
+    addImportBackupEffects(testBed.addEffect);
+
+    await testBed.dispatchHandled(importData());
+
+    expect(pickFile).not.toHaveBeenCalled();
+  });
+
+  it('keeps a populated active program untouched when a backup contains the same program ID', () => {
+    const localRoutine = new SessionBlueprint('Local Push', [makeWeightedBlueprint({ name: 'Bench Press' })], '');
+    const backupRoutine = new SessionBlueprint('Old Backup Push', [makeWeightedBlueprint({ name: 'Squat' })], '');
+    const localPlan = new ProgramBlueprint('My Active Plan', [localRoutine], LocalDate.of(2026, 4, 1));
+    const backupPlan = new ProgramBlueprint('Old Plan', [backupRoutine], LocalDate.of(2026, 1, 1));
+    const otherBackupPlan = new ProgramBlueprint('Other Plan', [backupRoutine], LocalDate.of(2026, 2, 1));
+
+    let state = programReducer(undefined, setSavedPlans({ 'plan-1': localPlan }));
+    state = programReducer(state, setActivePlan({ activePlanId: 'plan-1' }));
+    state = programReducer(
+      state,
+      applyHistoryImport({
+        workouts: [],
+        exercises: {},
+        programs: { 'plan-1': backupPlan, 'plan-2': otherBackupPlan },
+        activeProgramId: 'plan-2',
+      }),
+    );
+
+    expect(state.activePlanId).toBe('plan-1');
+    expect(state.savedPrograms['plan-1']?.name).toBe('My Active Plan');
+    expect(state.savedPrograms['plan-1']?.sessions[0]?.name).toBe('Local Push');
+    expect(state.savedPrograms['plan-2']?.name).toBe('Other Plan');
   });
 });

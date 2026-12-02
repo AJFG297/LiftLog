@@ -2,22 +2,17 @@ import ConfirmationDialog from '@/components/presentation/foundation/confirmatio
 import LimitedHtml from '@/components/presentation/foundation/limited-html';
 import { useActionEffect } from '@/hooks/useActionEffect';
 import { useAppTheme } from '@/hooks/useAppTheme';
-import { FeedBackupData } from '@/models/backup';
-import { RemoteData } from '@/models/remote';
+import { useAppSelector, useAppStore } from '@/store';
+import { confirmFeedImport } from '@/store/feed';
 import {
-  addFollower,
-  clearFeedState,
-  putFollowedUser,
-  resetFeedAccount,
-  setFollowRequests,
-  setIdentity,
-  upsertFeedItems,
-} from '@/store/feed';
-import { beginFeedImport, importDataFromBytes, receiveIncomingBackup } from '@/store/settings';
+  dismissBackupImportPrompt,
+  importDataFromBytes,
+  promptIncomingBackup,
+  receiveIncomingBackup,
+  selectBackupImportFlow,
+} from '@/store/settings';
 import { useTranslate } from '@tolgee/react';
-import { useState } from 'react';
 import { Alert } from 'react-native';
-import { useDispatch } from 'react-redux';
 
 /**
  * Handles backup files opened from outside the app (including direct LiftLog → Forza handoffs)
@@ -26,45 +21,29 @@ import { useDispatch } from 'react-redux';
 export function BackupImportGate() {
   const { t } = useTranslate();
   const { colors } = useAppTheme();
-  const dispatch = useDispatch();
-  const [feedImportDialogOpen, setFeedImportDialogOpen] = useState(false);
-  const [importedFeedState, setImportedFeedState] = useState<FeedBackupData>();
+  const { dispatch, getState } = useAppStore();
+  const flow = useAppSelector(selectBackupImportFlow);
 
   useActionEffect(receiveIncomingBackup, ({ payload: { bytes } }) => {
+    if (selectBackupImportFlow(getState()).kind !== 'idle') return;
+    dispatch(promptIncomingBackup());
+    const prompt = selectBackupImportFlow(getState());
+    const answer = (confirmed: boolean) => {
+      if (selectBackupImportFlow(getState()) !== prompt) return;
+      if (confirmed) dispatch(importDataFromBytes({ bytes }));
+      else dispatch(dismissBackupImportPrompt());
+    };
     Alert.alert(t('backup.incoming.confirm.title'), t('backup.incoming.confirm.body'), [
-      { text: t('generic.cancel.button'), style: 'cancel' },
-      {
-        text: t('backup.incoming.confirm.button'),
-        onPress: () => {
-          dispatch(importDataFromBytes({ bytes }));
-        },
-      },
+      { text: t('generic.cancel.button'), style: 'cancel', onPress: () => answer(false) },
+      { text: t('backup.incoming.confirm.button'), onPress: () => answer(true) },
     ]);
   });
 
-  useActionEffect(beginFeedImport, (action) => {
-    setImportedFeedState(action.payload);
-    setFeedImportDialogOpen(true);
-  });
-
-  const importFeedData = () => {
-    if (!importedFeedState) {
-      setFeedImportDialogOpen(false);
-      return;
-    }
-    dispatch(
-      resetFeedAccount({
-        fromUserAction: true,
-        createNewIdentity: false,
-      }),
-    );
-    dispatch(clearFeedState());
-    dispatch(setIdentity(RemoteData.success(importedFeedState.identity)));
-    dispatch(upsertFeedItems(importedFeedState.feedItems));
-    dispatch(setFollowRequests(importedFeedState.followRequests));
-    importedFeedState.followed.forEach((x) => dispatch(putFollowedUser(x)));
-    importedFeedState.followers.forEach((x) => dispatch(addFollower(x)));
-    setFeedImportDialogOpen(false);
+  const answerFeed = (confirmed: boolean) => {
+    const current = selectBackupImportFlow(getState());
+    if (current.kind !== 'confirmFeed') return;
+    if (confirmed) dispatch(confirmFeedImport(current.backup));
+    else dispatch(dismissBackupImportPrompt());
   };
 
   return (
@@ -76,11 +55,11 @@ export function BackupImportGate() {
           emStyles={{ color: colors.error, fontWeight: 'bold' }}
         />
       }
-      onOk={importFeedData}
+      onOk={() => answerFeed(true)}
       okText={t('generic.import.button')}
-      onCancel={() => setFeedImportDialogOpen(false)}
+      onCancel={() => answerFeed(false)}
       cancelText={t('feed.dont_import.button')}
-      open={feedImportDialogOpen}
+      open={flow.kind === 'confirmFeed'}
     />
   );
 }

@@ -4,8 +4,8 @@ import type { RootState } from '@/store';
 import { FeedBackupData } from '@/models/backup';
 import type { ExternalImportFormat } from '@/services/csv-import';
 import type { LoadUnit } from '@/models/weight';
+import { confirmFeedImport, feedImportFinished } from '@/store/feed';
 import { createAction, createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { SQLiteDatabase } from 'expo-sqlite';
 import {
   isPreferenceAction,
   LastBackup,
@@ -22,11 +22,15 @@ export type { RemoteBackupSettings, LastBackup };
 export type { ExternalImportFormat };
 
 type PreferenceState = { [K in PrefKey]: PrefValue<K> };
-type SettingsState = PreferenceState & { isHydrated: boolean };
+type BackupImportFlow =
+  | { kind: 'idle' | 'pickBackup' | 'confirmBackup' | 'restoreBackup' | 'restoreFeed' }
+  | { kind: 'confirmFeed'; backup: FeedBackupData };
+type SettingsState = PreferenceState & { isHydrated: boolean; backupImport: BackupImportFlow };
 
 const initialState: SettingsState = {
   ...(Object.fromEntries(preferenceKeys.map((key) => [key, preferenceRegistry[key].default])) as PreferenceState),
   isHydrated: false,
+  backupImport: { kind: 'idle' },
 };
 
 /** What the exported selectors need off the root state. */
@@ -38,8 +42,37 @@ const settingsSlice = createSlice({
     setIsHydrated(state, action: PayloadAction<boolean>) {
       state.isHydrated = action.payload;
     },
+    promptIncomingBackup(state) {
+      state.backupImport = { kind: 'confirmBackup' };
+    },
+    dismissBackupImportPrompt(state) {
+      state.backupImport = { kind: 'idle' };
+    },
   },
   extraReducers: (builder) => {
+    builder
+      .addCase(backupPickerStarted, (state) => {
+        if (state.backupImport.kind === 'idle') state.backupImport = { kind: 'pickBackup' };
+      })
+      .addCase(backupPickerFinished, (state) => {
+        if (state.backupImport.kind === 'pickBackup') state.backupImport = { kind: 'idle' };
+      })
+      .addCase(backupRestoreStarted, (state) => {
+        state.backupImport = { kind: 'restoreBackup' };
+      })
+      .addCase(backupRestoreFinished, (state) => {
+        if (state.backupImport.kind === 'restoreBackup') state.backupImport = { kind: 'idle' };
+      })
+      .addCase(beginFeedImport, (state, { payload }) => {
+        state.backupImport = { kind: 'confirmFeed', backup: payload };
+      })
+      .addCase(confirmFeedImport, (state) => {
+        state.backupImport = { kind: 'restoreFeed' };
+      })
+      .addCase(feedImportFinished, (state) => {
+        if (state.backupImport.kind === 'restoreFeed') state.backupImport = { kind: 'idle' };
+      });
+
     // Every generated setter carries its key in `meta`, so one matcher applies
     // them all - no per-key reducer.
     builder.addMatcher(isPreferenceAction, (state, action) => {
@@ -48,6 +81,7 @@ const settingsSlice = createSlice({
   },
   selectors: {
     selectPreferredWeightUnit: (state): LoadUnit => (state.useImperialUnits ? 'pounds' : 'kilograms'),
+    selectBackupImportFlow: (state) => state.backupImport,
   },
 });
 export const initializeSettingsStateSlice = createAction('initializeSettingsStateSlice');
@@ -56,7 +90,10 @@ export type PlaintextExportFormat = 'CSV' | 'JSON';
 export const importData = createAction('importData');
 export const importDataFromBytes = createAction<{ bytes: Uint8Array }>('importDataFromBytes');
 export const receiveIncomingBackup = createAction<{ bytes: Uint8Array }>('receiveIncomingBackup');
-export const importDataSql = createAction<{ db: SQLiteDatabase }>('importDataSql');
+export const backupPickerStarted = createAction('backupPickerStarted');
+export const backupPickerFinished = createAction('backupPickerFinished');
+export const backupRestoreStarted = createAction('backupRestoreStarted');
+export const backupRestoreFinished = createAction('backupRestoreFinished');
 export const beginFeedImport = createAction<FeedBackupData>('beginFeedImport');
 export const exportData = createAction<{ includeFeed: boolean }>('exportData');
 
@@ -73,7 +110,8 @@ export const executeRemoteBackup = createAction<{
 
 export const remoteBackupSucceeded = createAction('remoteBackupSucceeded');
 
-export const { setIsHydrated } = settingsSlice.actions;
+export const { dismissBackupImportPrompt, promptIncomingBackup, setIsHydrated } = settingsSlice.actions;
+export const { selectBackupImportFlow } = settingsSlice.selectors;
 
 export const {
   setUseImperialUnits,

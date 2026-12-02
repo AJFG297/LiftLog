@@ -41,7 +41,7 @@ export async function writeInChunks(writer: WritableStreamDefaultWriter<Uint8Arr
   }
 }
 
-export async function streamToUint8Array(stream: ReadableStream<Uint8Array>) {
+export async function streamToUint8Array(stream: ReadableStream<Uint8Array>, maxBytes = Infinity) {
   const reader = stream.getReader();
   const chunks = [];
   let totalLength = 0;
@@ -51,8 +51,12 @@ export async function streamToUint8Array(stream: ReadableStream<Uint8Array>) {
     if (done) {
       break;
     }
-    chunks.push(value);
     totalLength += value.length;
+    if (totalLength > maxBytes) {
+      await reader.cancel();
+      throw new Error('Stream exceeds its size limit.');
+    }
+    chunks.push(value);
   }
 
   const result = new Uint8Array(totalLength);

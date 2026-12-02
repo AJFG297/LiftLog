@@ -6,6 +6,7 @@ import {
   fetchFeedItems,
   setIsFetching,
   selectFeedAccountId,
+  selectFeedGeneration,
   putFollowedUser,
   removeFeedItems,
   upsertFeedItems,
@@ -39,6 +40,9 @@ export function addFeedItemEffects(addEffect: AddEffectFn) {
       return;
     }
     const accountId = selectFeedAccountId(state);
+    const generation = selectFeedGeneration(state);
+    const isSameFeedSession = () =>
+      selectFeedAccountId(getState()) === accountId && selectFeedGeneration(getState()) === generation;
     dispatch(publishUnpublishedSessions());
 
     try {
@@ -124,7 +128,7 @@ export function addFeedItemEffects(addEffect: AddEffectFn) {
         .concat(Object.values(originalFollowedUsers).filter((user) => user.type === 'PendingFeedUser'))
         .filter((user) => user.type === 'PendingFeedUser' || !invalidFollowSecrets.has(user.followSecret || ''));
 
-      if (selectFeedAccountId(getState()) !== accountId) return;
+      if (!isSameFeedSession()) return;
       newUsers.forEach((user) => dispatch(putFollowedUser(user)));
 
       // Decrypt and process feed events
@@ -178,11 +182,11 @@ export function addFeedItemEffects(addEffect: AddEffectFn) {
         return b.timestamp.compareTo(a.timestamp);
       });
 
-      if (selectFeedAccountId(getState()) !== accountId) return;
+      if (!isSameFeedSession()) return;
       if (removedIds.length) dispatch(removeFeedItems(removedIds));
       dispatch(upsertFeedItems(sorted as SessionUserEvent[]));
     } finally {
-      if (selectFeedAccountId(getState()) === accountId) dispatch(setIsFetching(false));
+      if (isSameFeedSession()) dispatch(setIsFetching(false));
     }
   });
 

@@ -4,10 +4,12 @@ import {
   addRevokableFollowSecret,
   addUnpublishedSessionId,
   clearFeedState,
+  confirmFeedImport,
   createFeedIdentity,
   deleteFeedAccount,
   feedAccountDeleted,
   feedApiError,
+  feedImportFinished,
   fetchInboxItems,
   initializeFeedStateSlice,
   patchFeedState,
@@ -20,9 +22,9 @@ import {
   removeRevokableFollowSecret,
   removeSentReaction,
   removeUnpublishedSessionId,
+  replaceFeedFromBackup,
   resetFeedAccount,
   revokeFollowSecrets,
-  selectFeedAccountId,
   selectFeedIdentityRemote,
   setFollowRequests,
   setIdentity,
@@ -55,7 +57,7 @@ import {
   feedUnpublishedSessionsSchema,
 } from '@/db/schema';
 import { eq, inArray, sql } from 'drizzle-orm';
-import { upsert, upsertStatement, writeAtomically } from '@/db/helpers';
+import { type Transaction, upsert, upsertStatement, writeAtomically } from '@/db/helpers';
 import {
   FeedIdentity,
   FollowerFeedUser,
@@ -74,8 +76,34 @@ import { sessionUserEventMigrations } from '@/models/storage/versions/migrations
 import { setBackendAssignment, switchFeedBackend } from '@/store/backends';
 import { setShowFeed } from '@/store/settings';
 
+function clearFeedTables(tx: Transaction) {
+  return [
+    tx.delete(feedIdentitySchema),
+    tx.delete(feedItemsSchema),
+    tx.delete(feedFollowedUsersSchema),
+    tx.delete(feedPendingUsersSchema),
+    tx.delete(feedFollowerUsersSchema),
+    tx.delete(feedFollowRequestsSchema),
+    tx.delete(feedReactionsSchema),
+    tx.delete(feedSentReactionsSchema),
+    tx.delete(feedRevokedFollowSecretsSchema),
+    tx.delete(feedUnpublishedSessionsSchema),
+  ];
+}
+
 export function applyFeedEffects(addEffect: AddEffectFn) {
-  let deletingAccount = false;
+  let changingAccount = false;
+  let importingFeed = false;
+
+  async function changeAccount(change: () => Promise<void>) {
+    if (changingAccount || importingFeed) return;
+    changingAccount = true;
+    try {
+      await change();
+    } finally {
+      changingAccount = false;
+    }
+  }
   addEffect(
     initializeFeedStateSlice,
     async (
@@ -169,7 +197,7 @@ export function applyFeedEffects(addEffect: AddEffectFn) {
   );
   addEffect(setShowFeed, (action, { stateAfterReduce, dispatch }) => {
     const { feed, settings } = stateAfterReduce;
-    if (action.payload && settings.isHydrated && feed.isHydrated && feed.identity.isNotAsked()) {
+    if (action.payload && !importingFeed && settings.isHydrated && feed.isHydrated && feed.identity.isNotAsked()) {
       dispatch(
         createFeedIdentity({
           name: undefined,
@@ -346,9 +374,8 @@ export function applyFeedEffects(addEffect: AddEffectFn) {
 
   // Repointing the feed is destructive by nature: the account, its followers and its follow secrets
   // were all issued by the server holding them, and there is no federation to carry them across.
-  addEffect(
-    switchFeedBackend,
-    async (action, { dispatch, stateAfterReduce, extra: { feedIdentityService, logger } }) => {
+  addEffect(switchFeedBackend, (action, { dispatch, stateAfterReduce, extra: { feedIdentityService, logger } }) =>
+    changeAccount(async () => {
       const previous = selectFeedIdentityRemote(stateAfterReduce).match({
         success: (identity) => identity,
         error: () => undefined,
@@ -375,89 +402,123 @@ export function applyFeedEffects(addEffect: AddEffectFn) {
           fromUserAction: true,
         }),
       );
-    },
+    }),
   );
 
-  addEffect(resetFeedAccount, async (action, { dispatch, stateAfterReduce, extra: { feedIdentityService } }) => {
-    const identityRemote = selectFeedIdentityRemote(stateAfterReduce);
+  addEffect(resetFeedAccount, (action, { dispatch, stateAfterReduce, extra: { feedIdentityService } }) =>
+    changeAccount(async () => {
+      const identityRemote = selectFeedIdentityRemote(stateAfterReduce);
 
-    const result = await identityRemote
-      .map((i) => feedIdentityService.deleteFeedIdentityAsync(i))
-      .unwrapOr(Promise.resolve(ApiResult.success()));
-    if (result.isError() && result.error.type !== ApiErrorType.NotFound) {
+      const result = await identityRemote
+        .map((i) => feedIdentityService.deleteFeedIdentityAsync(i))
+        .unwrapOr(Promise.resolve(ApiResult.success()));
+      if (result.isError() && result.error.type !== ApiErrorType.NotFound) {
+        dispatch(
+          feedApiError({
+            message: 'Failed to reset account',
+            error: result.error,
+            action,
+          }),
+        );
+        return;
+      }
+      dispatch(clearFeedState());
+      if (action.payload.createNewIdentity === false) {
+        return;
+      }
       dispatch(
-        feedApiError({
-          message: 'Failed to reset account',
-          error: result.error,
-          action,
+        createFeedIdentity({
+          fromUserAction: true,
+          name: action.payload.newIdentity?.name,
+          publishBodyweight: action.payload.newIdentity?.publishBodyweight ?? false,
+          publishPlan: action.payload.newIdentity?.publishPlan ?? false,
+          publishWorkouts: action.payload.newIdentity?.publishWorkouts ?? false,
         }),
       );
-      return;
-    }
-    dispatch(clearFeedState());
-    if (action.payload.createNewIdentity === false) {
-      return;
-    }
-    dispatch(
-      createFeedIdentity({
-        fromUserAction: true,
-        name: action.payload.newIdentity?.name,
-        publishBodyweight: action.payload.newIdentity?.publishBodyweight ?? false,
-        publishPlan: action.payload.newIdentity?.publishPlan ?? false,
-        publishWorkouts: action.payload.newIdentity?.publishWorkouts ?? false,
-      }),
-    );
-  });
+    }),
+  );
 
-  addEffect(deleteFeedAccount, async (action, { dispatch, stateAfterReduce, extra: { db, feedIdentityService } }) => {
-    if (deletingAccount) return;
-    deletingAccount = true;
+  addEffect(confirmFeedImport, async ({ payload }, { condition, dispatch, getState, extra }) => {
+    if (importingFeed) return;
+    importingFeed = true;
+    const { db, feedIdentityService, logger, tolgee } = extra;
     try {
-      const identity = selectFeedIdentityRemote(stateAfterReduce).unwrapOr(undefined);
-      if (identity) {
-        const result = await feedIdentityService.deleteFeedIdentityAsync(identity);
+      const feedReady = ({ feed }: RootState) => feed.isHydrated && !feed.identity.isLoading();
+      if (!feedReady(getState())) await condition((_, state) => feedReady(state));
+      if (changingAccount) throw new Error('Another feed account change is in progress.');
+
+      const current = selectFeedIdentityRemote(getState()).unwrapOr(undefined);
+      // The server deletes by account ID, which stays the same when profile details or keys change.
+      if (current && current.id !== payload.identity.id) {
+        const result = await feedIdentityService.deleteFeedIdentityAsync(current);
         if (result.isError() && result.error.type !== ApiErrorType.NotFound) {
-          dispatch(feedApiError({ message: 'Failed to delete account', error: result.error, action }));
-          return;
+          throw result.error;
         }
       }
 
       await writeAtomically(
         db,
         (tx) => [
-          tx.delete(feedIdentitySchema),
-          tx.delete(feedItemsSchema),
-          tx.delete(feedFollowedUsersSchema),
-          tx.delete(feedPendingUsersSchema),
-          tx.delete(feedFollowerUsersSchema),
-          tx.delete(feedFollowRequestsSchema),
-          tx.delete(feedReactionsSchema),
-          tx.delete(feedSentReactionsSchema),
-          tx.delete(feedRevokedFollowSecretsSchema),
-          tx.delete(feedUnpublishedSessionsSchema),
+          ...clearFeedTables(tx),
+          tx.insert(feedIdentitySchema).values({ id: 0, payload: payload.identity.toJSON() }),
+          ...payload.feedItems.map((item) =>
+            tx.insert(feedItemsSchema).values({ id: item.id, payload: item.toJSON() }),
+          ),
+          ...payload.followRequests.map((request) =>
+            tx.insert(feedFollowRequestsSchema).values({ id: request.senderUserId, payload: request.toJSON() }),
+          ),
+          ...payload.followed.map((user) =>
+            user.type === 'PendingFeedUser'
+              ? tx.insert(feedPendingUsersSchema).values({ id: user.id, payload: user.toJSON() })
+              : tx.insert(feedFollowedUsersSchema).values({ id: user.id, payload: user.toJSON() }),
+          ),
+          ...payload.followers.map((user) =>
+            tx.insert(feedFollowerUsersSchema).values({ id: user.id, payload: user.toJSON() }),
+          ),
         ],
-        () => {
+        () => dispatch(replaceFeedFromBackup(payload)),
+      );
+    } catch (error) {
+      logger.warn('Failed to restore feed account', { error });
+      dispatch(showSnackbar({ text: tolgee.t('feed.import_data.error.message') }));
+    } finally {
+      importingFeed = false;
+      dispatch(feedImportFinished());
+    }
+  });
+
+  addEffect(deleteFeedAccount, (action, { dispatch, stateAfterReduce, extra: { db, feedIdentityService } }) =>
+    changeAccount(async () => {
+      try {
+        const identity = selectFeedIdentityRemote(stateAfterReduce).unwrapOr(undefined);
+        if (identity) {
+          const result = await feedIdentityService.deleteFeedIdentityAsync(identity);
+          if (result.isError() && result.error.type !== ApiErrorType.NotFound) {
+            dispatch(feedApiError({ message: 'Failed to delete account', error: result.error, action }));
+            return;
+          }
+        }
+
+        await writeAtomically(db, clearFeedTables, () => {
           dispatch(clearFeedState());
           dispatch(setShowFeed(false));
           dispatch(feedAccountDeleted());
-        },
-      );
-    } catch (exception) {
-      dispatch(
-        feedApiError({
-          message: 'Failed to delete account',
-          error: {
-            type: ApiErrorType.Unknown,
-            message: exception instanceof Error ? exception.message : String(exception),
-            exception,
-          },
-          action,
-        }),
-      );
-    } finally {
-      deletingAccount = false;
-    }
-  });
+        });
+      } catch (exception) {
+        dispatch(
+          feedApiError({
+            message: 'Failed to delete account',
+            error: {
+              type: ApiErrorType.Unknown,
+              message: exception instanceof Error ? exception.message : String(exception),
+              exception,
+            },
+            action,
+          }),
+        );
+      }
+    }),
+  );
 
   addEffect(
     updateFeedIdentity,
@@ -467,7 +528,7 @@ export function applyFeedEffects(addEffect: AddEffectFn) {
     ) => {
       cancelActiveListeners();
       const oldFeedIdentity = selectFeedIdentityRemote(stateAfterReduce);
-      if (deletingAccount || !oldFeedIdentity.isSuccess()) {
+      if (changingAccount || importingFeed || !oldFeedIdentity.isSuccess()) {
         return;
       }
       dispatch(setIdentity(oldFeedIdentity.map((x) => x.with(action.payload.updates))));
@@ -490,7 +551,12 @@ export function applyFeedEffects(addEffect: AddEffectFn) {
         identity.publishWorkouts,
         stateAfterReduce.program.isHydrated ? selectActiveProgram(stateAfterReduce) : undefined,
       );
-      if (signal.aborted || deletingAccount || selectFeedAccountId(getState()) !== identity.id) {
+      if (
+        signal.aborted ||
+        changingAccount ||
+        importingFeed ||
+        selectFeedIdentityRemote(getState()) !== feedIdentityRemote
+      ) {
         return;
       }
 

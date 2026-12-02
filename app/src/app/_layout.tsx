@@ -47,8 +47,8 @@ export default function RootLayout() {
                 <SnackbarProvider>
                   <ToastProvider>
                     {Platform.OS === 'android' && <StatusBar style="auto" />}
-                    <PlanImportGate />
                     <BackupImportGate />
+                    <PlanImportGate />
                     <Layout />
                   </ToastProvider>
                 </SnackbarProvider>

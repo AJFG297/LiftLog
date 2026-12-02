@@ -73,8 +73,8 @@ export function applyProgramImportExportEffects(addEffect: AddEffectFn) {
     try {
       bytes = await new File(uri).bytes();
     } catch (e) {
-      logger.error(`Failed to read plan file at ${uri}:`, e);
-      dispatch(showSnackbar({ text: tolgee.t('plan.import.error.message') }));
+      logger.error(`Failed to read incoming file at ${uri}:`, e);
+      dispatch(showSnackbar({ text: tolgee.t('file.open.error.message') }));
       return;
     }
     if (isBackupBytes(bytes)) {

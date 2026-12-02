@@ -1,9 +1,10 @@
 import { ProgramBlueprint } from '@/models/blueprint-models';
 import {
   FeedIdentity,
-  FeedUser,
+  FollowedFeedUser,
   FollowerFeedUser,
   FollowRequestInboxMessage,
+  PendingFeedUser,
   SessionUserEvent,
 } from '@/models/feed-models';
 import { Session } from '@/models/session-models';
@@ -13,13 +14,14 @@ export interface FeedBackupData {
   identity: FeedIdentity;
   feedItems: SessionUserEvent[];
   followers: FollowerFeedUser[];
-  followed: FeedUser[];
+  followed: (PendingFeedUser | FollowedFeedUser)[];
   followRequests: FollowRequestInboxMessage[];
 }
 
 export interface BackupData {
   workouts: Session[];
   programs: Record<string, ProgramBlueprint>;
+  activeProgramId?: string;
   exercises?: Record<string, ExerciseDescriptor>;
   feed?: FeedBackupData;
 }
