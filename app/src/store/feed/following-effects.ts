@@ -19,6 +19,7 @@ import {
   addRevokableFollowSecret,
   revokeFollowSecrets,
   selectFeedAccountId,
+  selectFeedGeneration,
   selectFeedIdentityRemote,
   removeRevokableFollowSecret,
 } from '@/store/feed';
@@ -61,9 +62,10 @@ export function addFollowingEffects(addEffect: AddEffectFn) {
     }
 
     const identity = identityRemote.data;
+    const generation = selectFeedGeneration(state);
     const user = action.payload.user;
     const result = await feedFollowService.requestToFollowAUserAsync(identity, user);
-    if (selectFeedAccountId(getState()) !== identity.id) return;
+    if (selectFeedAccountId(getState()) !== identity.id || selectFeedGeneration(getState()) !== generation) return;
 
     if (result.isSuccess()) {
       // A follower carries a follow secret granting them *our* feed; following them back is a separate
@@ -147,6 +149,7 @@ export function addFollowingEffects(addEffect: AddEffectFn) {
       }
 
       const identity = identityRemote.data;
+      const generation = selectFeedGeneration(state);
       const request = action.payload.request;
 
       // Check if there's an existing follower and revoke their secret
@@ -173,7 +176,7 @@ export function addFollowingEffects(addEffect: AddEffectFn) {
 
       // Accept the follow request
       const followSecretResponse = await feedFollowService.acceptFollowRequestAsync(identity, request, publicKey);
-      if (selectFeedAccountId(getState()) !== identity.id) return;
+      if (selectFeedAccountId(getState()) !== identity.id || selectFeedGeneration(getState()) !== generation) return;
 
       if (!followSecretResponse.isSuccess()) {
         dispatch(
@@ -210,9 +213,11 @@ export function addFollowingEffects(addEffect: AddEffectFn) {
       }
 
       const identity = identityRemote.data;
+      const generation = selectFeedGeneration(state);
       const request = action.payload.request;
 
       const userResponse = await feedApiService.getUserAsync(request.senderUserId);
+      if (selectFeedAccountId(getState()) !== identity.id || selectFeedGeneration(getState()) !== generation) return;
       if (!userResponse.isSuccess()) {
         logger.error('Failed to deny follow request with error. Removing request anyway.', {
           error: userResponse.error,
@@ -225,6 +230,7 @@ export function addFollowingEffects(addEffect: AddEffectFn) {
         spkiPublicKeyBytes: userResponse.data.rsaPublicKey,
       };
       const result = await feedFollowService.denyFollowRequestAsync(identity, request, publicKey);
+      if (selectFeedAccountId(getState()) !== identity.id || selectFeedGeneration(getState()) !== generation) return;
 
       if (!result.isSuccess() && result.error?.type !== ApiErrorType.NotFound) {
         logger.error('Failed to deny follow request with error. Removing request anyway.', { error: result.error });

@@ -5,6 +5,7 @@ import {
   setFollowRequests,
   processFollowResponses,
   selectFeedAccountId,
+  selectFeedGeneration,
   selectFeedIdentityRemote,
   selectFeedFollowRequests,
   revokeFollowSecretAndRemoveFollower,
@@ -93,6 +94,7 @@ export function addInboxEffects(addEffect: AddEffectFn) {
       }
 
       const identity = identityRemote.data;
+      const generation = selectFeedGeneration(state);
 
       const inboxItemsResponse = await feedApiService.getInboxMessagesAsync({
         userId: identity.id,
@@ -143,7 +145,7 @@ export function addInboxEffects(addEffect: AddEffectFn) {
       const ownWorkoutIds = newReactions.length
         ? await workoutRepository.existingIds(newReactions.map((x) => x.payload.eventId))
         : new Set<string>();
-      if (selectFeedAccountId(getState()) !== identity.id) return;
+      if (selectFeedAccountId(getState()) !== identity.id || selectFeedGeneration(getState()) !== generation) return;
       const accepted = acceptableReactions(newReactions, ownWorkoutIds, getState());
       if (accepted.length > 0) {
         dispatch(upsertReceivedReactions(accepted));

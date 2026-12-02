@@ -1,4 +1,5 @@
 import { APP_SCHEME } from '@/utils/app-links';
+import type { FeedBackupData } from '@/models/backup';
 import { AesKey } from '@/models/encryption-models';
 import {
   FeedIdentity,
@@ -15,10 +16,13 @@ import {
 } from '@/models/feed-models';
 import { RemoteData } from '@/models/remote';
 import { ApiError } from '@/services/api-error';
+import { toRecord } from '@/utils/reduce';
 import { createAction, createSelector, createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 type FeedState = {
   isHydrated: boolean;
+  /** Bumped on clear/restore so in-flight async feed refreshes for the same account ID cannot overwrite restored state. */
+  generation: number;
   identity: RemoteData<FeedIdentity>;
   feed: SessionUserEvent[];
   followedUsers: Record<string, FeedUser>;
@@ -40,6 +44,7 @@ type FeedState = {
 
 const initialState: FeedState = {
   isHydrated: false,
+  generation: 0,
   identity: RemoteData.notAsked(),
   isFetching: false,
   feed: [],
@@ -60,8 +65,32 @@ const feedSlice = createSlice({
     patchFeedState(state, action: PayloadAction<Partial<FeedState>>) {
       Object.assign(state, action.payload);
     },
-    clearFeedState() {
-      return { ...initialState, isHydrated: true };
+    clearFeedState(state) {
+      return { ...initialState, isHydrated: true, generation: state.generation + 1 };
+    },
+    replaceFeedFromBackup(state, { payload }: PayloadAction<FeedBackupData>): FeedState {
+      return {
+        ...initialState,
+        isHydrated: true,
+        generation: state.generation + 1,
+        identity: RemoteData.success(payload.identity),
+        feed: payload.feedItems,
+        followRequests: payload.followRequests,
+        followedUsers: payload.followed.reduce(
+          toRecord(
+            (user) => user.id,
+            (user) => user,
+          ),
+          {},
+        ),
+        followers: payload.followers.reduce(
+          toRecord(
+            (user) => user.id,
+            (user) => user,
+          ),
+          {},
+        ),
+      };
     },
     setIsHydrated(state, action: PayloadAction<boolean>) {
       state.isHydrated = action.payload;
@@ -159,6 +188,7 @@ const feedSlice = createSlice({
     selectFeedSessionItems: (state: FeedState) => state.feed,
     selectFeedIdentityRemote: (state: FeedState) => state.identity,
     selectFeedAccountId: (state: FeedState) => state.identity.unwrapOr(undefined)?.id,
+    selectFeedGeneration: (state: FeedState) => state.generation,
     selectOwnFeedUserId: (state: FeedState) => state.identity.unwrapOr(undefined)?.id,
     selectReceivedReactionsByEvent: createSelector(
       (state: FeedState) => state.receivedReactions,
@@ -195,6 +225,7 @@ const feedSlice = createSlice({
 
 export const {
   clearFeedState,
+  replaceFeedFromBackup,
   patchFeedState,
   setIsHydrated,
   setIdentity,
@@ -227,6 +258,7 @@ export const {
   selectFeedFollowRequests,
   selectFeedIdentityRemote,
   selectFeedAccountId,
+  selectFeedGeneration,
   selectOwnFeedUserId,
   selectReceivedReactionsByEvent,
   selectSentReactionsByEvent,
@@ -303,6 +335,8 @@ export const feedAccountDeleted = createAction('feedAccountDeleted');
 export const resetFeedAccount = createAction<FeedAction & { newIdentity?: FeedIdentity; createNewIdentity?: false }>(
   'resetFeedAccount',
 );
+export const confirmFeedImport = createAction<FeedBackupData>('confirmFeedImport');
+export const feedImportFinished = createAction('feedImportFinished');
 
 export const updateFeedIdentity = createAction<{ updates: Partial<FeedIdentity> } & FeedAction>('updateFeedIdentity');
 

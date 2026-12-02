@@ -104,6 +104,7 @@ export class HistoryImport {
                 applyHistoryImport({
                   workouts: linkedWorkouts,
                   programs,
+                  activeProgramId: request.data.activeProgramId,
                   exercises: { ...request.data.exercises, ...resolver.stubs },
                 }),
               );

@@ -307,7 +307,17 @@ const programSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder.addCase(applyHistoryImport, (state, action) => {
-      programSlice.caseReducers.upsertSavedPlans(state, { type: action.type, payload: action.payload.programs });
+      const { programs, activeProgramId } = action.payload;
+      const activeProgram = state.savedPrograms[state.activePlanId];
+      const keepActiveProgram = Boolean(activeProgram?.sessions.length);
+      const programsToUpsert =
+        keepActiveProgram && Object.hasOwn(programs, state.activePlanId)
+          ? Object.fromEntries(Object.entries(programs).filter(([id]) => id !== state.activePlanId))
+          : programs;
+      programSlice.caseReducers.upsertSavedPlans(state, { type: action.type, payload: programsToUpsert });
+      if (activeProgramId && Object.hasOwn(programs, activeProgramId) && !keepActiveProgram) {
+        state.activePlanId = activeProgramId;
+      }
     });
     builder.addCase(reconcileHistoryMerge, (state, action) => {
       state.savedPrograms = action.payload.programs;

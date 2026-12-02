@@ -4,8 +4,9 @@ import type { ExerciseDescriptor } from '@/models/exercise-models';
 import type { ProgramBlueprint } from '@/models/blueprint-models';
 import type { Session } from '@/models/session-models';
 
-export const applyHistoryImport =
-  createAction<Required<Pick<BackupData, 'workouts' | 'programs' | 'exercises'>>>('historyImport/apply');
+export const applyHistoryImport = createAction<
+  Required<Pick<BackupData, 'workouts' | 'programs' | 'exercises'>> & Pick<BackupData, 'activeProgramId'>
+>('historyImport/apply');
 export const reconcileHistoryMerge = createAction<{
   programs: Record<string, ProgramBlueprint>;
   exercises: Record<string, ExerciseDescriptor>;

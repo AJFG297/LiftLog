@@ -3,6 +3,9 @@ import * as Linking from 'expo-linking';
 import { useEffect } from 'react';
 import { useDispatch } from 'react-redux';
 
+// The initial URL can be returned on every mount, even after its live event was handled.
+const receivedFileUris = new Set<string>();
+
 /** True for URIs the OS hands us when opening a file, rather than any navigable link. */
 export function isFileUri(url: string): boolean {
   return url.startsWith('file://') || url.startsWith('content://');
@@ -16,15 +19,24 @@ export function isFileUri(url: string): boolean {
 export function useIncomingPlanFile() {
   const dispatch = useDispatch();
   useEffect(() => {
-    const handleUrl = (url: string | null) => {
-      if (url && isFileUri(url)) {
-        dispatch(importPlanFromUri({ uri: url }));
-      }
+    let active = true;
+    const importFile = (uri: string) => {
+      receivedFileUris.add(uri);
+      dispatch(importPlanFromUri({ uri }));
     };
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      if (isFileUri(url)) importFile(url);
+    });
+    void Linking.getInitialURL().then(
+      (url) => {
+        if (active && url && isFileUri(url) && !receivedFileUris.has(url)) importFile(url);
+      },
+      () => {},
+    );
 
-    void Linking.getInitialURL().then(handleUrl);
-    const subscription = Linking.addEventListener('url', ({ url }) => handleUrl(url));
-
-    return () => subscription.remove();
+    return () => {
+      active = false;
+      subscription.remove();
+    };
   }, [dispatch]);
 }

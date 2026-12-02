@@ -9,7 +9,7 @@ import { uuidFromName } from '@/utils/uuid';
  * Only data from before `MERGE_PLURAL_EXERCISE_NAMES` holds such ids: a phone that hasn't run it yet, or a
  * backup taken before it ran, which a restore merges on the device. Delete this file, with the old-fold
  * checks in `planExerciseMerges` and the dry run's legacy linking, once neither can reach the app: when
- * restores refuse backups from before the merge (as `importDataSql` refuses pre-relational ones) and no
+ * restores refuse backups from before the merge (as they already do for pre-relational backups) and no
  * supported build predates it.
  */
 export function legacyNormalizeExerciseName(name: string): string {
