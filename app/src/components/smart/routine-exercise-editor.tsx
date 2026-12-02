@@ -3,10 +3,11 @@ import Menu from '@/components/presentation/foundation/menu';
 import { ExerciseEditorSheet } from '@/components/smart/exercise-editor-sheet';
 import { updateRoutineDraft, useRoutineDraft } from '@/components/smart/routine-draft';
 import { useBackWhenGone } from '@/hooks/useBackWhenGone';
-import { ExerciseBlueprint } from '@/models/blueprint-models';
-import { useAppSelector } from '@/store';
+import { copyAdaptiveBlueprint } from '@/models/session-models/adaptive-progression';
+import { WeightedExerciseBlueprint, ExerciseBlueprint } from '@/models/blueprint-models';
+import { useAppSelector, useAppStore } from '@/store';
 import { showSnackbar } from '@/store/app';
-import { setProgramSession, updateProgram } from '@/store/program';
+import { setProgramSession, updateProgram, fetchUpcomingSessions } from '@/store/program';
 import { useTranslate } from '@tolgee/react';
 import { Href } from 'expo-router';
 import { useDispatch } from 'react-redux';
@@ -36,6 +37,7 @@ export function getRoutineExerciseEditorHref(location: RoutineExerciseLocation):
 export function RoutineExerciseEditor(location: RoutineExerciseLocation) {
   const { t } = useTranslate();
   const dispatch = useDispatch();
+  const store = useAppStore();
   const draft = useRoutineDraft(location);
   const savedRoutine = useAppSelector(
     (x) => x.program.savedPrograms[location.programId]?.sessions[location.sessionIndex],
@@ -58,6 +60,10 @@ export function RoutineExerciseEditor(location: RoutineExerciseLocation) {
           ),
       }),
     );
+    dispatch(fetchUpcomingSessions());
+    return store.getState().program.savedPrograms[location.programId]?.sessions[location.sessionIndex]?.exercises[
+      location.exerciseIndex
+    ];
   };
 
   const copyTo = (exerciseToCopy: ExerciseBlueprint, sessionIndex: number) => {
@@ -69,7 +75,14 @@ export function RoutineExerciseEditor(location: RoutineExerciseLocation) {
       setProgramSession({
         programId: location.programId,
         sessionIndex,
-        sessionBlueprint: target.with({ exercises: [...target.exercises, exerciseToCopy] }),
+        sessionBlueprint: target.with({
+          exercises: [
+            ...target.exercises,
+            exerciseToCopy instanceof WeightedExerciseBlueprint
+              ? copyAdaptiveBlueprint(exerciseToCopy)
+              : exerciseToCopy,
+          ],
+        }),
       }),
     );
     dispatch(
@@ -94,6 +107,11 @@ export function RoutineExerciseEditor(location: RoutineExerciseLocation) {
 
   return (
     <ExerciseEditorSheet
+      suggestionRoutine={
+        routine.exercises.filter((e) => e.exerciseId === exercise.exerciseId).length === 1
+          ? { id: routine.id, name: routine.name }
+          : undefined
+      }
       exercise={exercise}
       scope={{ kind: draft ? 'routineDraft' : 'routine', routineName: routine.name }}
       nextExerciseName={routine.exercises[location.exerciseIndex + 1]?.name}

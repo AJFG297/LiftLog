@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import BigNumber from 'bignumber.js';
 import { ProgressionRule, SessionBlueprint } from '@/models/blueprint-models';
 import { makeRecordedExercise, makeWeightedBlueprint } from '@/models/session-models/__test__/helpers';
-import { nextSessionExercises, nextTimeOf } from '@/models/session-models/next-exercise';
+import { nextSessionExercises, nextTimeOf, upcomingRoutineOrder } from '@/models/session-models/next-exercise';
 import { RecordedWeightedExercise } from '@/models/session-models';
 import { Weight } from '@/models/weight';
 
@@ -14,6 +14,16 @@ const row = makeWeightedBlueprint({ name: 'Row', sets: 3 });
 const push = new SessionBlueprint('Push', [bench], '');
 const pull = new SessionBlueprint('Pull', [row], '');
 
+it('resolves upcoming routine IDs against the current program after edits, removals and additions', () => {
+  const saved = push.with({ id: 'push' });
+  const cached = saved.withName('Old name');
+  const added = pull.with({ id: 'new' });
+  expect(
+    upcomingRoutineOrder([added, saved], [{ blueprint: pull.with({ id: 'removed' }) }, { blueprint: cached }]),
+  ).toEqual([saved, added]);
+  expect(upcomingRoutineOrder([added], [{ blueprint: cached }])).toEqual([added]);
+});
+
 describe('nextTimeOf', () => {
   it('adds the weight the best set earned, and says it hit its reps', () => {
     const last = makeRecordedExercise(bench, [8, 8, 8], kg(60));
@@ -21,6 +31,7 @@ describe('nextTimeOf', () => {
     expect(nextTimeOf([pull, push], bench.movementKey(), { [bench.progressionKey()]: last }, 'kilograms')).toEqual({
       routineName: 'Push',
       usesBodyweight: false,
+      resistance: 'external',
       target: {
         weight: kg(62.5),
         reps: { min: 8, max: 8 },
@@ -93,5 +104,20 @@ describe('nextTimeOf', () => {
     expect(
       nextTimeOf([new SessionBlueprint('Push', [dip], '')], dip.movementKey(), {}, 'kilograms')?.usesBodyweight,
     ).toBe(true);
+  });
+});
+
+it('opens an assisted routine on the same reduction shown in its next-time card', () => {
+  const assisted = bench.with({ resistance: 'assisted' });
+  const routine = new SessionBlueprint('Pull', [assisted], '');
+  const previous = makeRecordedExercise(assisted, [8, 8, 8], kg(2));
+  const history = { [assisted.progressionKey()]: previous };
+  const [exercise] = nextSessionExercises(routine, history, 'kilograms');
+  expect(exercise).toBeInstanceOf(RecordedWeightedExercise);
+  if (!(exercise instanceof RecordedWeightedExercise)) throw new Error('Missing assisted exercise');
+  expect(exercise.potentialSets.map((set) => set.weight)).toEqual([kg(0), kg(0), kg(0)]);
+  expect(nextTimeOf([routine], assisted.movementKey(), history, 'kilograms')).toMatchObject({
+    resistance: 'assisted',
+    target: { weight: kg(0), reason: { kind: 'weightUp', by: kg(2), assisted: true } },
   });
 });

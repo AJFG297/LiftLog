@@ -20,7 +20,7 @@ import { Session } from '@/models/session-models';
 import { useAppSelector } from '@/store';
 import { addUnpublishedSessionId, encryptAndShare, removeReactionsForEvents } from '@/store/feed';
 import { deleteStoredSession, putStoredSession, selectActiveSession } from '@/store/stored-sessions';
-import { useServices } from '@/components/smart/services-provider';
+import { useRepeatWorkout } from '@/hooks/useRepeatWorkout';
 import { LocalDate, YearMonth } from '@js-joda/core';
 import { T, useTranslate } from '@tolgee/react';
 import { Stack, useRouter } from 'expo-router';
@@ -65,7 +65,7 @@ export default function History() {
   const { push } = useRouter();
   const currentWorkoutSession = useAppSelector(selectActiveSession);
   const startWorkoutSession = useStartWorkout();
-  const { sessionService } = useServices();
+  const repeat = useRepeatWorkout();
   const onSelectSession = (session: Session) => {
     push(`/history/edit?sessionId=${encodeURIComponent(session.id)}`);
   };
@@ -95,11 +95,13 @@ export default function History() {
       setSelectedWorkout(session);
       setReplaceCurrentSessionConfirmOpen(true);
     } else {
-      startWorkoutSession(sessionService.repeatSession(session));
-      setReplaceCurrentSessionConfirmOpen(false);
-      setSelectedWorkout(undefined);
+      repeat(session, (next) => {
+        startWorkoutSession(next);
+        setReplaceCurrentSessionConfirmOpen(false);
+        setSelectedWorkout(undefined);
 
-      push('/(tabs)/(session)/session', { withAnchor: true });
+        push('/(tabs)/(session)/session', { withAnchor: true });
+      });
     }
   };
   const handleSharePress = (session: Session) => {

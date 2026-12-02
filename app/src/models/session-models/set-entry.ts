@@ -327,14 +327,16 @@ export function withSetKind(
   }
   const { blueprint } = exercise;
   if (position.list === 'working' && kind !== 'warmup') {
+    const updated = exercise.withSet(position.index, (s) => s.with({ kind }));
+    if (kind === 'failure' && exercise.isAssignedWorkingSet(position.index)) {
+      return { ...state, exercise: updated };
+    }
     const plannedSets = blueprint.plannedSets.map((planned, index) =>
       index === position.index ? { ...planned, kind } : planned,
     );
     return {
       ...state,
-      exercise: exercise
-        .withSet(position.index, (s) => s.with({ kind }))
-        .with({ blueprint: blueprint.with({ plannedSets }) }),
+      exercise: updated.with({ blueprint: blueprint.with({ plannedSets }) }),
     };
   }
   if (position.list === 'working') {

@@ -42,7 +42,7 @@ That imports as two routines, Push and Pull.
 - **Sets** is a number. **Reps** is `8`, a range `8-12`, or a list per set, `12, 10, 8`. **Sets x Reps** is `3x8`, `3 x 8-12`, `5X5` or `4 sets of 10`, and can go in the Sets or Reps column too.
 - **Reps Forza can't hold exactly**, such as `AMRAP`, `8+` or `10 each side`, are imported as the number they start with (or the default of 10), and the original text is kept in the exercise's notes so nothing is lost.
 - **Rest** is `90` or `90s` (seconds), `2 min`, `1:30`, or a range like `2-3 min` (its lower end). A bare number under 10 is read as minutes; put the unit in the header, `Rest (sec)` or `Rest (min)`, to say otherwise.
-- **Weight** goes into the exercise's notes (`Weight (kg): 80`), since a routine has no starting weight. Log it on the first workout and progression carries it from there.
+- **Weight** goes into the exercise's notes (`Weight (kg): 80`) on a regular spreadsheet import. To use it as an adaptive starting load, choose **Set up adaptive training** in the routine editor.
 - **Missing or unreadable cells** get the defaults of a new exercise: 3 sets of 10, 90 seconds' rest, and "Add weight" progression. A row with an exercise is always imported, whatever else it holds.
 - **Exercises** are matched to yours and the built-in ones by name, exactly as for a plan file (see [Exercises](#exercises)).
 
@@ -52,7 +52,7 @@ If no sheet has a header Forza recognises, it says so and nothing is imported. O
 
 When no table is recognised, the message offers **Convert with AI**. That opens the AI planner on a new chat whose first message is the spreadsheet, and the planner replies with a plan you add with **Save new plan**, then edit like any other. Fixing the header and importing again still works.
 
-The planner gets every sheet as CSV (empty rows dropped), with your locale and weight unit, and is asked for one routine per training day with the exercise names as written; what a plan can't hold, such as percentages or weights, goes into the exercise's notes. The CSV is cut at about 24 KB, at the end of a row, so it stays under the backend's 32 KB message limit; the planner is told when that happens. The text is built by `describeSpreadsheetForAi` in `app/src/services/plan-import/`.
+The planner gets every sheet as CSV (empty rows dropped), with your locale and weight unit, and is asked for one routine per training day with the exercise names as written; percentages and per-session weights go into the exercise’s notes by default. The CSV is cut at about 24 KB, at the end of a row, so it stays under the backend's 32 KB message limit; the planner is told when that happens. The text is built by `describeSpreadsheetForAi` in `app/src/services/plan-import/`.
 
 The authoritative definition of the format is the JSON Schema at [`docs/schemas/program-blueprint/ProgramBlueprint.json`](./schemas/program-blueprint/ProgramBlueprint.json). It is generated from the app's own models, so it is always in step with what the app will accept.
 
@@ -103,7 +103,7 @@ Nothing about the format is Claude-specific. To use ChatGPT, Gemini, or anything
 > Rules that are easy to get wrong:
 >
 > - Treat every field in the schema as required, apart from the handful marked optional. Empty strings for `notes` and `link`.
-> - `"version": 3` on the root object, `"version": 11` on every session. Leave `id` off a session: the app assigns one on import.
+> - `"version": 3` on the root object, `"version": 12` on every session. Leave `id` off a session: the app assigns one on import.
 > - Weights, distances and progression steps are decimal **strings**: `"2.5"`, not `2.5`. Rep counts are plain integers.
 > - Rests and cardio times are ISO-8601 durations: `"PT3M"`, `"PT90S"`.
 > - A weighted exercise has no set count: one entry in `plannedSets` is one set, and each has a `kind` (`"working"` for a plain set). Cardio uses `sets`, an array of set objects.
@@ -125,7 +125,7 @@ A plan file is one JSON object: a name, a date, and a list of sessions. Each ses
   "lastEdited": "2026-07-12",
   "sessions": [
     {
-      "version": 11,
+      "version": 12,
       "name": "Push",
       "notes": "Chest, shoulders and triceps.",
       "exercises": [
@@ -189,12 +189,12 @@ or myo set last time starts over at no weight and the plan's reps, and the rules
 session. In the app only working sets are numbered; the others show D, M or F. Warm-ups are not a
 `kind` - they are planned in `warmupSets` - and show W.
 
-`resistance` says where the load comes from: `external` for barbells, dumbbells and machines (the logged weight is the weight lifted), `bodyweight` for pull ups and dips (the logged weight is what is added on top of the lifter), or `none` for movements like crunches, where there is no weight at all and reps are the whole story.
+`resistance` says where the load comes from. Use `external` for the weight on barbells, dumbbells, or machines, `bodyweight` for added weight on movements such as pull-ups and dips, `assisted` for a non-negative counterweight, or `none` for reps only. On assisted movements, 0 means unassisted bodyweight and a load progression rule reduces the assistance.
 
 `warmupSets` lists the warm-ups done before the working sets, in order, and is `[]` for none. Warm-ups never count toward progression, records or stats. Each has fixed `reps` and an optional `load`:
 
 - `{ "type": "percent", "percent": 50 }` is a share of the session's heaviest working set (out of 100), rounded to the exercise's load step. It is only for `external` resistance.
-- `{ "type": "absolute", "weight": { "unit": "kilograms", "value": "20" } }` is a fixed weight, such as an empty bar. It is the one weight in a plan that carries a unit. A plan written in pounds keeps its pounds when imported, and a lifter who uses kilos gets the weight converted and rounded when the workout starts. On a `bodyweight` exercise it is the added weight.
+- `{ "type": "absolute", "weight": { "unit": "kilograms", "value": "20" } }` is a fixed weight, such as an empty bar. It is the one weight in a plan that carries a unit. A plan written in pounds keeps its pounds when imported, and a lifter who uses kilos gets the weight converted and rounded when the workout starts. On a `bodyweight` exercise it is the added weight. On an `assisted` exercise it is the assistance.
 - With no `load`, the warm-up is reps only. That's the only kind an exercise with `none` resistance can have.
 
 `supersetWithNext` is how supersets are expressed: there is no superset group. Setting it to `true` means "perform this back-to-back with the next exercise in the list, without resting".

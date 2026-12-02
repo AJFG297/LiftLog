@@ -1,6 +1,6 @@
 import { BackendId } from '@/models/backend';
 import type { ExerciseId } from '@/models/blueprint-models';
-import { DEFAULT_BAR_WEIGHT, DEFAULT_PLATES } from '@/models/plates';
+import { DEFAULT_BAR_WEIGHT, DEFAULT_PLATES, type PlateSettings } from '@/models/plates';
 import type { PerUnit } from '@/models/weight';
 import { RemoteData } from '@/models/remote';
 import { DayOfWeek, Instant } from '@js-joda/core';
@@ -16,7 +16,7 @@ import {
   exerciseIdListCodec,
   intCodec,
   isBarWeight,
-  isPlateList,
+  plateSettingsCodec,
   perUnitCodec,
   PlansSortOrder,
   plansSortOrderCodec,
@@ -93,7 +93,7 @@ export const preferenceRegistry = {
   pinnedLifts: pref<ExerciseId[]>({ default: [], codec: exerciseIdListCodec }),
   firstDayOfWeek: pref<DayOfWeek>({ default: DayOfWeek.SUNDAY, codec: dayOfWeekCodec }),
   barWeight: pref<PerUnit<number>>({ default: DEFAULT_BAR_WEIGHT, codec: perUnitCodec(isBarWeight) }),
-  availablePlates: pref<PerUnit<number[]>>({ default: DEFAULT_PLATES, codec: perUnitCodec(isPlateList) }),
+  availablePlates: pref<PlateSettings>({ default: DEFAULT_PLATES, codec: plateSettingsCodec }),
 
   // Generic read, but bespoke write-back (permission gate + revert).
   exportToHealthAggregator: pref({ default: false, codec: boolCodec, persist: false }),

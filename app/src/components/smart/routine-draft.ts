@@ -1,4 +1,6 @@
-import { ExerciseBlueprint, SessionBlueprint } from '@/models/blueprint-models';
+import { sharesAdaptiveBaseline } from '@/models/session-models/adaptive-progression';
+import type { AdaptiveHistory } from '@/models/session-models/carry-over';
+import { ExerciseBlueprint, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 /**
@@ -53,6 +55,26 @@ function notify() {
 export function openRoutineDraft(original: SessionBlueprint | undefined): RoutineDraft {
   const routine = original ?? new SessionBlueprint('', [], '');
   return { original, routine, keys: routine.exercises.map(newExerciseKey) };
+}
+
+/** A draft keeps its saved IDs until Save, but a changed prescription previews from its new starting load. */
+export function adaptiveDraftHistory(
+  history: AdaptiveHistory,
+  exercises: readonly ExerciseBlueprint[],
+  saved: readonly ExerciseBlueprint[],
+): AdaptiveHistory {
+  const result = { ...history };
+  for (const exercise of exercises) {
+    if (!(exercise instanceof WeightedExerciseBlueprint) || !exercise.adaptiveProgression) continue;
+    const { slotId, baselineId } = exercise.adaptiveProgression;
+    if (!Object.hasOwn(result, baselineId)) continue;
+    const before = saved.find(
+      (e) => e instanceof WeightedExerciseBlueprint && e.adaptiveProgression?.slotId === slotId,
+    );
+    if (!(before instanceof WeightedExerciseBlueprint) || !sharesAdaptiveBaseline(before, exercise))
+      delete result[baselineId];
+  }
+  return result;
 }
 
 export function routineDraftAt(location: RoutineDraftLocation): RoutineDraft | undefined {

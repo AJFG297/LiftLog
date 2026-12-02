@@ -1,3 +1,4 @@
+import { adaptiveCountedSets, reconcileAdaptiveBlueprint } from '@/models/session-models/adaptive-progression';
 import { MovementKey, PlannedWarmupSet, SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { PotentialSet, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { Rpe } from '@/models/session-models/rpe';
@@ -33,14 +34,34 @@ export function repeatBlueprint(session: Session): SessionBlueprint {
   return routine.with({
     exercises: routine.exercises.map((planned, index) => {
       const recorded = session.recordedExercises[index];
-      return planned instanceof WeightedExerciseBlueprint && recorded instanceof RecordedWeightedExercise
+      if (!(planned instanceof WeightedExerciseBlueprint) || !(recorded instanceof RecordedWeightedExercise)) {
+        return planned;
+      }
+      const issued = recorded.adaptiveAssignment;
+      const countedSets = adaptiveCountedSets(planned.plannedSets);
+      // Workout edits also update the session blueprint. The assignment still describes the sets at opening.
+      const original = issued
         ? planned.with({
-            plannedSets: recorded.potentialSets.map((slot) => ({
-              reps: slot.target,
-              kind: slot.kind === 'warmup' ? 'working' : slot.kind,
-            })),
+            plannedSets: issued.plannedSetIds.map((id, i) => {
+              const workingIds = issued.plannedWorkingSetIds;
+              const legacyKind = countedSets[i]?.kind ?? 'working';
+              const issuedKind = workingIds?.includes(id) ? 'working' : 'failure';
+              return { reps: issued.reps, kind: workingIds ? issuedKind : legacyKind };
+            }),
           })
         : planned;
+      return reconcileAdaptiveBlueprint(
+        original,
+        planned.with({
+          plannedSets: recorded.potentialSets.map((slot, i) => ({
+            reps: slot.target,
+            kind:
+              slot.kind === 'warmup' || (slot.kind === 'failure' && recorded.isAssignedWorkingSet(i))
+                ? 'working'
+                : slot.kind,
+          })),
+        }),
+      );
     }),
   });
 }
@@ -86,7 +107,7 @@ export interface DetailSetRow {
   /** Stable within the exercise: the list and the index in it. */
   key: string;
   label: DetailSetLabel;
-  /** What was entered, before any bodyweight, as the workout screen shows it. */
+  /** The entered load, including the positive counterweight for an assisted set. */
   weight: Weight;
   reps: number;
   partialReps?: number;

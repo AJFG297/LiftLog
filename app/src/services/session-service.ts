@@ -1,23 +1,24 @@
-import { SessionBlueprint } from '@/models/blueprint-models';
+import { SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { findRoutineIndex, liveRoutineIdsOf } from '@/models/routine-identity';
 import { WeightUnit } from '@/models/weight';
 import { Session } from '@/models/session-models';
-import type { LatestByLineage } from '@/models/session-models/carry-over';
+import { adaptiveBaselineIds, type CarryOverOptions, type LatestByLineage } from '@/models/session-models/carry-over';
 import { nextSessionExercises } from '@/models/session-models/next-exercise';
 import { repeatBlueprint } from '@/models/workout-detail';
 import type { WorkoutRepository } from '@/services/workout-repository';
 import type { RootState } from '@/store';
-import { selectActiveSession, selectLatestExercises } from '@/store/stored-sessions';
+import { selectActiveSession, selectLatestExercises, selectAdaptiveOptions } from '@/store/stored-sessions';
 import { uuid } from '@/utils/uuid';
 import { LocalDate } from '@js-joda/core';
 
 /** What {@link SessionService} reads of the workout tables: where the plan is up to. */
-export type PlanPositionSource = Pick<WorkoutRepository, 'latestPlanned'>;
+export type PlanPositionSource = Pick<WorkoutRepository, 'latestPlanned' | 'adaptiveHistory'>;
 
 export class SessionService {
   constructor(
     private workoutRepository: PlanPositionSource,
     private getState: () => RootState,
+    private nowMs: () => number = Date.now,
   ) {}
 
   async *getUpcomingSessions(
@@ -59,8 +60,12 @@ export class SessionService {
     }
   }
 
-  public hydrateSessionFromBlueprint(blueprint: SessionBlueprint, latestExercises: LatestByLineage): Session {
-    return this.createNewSession(blueprint, latestExercises);
+  public hydrateSessionFromBlueprint(
+    blueprint: SessionBlueprint,
+    latestExercises: LatestByLineage,
+    options?: CarryOverOptions,
+  ): Session {
+    return this.createNewSession(blueprint, latestExercises, options);
   }
 
   /**
@@ -68,18 +73,38 @@ export class SessionService {
    * opened on the latest numbers in the store's carry-over cache and progression exactly as starting it as
    * a routine would, not on that day's weights. Nothing is logged. The bodyweight is the workout's own.
    */
-  public repeatSession(session: Session): Session {
-    return this.createNewSession(repeatBlueprint(session), selectLatestExercises(this.getState())).with({
+  public async repeatSession(session: Session): Promise<Session> {
+    const blueprint = repeatBlueprint(session);
+    const ids = adaptiveBaselineIds(blueprint.exercises);
+    const history = ids.length ? await this.workoutRepository.adaptiveHistory(ids) : undefined;
+    const state = this.getState();
+    const options = history ? { ...selectAdaptiveOptions(state), adaptiveHistory: history } : undefined;
+    return this.hydrateSessionFromBlueprint(blueprint, selectLatestExercises(state), options).with({
       bodyweight: session.bodyweight,
     });
   }
 
-  private createNewSession(sessionBlueprint: SessionBlueprint, latestRecordedExercises: LatestByLineage): Session {
+  private createNewSession(
+    sessionBlueprint: SessionBlueprint,
+    latestRecordedExercises: LatestByLineage,
+    options?: CarryOverOptions,
+  ): Session {
+    const state = this.getState();
+    if (
+      !options &&
+      sessionBlueprint.exercises.some(
+        (exercise) => exercise instanceof WeightedExerciseBlueprint && exercise.adaptiveProgression,
+      )
+    ) {
+      options = selectAdaptiveOptions(state);
+    }
     return new Session(
       uuid(),
       sessionBlueprint,
       nextSessionExercises(sessionBlueprint, latestRecordedExercises, this.getDefaultWeightUnit(), {
-        scaleWarmupsWithWorkingWeight: this.getState().settings.scaleWarmupsWithWorkingWeight,
+        ...options,
+        nowMs: options?.nowMs ?? this.nowMs(),
+        scaleWarmupsWithWorkingWeight: state.settings.scaleWarmupsWithWorkingWeight,
       }),
       LocalDate.now(),
       undefined,

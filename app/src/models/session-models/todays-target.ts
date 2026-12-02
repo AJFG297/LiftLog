@@ -12,11 +12,12 @@ export interface LastTime {
 
 /** Why today's numbers are what they are, compared with the performance they were carried from. */
 export type TargetReason =
+  | { kind: 'adaptive'; assignment: NonNullable<RecordedWeightedExercise['adaptiveAssignment']> }
   | { kind: 'firstTime' }
   /** Done before, but without a working or failure set to measure against: only drop or myo sets. */
   | { kind: 'newScheme' }
-  | { kind: 'weightUp'; by: Weight; lastTime: LastTime | undefined }
-  | { kind: 'weightDown'; by: Weight }
+  | { kind: 'weightUp'; by: Weight; lastTime: LastTime | undefined; assisted?: true }
+  | { kind: 'weightDown'; by: Weight; assisted?: true }
   | { kind: 'repsUp'; by: number; lastTime: LastTime | undefined }
   | { kind: 'repeatAfterSuccess'; lastTime: LastTime | undefined }
   /** `reps` is undefined when the set was never logged. */
@@ -91,6 +92,18 @@ export function todaysTarget(
   previous: RecordedWeightedExercise | undefined,
   doneBefore = false,
 ): TodaysTarget | undefined {
+  const assignment = exercise.adaptiveAssignment;
+  if (assignment) {
+    const unestablished =
+      assignment.reason === 'establish' &&
+      exercise.blueprint.resistance === 'external' &&
+      assignment.weight.value.isZero();
+    return {
+      weight: unestablished ? undefined : assignment.weight,
+      reps: assignment.reps,
+      reason: { kind: 'adaptive', assignment },
+    };
+  }
   const index = topSetIndex(exercise);
   const slot = exercise.potentialSets[index];
   if (!slot) {
@@ -107,18 +120,20 @@ function showsWeight(exercise: RecordedWeightedExercise, weight: Weight): boolea
   if (!exercise.tracksResistance) {
     return false;
   }
-  return exercise.blueprint.resistance === 'bodyweight' || !weight.value.isZero();
+  const { resistance } = exercise.blueprint;
+  return resistance === 'bodyweight' || resistance === 'assisted' || !weight.value.isZero();
 }
 
-/** The heaviest set the progression check reads, the first on a tie; any set if none is read. */
-function topSetIndex(exercise: RecordedWeightedExercise): number {
+/** The hardest set the progression check reads, the first on a tie; any set if none is read. */
+export function topSetIndex(exercise: RecordedWeightedExercise): number {
   const counted = exercise.workingIndicesCountingTowards('countsTowardsProgression');
   const candidates = counted.length ? counted : exercise.potentialSets.map((_, index) => index);
-  return candidates.reduce(
-    (top, index) =>
-      exercise.potentialSets[index]!.weight.isGreaterThan(exercise.potentialSets[top]!.weight) ? index : top,
-    candidates[0] ?? 0,
-  );
+  const assisted = exercise.blueprint.resistance === 'assisted';
+  return candidates.reduce((top, index) => {
+    const weight = exercise.potentialSets[index]!.weight;
+    const best = exercise.potentialSets[top]!.weight;
+    return (assisted ? weight.isLessThan(best) : weight.isGreaterThan(best)) ? index : top;
+  }, candidates[0] ?? 0);
 }
 
 function reasonFor(
@@ -131,12 +146,23 @@ function reasonFor(
   if (!previous || bestIndex === undefined) {
     return previous || doneBefore ? { kind: 'newScheme' } : { kind: 'firstTime' };
   }
+  if (
+    exercise.blueprint.resistance !== previous.blueprint.resistance &&
+    (exercise.blueprint.resistance === 'assisted' || previous.blueprint.resistance === 'assisted')
+  ) {
+    return { kind: 'newScheme' };
+  }
   const before = previous.potentialSets[bestIndex]!;
   const now = exercise.potentialSets[index]!;
   const lastTime = previous.isSuccessForProgressiveOverload ? lastTimeOf(previous) : undefined;
 
   // Weights in different units are converted, not compared: 100 kg carried as 220.46 lb is not a change.
   if (exercise.tracksResistance && now.weight.unit === before.weight.unit && !now.weight.equals(before.weight)) {
+    if (exercise.blueprint.resistance === 'assisted') {
+      return now.weight.isLessThan(before.weight)
+        ? { kind: 'weightUp', by: before.weight.minus(now.weight), lastTime, assisted: true }
+        : { kind: 'weightDown', by: now.weight.minus(before.weight), assisted: true };
+    }
     const by = now.weight.minus(before.weight);
     return by.value.isPositive() ? { kind: 'weightUp', by, lastTime } : { kind: 'weightDown', by: by.abs() };
   }

@@ -159,7 +159,8 @@ performance Today's target compares against, by position, so a set past last tim
   is followed by a working set. Reps that aren't the target (typed, or logged short of it) carry over as
   the new row's draft, so the target stays the plan's. It goes into the session's plan too, so finishing offers to keep it.
 - **Set type.** Tapping the badge opens `session/set-type`, a `formSheet` with Working, Warm-up, Drop,
-  Myo-reps and To failure. The session's plan takes the change, so finishing offers it as a routine change.
+  Myo-reps and To failure. Marking an assigned adaptive working set To failure records effort for this workout only.
+  Other changes to the planned set type are offered as routine changes when you finish.
   Warm-ups have their own list, so a set that becomes one moves to the end of the warm-ups, and a warm-up
   that stops being one becomes the first working set. The last working set can't become a warm-up.
 - **Deleting a set.** Swipe a row left (`SwipeToDelete`): a short swipe shows Delete, and a long swipe or a

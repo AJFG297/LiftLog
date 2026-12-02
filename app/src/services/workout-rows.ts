@@ -1,3 +1,4 @@
+import { adaptiveEvidenceKeys } from '@/models/session-models/adaptive-progression';
 import {
   cardioSetsSchema,
   warmupSetsSchema,
@@ -44,7 +45,17 @@ export interface WorkoutRows {
  */
 export const readColumns = {
   workout: omitColumns(workoutsSchema, ['referenceTimeMs', 'volumeKg']),
-  exercise: omitColumns(workoutExercisesSchema, ['kind', 'movementKey', 'progressionKey', 'lineage', 'latestTimeMs']),
+  exercise: omitColumns(workoutExercisesSchema, [
+    'kind',
+    'movementKey',
+    'progressionKey',
+    'lineage',
+    'latestTimeMs',
+    'adaptiveBaseline',
+    'adaptiveHistoryTimeMs',
+    'adaptiveJumpLoad',
+    'adaptiveCompleteLoad',
+  ]),
   weightedSet: omitColumns(weightedSetsSchema, ['weightKg', 'effectiveWeightKg', 'completedAtMs']),
   warmupSet: getTableColumns(warmupSetsSchema),
   cardioSet: omitColumns(cardioSetsSchema, ['completedAtMs']),
@@ -53,7 +64,7 @@ export const readColumns = {
 /** What {@link fromWorkoutRows} needs: {@link WorkoutRows} without the query columns. */
 export interface StoredWorkoutRows {
   workout: Omit<WorkoutRow, 'referenceTimeMs' | 'volumeKg'>;
-  exercises: Omit<WorkoutExerciseRow, 'kind' | 'movementKey' | 'progressionKey' | 'lineage' | 'latestTimeMs'>[];
+  exercises: Pick<WorkoutExerciseRow, keyof typeof readColumns.exercise>[];
   weightedSets: Omit<WeightedSetRow, 'weightKg' | 'effectiveWeightKg' | 'completedAtMs'>[];
   warmupSets: WarmupSetRow[];
   cardioSets: Omit<CardioSetRow, 'completedAtMs'>[];
@@ -73,6 +84,7 @@ function omitColumns<TTable extends Table, TKey extends keyof TTable['_']['colum
 export function toWorkoutRows(session: Session): WorkoutRows {
   const json = session.toJSON();
   const workoutId = session.id;
+  const referenceTimeMs = epochMs(getSessionReferenceTime(session))!;
   const exercises: WorkoutExerciseRow[] = [];
   const weightedSets: WeightedSetRow[] = [];
   const warmupSets: WarmupSetRow[] = [];
@@ -81,12 +93,20 @@ export function toWorkoutRows(session: Session): WorkoutRows {
 
   session.recordedExercises.forEach((exercise, exercisePosition) => {
     const exerciseJson = json.recordedExercises[exercisePosition]!;
+    const assignment = exerciseJson.type === 'RecordedWeightedExercise' ? exerciseJson.adaptiveAssignment : undefined;
+    const attempted = assignment && exercise instanceof RecordedWeightedExercise && exercise.hasLoggedAdaptiveSet;
     exercises.push({
       workoutId,
       position: exercisePosition,
       kind: exerciseJson.type === 'RecordedWeightedExercise' ? 'weighted' : 'cardio',
       movementKey: exercise.movementKey(),
       progressionKey: exercise.progressionKey(),
+      adaptiveAssignment: assignment ?? null,
+      ...(attempted && exercise instanceof RecordedWeightedExercise
+        ? adaptiveEvidenceKeys(exercise)
+        : { adaptiveJumpLoad: null, adaptiveCompleteLoad: null }),
+      adaptiveBaseline: attempted ? assignment.baselineId : null,
+      adaptiveHistoryTimeMs: attempted ? referenceTimeMs : null,
       lineage: lineages[exercisePosition]!,
       latestTimeMs: epochMs(exercise.latestTime),
       notes: exerciseJson.notes ?? null,
@@ -99,6 +119,7 @@ export function toWorkoutRows(session: Session): WorkoutRows {
         weightedSets.push({
           ...slotRow(workoutId, exercisePosition, position, setJson),
           kind: setJson.kind,
+          plannedSetId: setJson.plannedSetId ?? null,
           weightKg: potentialSet.weight.convertTo('kilograms').value.toNumber(),
           effectiveWeightKg: exercise
             .effectiveWeight(potentialSet, session.bodyweight)
@@ -144,7 +165,7 @@ export function toWorkoutRows(session: Session): WorkoutRows {
       notes: json.blueprint.notes,
       bodyweightValue: json.bodyweight?.value ?? null,
       bodyweightUnit: json.bodyweight?.unit ?? null,
-      referenceTimeMs: epochMs(getSessionReferenceTime(session))!,
+      referenceTimeMs,
       volumeKg: sessionVolume(session),
       feel: session.reflection?.feel ?? null,
       reflectionNote: session.reflection?.note || null,
@@ -172,7 +193,7 @@ export function fromWorkoutRows(rows: StoredWorkoutRows): Session {
   } as AnyVersionSessionBlueprintJSON);
 
   const json: SessionJSON = {
-    version: 11,
+    version: 12,
     id: workout.id,
     blueprint: { name: workout.name, notes: workout.notes },
     date: workout.date,
@@ -213,7 +234,13 @@ function toRecordedExerciseJSON(
       type: 'RecordedWeightedExercise',
       blueprint,
       notes,
-      potentialSets: weightedSets.map((set) => ({ ...slotFromRow(set), kind: set.kind, rpe: set.rpe ?? undefined })),
+      adaptiveAssignment: exercise.adaptiveAssignment ?? undefined,
+      potentialSets: weightedSets.map((set) => ({
+        ...slotFromRow(set),
+        plannedSetId: set.plannedSetId ?? undefined,
+        kind: set.kind,
+        rpe: set.rpe ?? undefined,
+      })),
       warmupSets: warmupSets.map((set) => ({ ...slotFromRow(set), kind: 'warmup' })),
     };
   }

@@ -40,7 +40,7 @@ not verify its native counterpart. See [Evidence](../SKILL.md#evidence) for reta
 ## Features
 
 - [Resize the workout preview](viewports.md) covers genuine viewport sizes, draft and appearance
-  preservation, and keypad containment with an overflowing workout. Every scenario.
+  preservation, and keypad containment with an overflowing workout. Classic scenarios.
 - [Log and undo a workout set](workout.md) covers decimal weight entry, reps, logging, browser reload,
   server restart, and persisted undo. Scenarios `workout` and `partials`.
 - [Add a workout set](sets.md) covers the Add set control and the new row after reload. Scenario `sets`.
@@ -48,3 +48,5 @@ not verify its native counterpart. See [Evidence](../SKILL.md#evidence) for reta
   stored workout rows. Scenario `themes`.
 
 - [Reorder exercises in the workout strip](reorder.md) covers long-press activation, ordinary swipes, both autoscroll edges, supersets, cancellation, focus, drafts, and persisted order. Scenario `reorder`.
+
+- [Adaptive training](../../../../docs/BrowserVerification.md#adaptive-training) covers setup, a logged target, disk persistence across restart, the finished rep comparison, and both recovery responses. Scenario `adaptive`.

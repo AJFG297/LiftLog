@@ -88,6 +88,10 @@ export default defineConfig({
         find: /^@\/components\/presentation\/foundation\/haptics$/,
         replacement: resolve(directory, 'adapters/haptics.ts'),
       },
+      {
+        find: /^@\/components\/presentation\/workout-editor\/progressive-overload$/,
+        replacement: resolve(directory, 'adapters/progression-rules.ts'),
+      },
       { find: '@', replacement: resolve(directory, '../src') },
     ],
     extensions: ['.web.tsx', '.web.ts', '.web.jsx', '.web.js', '.tsx', '.ts', '.jsx', '.js', '.json'],

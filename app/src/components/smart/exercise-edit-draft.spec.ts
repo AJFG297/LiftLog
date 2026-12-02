@@ -28,6 +28,17 @@ describe('exercise edit', () => {
     close();
   });
 
+  it('uses the committed blueprint for the next preview and edit when the owner assigns a new baseline', () => {
+    const saved = bench.with({ notes: 'committed' });
+    const close = openExerciseEdit('committed', bench, () => saved);
+    updateExerciseEdit('committed', (e) => e.with({ notes: 'draft' }));
+    expect(exerciseEditAt('committed')).toBe(saved);
+    const nextEdit = vi.fn((e: ExerciseBlueprint) => e);
+    updateExerciseEdit('committed', nextEdit);
+    expect(nextEdit).toHaveBeenCalledWith(saved);
+    close();
+  });
+
   it('ignores a change once the editor has gone', () => {
     const onChange = vi.fn();
     const close = openExerciseEdit('b', bench, onChange);

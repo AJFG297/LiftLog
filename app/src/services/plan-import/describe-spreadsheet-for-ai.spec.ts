@@ -7,8 +7,9 @@ const settings = { locale: 'en-GB', preferredWeightUnit: 'kilograms' as const };
 
 const INTRO =
   'Here is a workout program from a spreadsheet, "Program.xlsx". Turn it into a plan with the ' +
-  'create_workout_plan tool: one routine per training day, exercise names kept exactly as written, and ' +
-  "anything the plan cannot express, such as percentages or weights, in that exercise's notes.\n" +
+  'create_workout_plan tool: one routine per training day, and keep exercise names as written. ' +
+  'If the sheet specifies adaptive progression, a starting load, and an increment for straight sets, ' +
+  'put them in adaptiveProgression. Keep other per-session loads and percentages in the exercise notes.\n' +
   'Reply in my locale, en-GB. My preferred weight unit is kilograms.';
 
 describe('describeSpreadsheetForAi', () => {

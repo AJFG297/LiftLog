@@ -460,3 +460,72 @@ describe('PotentialSet.carriedInto', () => {
     expect(carried.target).toEqual({ min: 10, max: 10 });
   });
 });
+
+describe('assisted recorded sets', () => {
+  const kg = (value: number) => new Weight(value, 'kilograms');
+  const assisted = makeWeightedBlueprint({ resistance: 'assisted' });
+  const lift = (sets: [number, number][]) =>
+    new RecordedWeightedExercise(
+      assisted,
+      sets.map(([weight, reps]) => filledPotentialSet(reps, tick(), kg(weight))),
+      undefined,
+    );
+
+  it('subtracts converted assistance from recorded bodyweight and clamps each set’s volume', () => {
+    const exercise = lift([
+      [20, 5],
+      [90, 8],
+      [0, 3],
+    ]);
+    expect(exercise.effectiveWeight(exercise.getSet(0), kg(80))).toEqual(kg(60));
+    expect(exercise.effectiveWeight(exercise.getSet(1), kg(80))).toEqual(kg(0));
+    expect(exercise.effectiveWeight(exercise.getSet(0), new Weight(176.3696, 'pounds'))).toEqual(
+      new Weight(132.2772, 'pounds'),
+    );
+    expect(exercise.totalWeightLiftedWith(kg(80))).toEqual(kg(540));
+    expect(exercise.totalWeightLiftedWith(undefined)).toEqual(kg(0));
+    expect(exercise.totalWeightLiftedWith(Weight.NIL)).toEqual(kg(0));
+  });
+
+  it('preserves legacy signed bodyweight loads and clamps their volume without a bodyweight', () => {
+    const exercise = makeRecordedExercise(assisted.with({ resistance: 'bodyweight' }), [5], kg(-20));
+    expect(exercise.getSet(0).weight).toEqual(kg(-20));
+    expect(exercise.totalWeightLiftedWith(kg(80))).toEqual(kg(300));
+    expect(exercise.totalWeightLiftedWith(undefined)).toEqual(kg(0));
+  });
+
+  it('clamps negative inputs in assisted working and warm-up slots', () => {
+    const negative = filledPotentialSet(5, tick(), kg(-20));
+    const exercise = new RecordedWeightedExercise(assisted, [negative], undefined, [negative]);
+    expect(exercise.getSet(0).weight).toEqual(kg(0));
+    expect(exercise.warmupSets[0]?.weight).toEqual(kg(0));
+  });
+
+  it('picks the lowest assistance, breaks a tie by reps, and carries that load to straight sets', () => {
+    const exercise = lift([
+      [15, 5],
+      [20, 10],
+      [15, 6],
+    ]);
+    expect(exercise.bestSetIndex).toBe(2);
+    expect(exercise.carriedInto(assisted, 'kilograms').potentialSets.map((set) => set.weight)).toEqual([
+      kg(15),
+      kg(15),
+      kg(15),
+    ]);
+  });
+
+  it('shifts a pyramid to the lowest logged assistance while preserving its gaps and clamping at zero', () => {
+    const pyramid = assisted.with({
+      plannedSets: [12, 10, 8].map((reps) => ({ kind: 'working', reps: { min: reps, max: reps } })),
+    });
+    const exercise = lift([
+      [30, 12],
+      [20, 10],
+      [5, 8],
+      [0, 8],
+    ]).withSet(2, (set) => set.with({ set: undefined }));
+    const carried = exercise.carriedInto(pyramid, 'kilograms');
+    expect(carried.potentialSets.map((set) => set.weight)).toEqual([kg(10), kg(0), kg(0)]);
+  });
+});

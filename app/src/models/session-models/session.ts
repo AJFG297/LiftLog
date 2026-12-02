@@ -16,6 +16,7 @@ import { match } from 'ts-pattern';
 import Enumerable from 'linq';
 import { P } from 'ts-pattern';
 import { uuid } from '@/utils/uuid';
+import { openAdaptiveExercise } from './adaptive-progression';
 import { equal } from '@/models/session-models/helpers';
 import { RecordedCardioExercise, RecordedCardioExerciseSet } from '@/models/session-models/recorded-cardio-exercise';
 import {
@@ -70,7 +71,7 @@ export class Session {
       json.id,
       SessionBlueprint.fromJSON({
         ...json.blueprint,
-        version: 11,
+        version: 12,
         exercises: json.recordedExercises.map((x) => x.blueprint),
       }),
       json.recordedExercises.map(fromRecordedExerciseJSON),
@@ -83,7 +84,11 @@ export class Session {
   static getEmptySession(blueprint: SessionBlueprint, defaultWeightUnit: WeightUnit): Session {
     function getNextExercise(e: ExerciseBlueprint) {
       return match(e)
-        .with(P.instanceOf(WeightedExerciseBlueprint), (we) => RecordedWeightedExercise.empty(we, defaultWeightUnit))
+        .with(
+          P.instanceOf(WeightedExerciseBlueprint),
+          (we) =>
+            openAdaptiveExercise(we, [], defaultWeightUnit) ?? RecordedWeightedExercise.empty(we, defaultWeightUnit),
+        )
         .with(P.instanceOf(CardioExerciseBlueprint), (ce) => RecordedCardioExercise.empty(ce))
         .exhaustive();
     }
@@ -148,17 +153,26 @@ export class Session {
         session.recordedExercises[exerciseIndex]!.type === 'RecordedWeightedExercise'
           ? session.recordedExercises[exerciseIndex]
           : undefined;
-      if (weightedExistingExercise) {
+      if (weightedExistingExercise && newBlueprint instanceof WeightedExerciseBlueprint) {
+        const replaced =
+          !!weightedExistingExercise.adaptiveAssignment &&
+          weightedExistingExercise.movementKey() !== newBlueprint.movementKey();
+        const previousResistance = weightedExistingExercise.blueprint.resistance;
+        const changedResistance = previousResistance !== newBlueprint.resistance;
+        const changedAssistance =
+          changedResistance && (previousResistance === 'assisted' || newBlueprint.resistance === 'assisted');
         session = session.withExercise(
           exerciseIndex,
           weightedExistingExercise.with({
-            blueprint: newBlueprint as WeightedExerciseBlueprint,
+            blueprint: replaced ? newBlueprint.with({ adaptiveProgression: undefined }) : newBlueprint,
+            ...((replaced || changedAssistance) && { adaptiveAssignment: undefined }),
             // A set you already logged was chasing the target it was chasing, so only unrecorded
             // sets take the edited blueprint's targets and kinds - and only where the edit actually
             // moved them. A carried target can sit above what the plan asks for, and changing the
             // notes is not a request to hand that back.
-            potentialSets: (newBlueprint as WeightedExerciseBlueprint).plannedSets.map((planned, index) => {
-              const existing = weightedExistingExercise.potentialSets.at(index);
+            potentialSets: newBlueprint.plannedSets.map((planned, index) => {
+              const previous = weightedExistingExercise.potentialSets.at(index);
+              const existing = replaced || changedResistance ? previous?.with({ plannedSetId: undefined }) : previous;
               if (!existing) {
                 return PotentialSet.of({
                   weight: weightedExistingExercise.maxWeight,
@@ -345,7 +359,7 @@ export class Session {
 
   toJSON(): SessionJSON {
     return {
-      version: 11,
+      version: 12,
       blueprint: this.blueprint.toJSON(),
       bodyweight: this.bodyweight?.toJSON(),
       date: toLocalDateJSON(this.date),

@@ -58,7 +58,7 @@ work to find the docs relevant to your area, and update it whenever you add, rem
   tap order, optionally as a superset) and swap (one), how the pick comes back through the store, the list
   (Similar when swapping, Recent, how search matches and ranks, muscle and equipment chips), creating a
   custom exercise, and the catalog's limits.
-- [Progress.md](./Progress.md) - the Progress tab, Records, All exercises and the exercise page (its chart,
+- [Progress.md](./Progress.md) - training volume and recovery review, Records, All exercises and the exercise page (its chart,
   record dots, Next time, best weight by reps, and where it opens from), pinned lifts, and the model they share:
   `buildProgressHistory`'s one walk over the finished history (points per movement and workout, dated
   records), the `RecordLedger` that is the one implementation of the record rules, `progressSince` for a
@@ -66,13 +66,13 @@ work to find the docs relevant to your area, and update it whenever you add, rem
   and how amounts are rounded (`progress-amounts.ts`).
 - [FeedProcess.md](./FeedProcess.md) - the opt-in social feed: the follow/accept flow, what is and isn't
   visible to the server, and the end-to-end encryption model (AES-CBC payloads, RSA-PSS signatures).
-- [Progression.md](./Progression.md) - how last session's numbers carry into today from the best set,
-  whatever the set count (and why weight carries but reps usually do not), and how the progressive
-  overload rules move them. Covers rule order, limits and starting over, rules that can never run, and
-  the two ways to set up double progression. Ends with pointers to the code.
+- [Progression.md](./Progression.md) - how to set up adaptive training for a routine exercise, how
+  optional effort and equipment affect its targets, and how carry-over, assisted loads, and custom
+  overload rules work.
 - [NumberPad.md](./NumberPad.md) - the in-screen number pad for weight and reps: how a field's buffer
   behaves (placeholder, typing, ± steps), the step per equipment and unit, the accessory row (plate
-  maths, per dumbbell, on the stack, RPE chips), and the bar and plate preferences behind plate maths.
+  maths, per dumbbell, on the stack, assisted counterweight hint, RPE chips), and the bar and plate
+  preferences behind plate maths.
   Also the edit exercise sheet's targets pad, for sets and reps and for cardio rounds, minutes and distance.
 - [PlanFileFormat.md](./PlanFileFormat.md) - the `.forzaplan` file format (legacy `.liftlogplan` also
   imports), how plans are imported and
@@ -94,8 +94,9 @@ work to find the docs relevant to your area, and update it whenever you add, rem
 
 ## Running it yourself
 
-- [BrowserVerification.md](./BrowserVerification.md) - the emulator-free shared workout prototype for
-  Codex cloud agents: Regular and Large viewport checks, commands, evidence, adapters, coverage, long-press strip reordering, and native exclusions.
+- [BrowserVerification.md](./BrowserVerification.md) - browser verification for set entry, exercise
+  reordering, adaptive prescriptions, and recovery review. Covers two phone sizes, disk persistence,
+  commands, screenshots, and native exclusions.
 
 - [PhoneBuilds.md](./PhoneBuilds.md) - getting a change onto phones and Google Play Internal Testing: when
   a change needs a new build or `.aab` versus an EAS Update (including tooling-only fingerprint
@@ -123,6 +124,8 @@ work to find the docs relevant to your area, and update it whenever you add, rem
 
 ## Plans
 
+- [plans/progression-and-progress.md](./plans/progression-and-progress.md) - why adaptive training
+  compares routine-specific assignments, with a worked example and the limits of the evidence.
 - [plans/agent-friendly-architecture.md](./plans/agent-friendly-architecture.md) - approved transaction,
   import and workout-entry ownership boundaries, their contracts, verification and rollback.
 - [plans/agent-friendly-architecture-evidence.md](./plans/agent-friendly-architecture-evidence.md) - the

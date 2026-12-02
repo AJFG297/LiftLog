@@ -338,8 +338,10 @@ export function useLiveSetEntry(session: Session, updateSession: UpdateSession, 
               bar: barWeight[unit],
               plates: availablePlates[unit],
             })
-          : undefined
-        : logRpe && editing.position.list === 'working'
+          : exercise?.blueprint.resistance === 'assisted'
+            ? { kind: 'assistance' }
+            : undefined
+        : (logRpe || exercise?.adaptiveAssignment?.targetRir !== undefined) && editing.position.list === 'working'
           ? { kind: 'rpe', value: editedRow?.slot.rpe, onChange: setRpe }
           : undefined;
     return {

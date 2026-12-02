@@ -240,9 +240,196 @@ var require_validate_schema = __commonJS({
     "use strict";
     module.exports = validate10;
     module.exports.default = validate10;
-    var schema30 = { "type": "string", "enum": ["none", "external", "bodyweight"] };
-    var schema17 = { "type": "string", "enum": ["working", "drop", "myo", "failure"], "description": "What a planned set is for. `working` is a plain set; `failure` is taken to failure and counts like a working set; `drop` and `myo` add volume but never set a record, gate progression or carry their numbers into the next session. Warm-ups are planned in `warmupSets`, not here." };
+    var schema34 = { "type": "string", "enum": ["none", "external", "bodyweight", "assisted"] };
+    var schema17 = { "type": "string", "enum": ["kilograms", "pounds", "nil"] };
+    var pattern0 = new RegExp("^-?\\d+(\\.\\d+)?$", "u");
+    function validate15(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+      let vErrors = null;
+      let errors = 0;
+      if (data && typeof data == "object" && !Array.isArray(data)) {
+        if (data.unit === void 0) {
+          const err0 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "unit" }, message: "must have required property 'unit'" };
+          if (vErrors === null) {
+            vErrors = [err0];
+          } else {
+            vErrors.push(err0);
+          }
+          errors++;
+        }
+        if (data.value === void 0) {
+          const err1 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "value" }, message: "must have required property 'value'" };
+          if (vErrors === null) {
+            vErrors = [err1];
+          } else {
+            vErrors.push(err1);
+          }
+          errors++;
+        }
+        if (data.unit !== void 0) {
+          let data0 = data.unit;
+          if (typeof data0 !== "string") {
+            const err2 = { instancePath: instancePath + "/unit", schemaPath: "#/definitions/WeightUnit/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err2];
+            } else {
+              vErrors.push(err2);
+            }
+            errors++;
+          }
+          if (!(data0 === "kilograms" || data0 === "pounds" || data0 === "nil")) {
+            const err3 = { instancePath: instancePath + "/unit", schemaPath: "#/definitions/WeightUnit/enum", keyword: "enum", params: { allowedValues: schema17.enum }, message: "must be equal to one of the allowed values" };
+            if (vErrors === null) {
+              vErrors = [err3];
+            } else {
+              vErrors.push(err3);
+            }
+            errors++;
+          }
+        }
+        if (data.value !== void 0) {
+          let data1 = data.value;
+          if (typeof data1 === "string") {
+            if (!pattern0.test(data1)) {
+              const err4 = { instancePath: instancePath + "/value", schemaPath: "#/definitions/BigNumber/pattern", keyword: "pattern", params: { pattern: "^-?\\d+(\\.\\d+)?$" }, message: 'must match pattern "^-?\\d+(\\.\\d+)?$"' };
+              if (vErrors === null) {
+                vErrors = [err4];
+              } else {
+                vErrors.push(err4);
+              }
+              errors++;
+            }
+          } else {
+            const err5 = { instancePath: instancePath + "/value", schemaPath: "#/definitions/BigNumber/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err5];
+            } else {
+              vErrors.push(err5);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err6 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+        if (vErrors === null) {
+          vErrors = [err6];
+        } else {
+          vErrors.push(err6);
+        }
+        errors++;
+      }
+      validate15.errors = vErrors;
+      return errors === 0;
+    }
     function validate14(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+      let vErrors = null;
+      let errors = 0;
+      if (data && typeof data == "object" && !Array.isArray(data)) {
+        if (data.slotId === void 0) {
+          const err0 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "slotId" }, message: "must have required property 'slotId'" };
+          if (vErrors === null) {
+            vErrors = [err0];
+          } else {
+            vErrors.push(err0);
+          }
+          errors++;
+        }
+        if (data.baselineId === void 0) {
+          const err1 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "baselineId" }, message: "must have required property 'baselineId'" };
+          if (vErrors === null) {
+            vErrors = [err1];
+          } else {
+            vErrors.push(err1);
+          }
+          errors++;
+        }
+        if (data.increment === void 0) {
+          const err2 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "increment" }, message: "must have required property 'increment'" };
+          if (vErrors === null) {
+            vErrors = [err2];
+          } else {
+            vErrors.push(err2);
+          }
+          errors++;
+        }
+        if (data.slotId !== void 0) {
+          if (typeof data.slotId !== "string") {
+            const err3 = { instancePath: instancePath + "/slotId", schemaPath: "#/properties/slotId/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err3];
+            } else {
+              vErrors.push(err3);
+            }
+            errors++;
+          }
+        }
+        if (data.baselineId !== void 0) {
+          if (typeof data.baselineId !== "string") {
+            const err4 = { instancePath: instancePath + "/baselineId", schemaPath: "#/properties/baselineId/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err4];
+            } else {
+              vErrors.push(err4);
+            }
+            errors++;
+          }
+        }
+        if (data.startingWeight !== void 0) {
+          if (!validate15(data.startingWeight, { instancePath: instancePath + "/startingWeight", parentData: data, parentDataProperty: "startingWeight", rootData })) {
+            vErrors = vErrors === null ? validate15.errors : vErrors.concat(validate15.errors);
+            errors = vErrors.length;
+          }
+        }
+        if (data.increment !== void 0) {
+          if (!validate15(data.increment, { instancePath: instancePath + "/increment", parentData: data, parentDataProperty: "increment", rootData })) {
+            vErrors = vErrors === null ? validate15.errors : vErrors.concat(validate15.errors);
+            errors = vErrors.length;
+          }
+        }
+        if (data.targetRir !== void 0) {
+          let data4 = data.targetRir;
+          if (typeof data4 == "number" && isFinite(data4)) {
+            if (data4 > 4 || isNaN(data4)) {
+              const err5 = { instancePath: instancePath + "/targetRir", schemaPath: "#/properties/targetRir/maximum", keyword: "maximum", params: { comparison: "<=", limit: 4 }, message: "must be <= 4" };
+              if (vErrors === null) {
+                vErrors = [err5];
+              } else {
+                vErrors.push(err5);
+              }
+              errors++;
+            }
+            if (data4 < 0 || isNaN(data4)) {
+              const err6 = { instancePath: instancePath + "/targetRir", schemaPath: "#/properties/targetRir/minimum", keyword: "minimum", params: { comparison: ">=", limit: 0 }, message: "must be >= 0" };
+              if (vErrors === null) {
+                vErrors = [err6];
+              } else {
+                vErrors.push(err6);
+              }
+              errors++;
+            }
+          } else {
+            const err7 = { instancePath: instancePath + "/targetRir", schemaPath: "#/properties/targetRir/type", keyword: "type", params: { type: "number" }, message: "must be number" };
+            if (vErrors === null) {
+              vErrors = [err7];
+            } else {
+              vErrors.push(err7);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err8 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+        if (vErrors === null) {
+          vErrors = [err8];
+        } else {
+          vErrors.push(err8);
+        }
+        errors++;
+      }
+      validate14.errors = vErrors;
+      return errors === 0;
+    }
+    var schema21 = { "type": "string", "enum": ["working", "drop", "myo", "failure"], "description": "What a planned set is for. `working` is a plain set; `failure` is taken to failure and counts like a working set; `drop` and `myo` add volume but never set a record, gate progression or carry their numbers into the next session. Warm-ups are planned in `warmupSets`, not here." };
+    function validate19(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -331,7 +518,7 @@ var require_validate_schema = __commonJS({
             errors++;
           }
           if (!(data3 === "working" || data3 === "drop" || data3 === "myo" || data3 === "failure")) {
-            const err8 = { instancePath: instancePath + "/kind", schemaPath: "#/definitions/PlannedSetKind/enum", keyword: "enum", params: { allowedValues: schema17.enum }, message: "must be equal to one of the allowed values" };
+            const err8 = { instancePath: instancePath + "/kind", schemaPath: "#/definitions/PlannedSetKind/enum", keyword: "enum", params: { allowedValues: schema21.enum }, message: "must be equal to one of the allowed values" };
             if (vErrors === null) {
               vErrors = [err8];
             } else {
@@ -349,11 +536,11 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate14.errors = vErrors;
+      validate19.errors = vErrors;
       return errors === 0;
     }
     var formats0 = /^P(?!$)((\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+S)?)?|(\d+W)?)$/;
-    function validate16(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    function validate21(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -459,13 +646,12 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate16.errors = vErrors;
+      validate21.errors = vErrors;
       return errors === 0;
     }
-    var schema23 = { "type": "string", "enum": ["reps", "load"], "description": "Which number a rule moves." };
-    var pattern0 = new RegExp("^-?\\d+(\\.\\d+)?$", "u");
-    var schema27 = { "type": "object", "properties": { "type": { "type": "string", "const": "lowestSets" }, "pick": { "type": "string", "enum": ["first", "middle", "last", "all"] } }, "required": ["type", "pick"], "description": "Ranks by the rule's own axis, so a reps rule picks the smallest target rather than the smallest weight." };
-    function validate19(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    var schema27 = { "type": "string", "enum": ["reps", "load"], "description": "Which number a rule moves." };
+    var schema31 = { "type": "object", "properties": { "type": { "type": "string", "const": "lowestSets" }, "pick": { "type": "string", "enum": ["first", "middle", "last", "all"] } }, "required": ["type", "pick"], "description": "Ranks by the rule's own axis, so a reps rule picks the smallest target rather than the smallest weight." };
+    function validate24(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -574,7 +760,7 @@ var require_validate_schema = __commonJS({
                   errors++;
                 }
                 if (!(data2 === "first" || data2 === "middle" || data2 === "last" || data2 === "all")) {
-                  const err10 = { instancePath: instancePath + "/pick", schemaPath: "#/definitions/LowestSetsScope/properties/pick/enum", keyword: "enum", params: { allowedValues: schema27.properties.pick.enum }, message: "must be equal to one of the allowed values" };
+                  const err10 = { instancePath: instancePath + "/pick", schemaPath: "#/definitions/LowestSetsScope/properties/pick/enum", keyword: "enum", params: { allowedValues: schema31.properties.pick.enum }, message: "must be equal to one of the allowed values" };
                   if (vErrors === null) {
                     vErrors = [err10];
                   } else {
@@ -619,10 +805,10 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate19.errors = vErrors;
+      validate24.errors = vErrors;
       return errors === 0;
     }
-    function validate18(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    function validate23(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -674,7 +860,7 @@ var require_validate_schema = __commonJS({
             errors++;
           }
           if (!(data0 === "reps" || data0 === "load")) {
-            const err5 = { instancePath: instancePath + "/axis", schemaPath: "#/definitions/ProgressionAxis/enum", keyword: "enum", params: { allowedValues: schema23.enum }, message: "must be equal to one of the allowed values" };
+            const err5 = { instancePath: instancePath + "/axis", schemaPath: "#/definitions/ProgressionAxis/enum", keyword: "enum", params: { allowedValues: schema27.enum }, message: "must be equal to one of the allowed values" };
             if (vErrors === null) {
               vErrors = [err5];
             } else {
@@ -706,8 +892,8 @@ var require_validate_schema = __commonJS({
           }
         }
         if (data.scope !== void 0) {
-          if (!validate19(data.scope, { instancePath: instancePath + "/scope", parentData: data, parentDataProperty: "scope", rootData })) {
-            vErrors = vErrors === null ? validate19.errors : vErrors.concat(validate19.errors);
+          if (!validate24(data.scope, { instancePath: instancePath + "/scope", parentData: data, parentDataProperty: "scope", rootData })) {
+            vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
             errors = vErrors.length;
           }
         }
@@ -784,88 +970,10 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate18.errors = vErrors;
+      validate23.errors = vErrors;
       return errors === 0;
     }
-    var schema35 = { "type": "string", "enum": ["kilograms", "pounds", "nil"] };
-    function validate25(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
-      let vErrors = null;
-      let errors = 0;
-      if (data && typeof data == "object" && !Array.isArray(data)) {
-        if (data.unit === void 0) {
-          const err0 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "unit" }, message: "must have required property 'unit'" };
-          if (vErrors === null) {
-            vErrors = [err0];
-          } else {
-            vErrors.push(err0);
-          }
-          errors++;
-        }
-        if (data.value === void 0) {
-          const err1 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "value" }, message: "must have required property 'value'" };
-          if (vErrors === null) {
-            vErrors = [err1];
-          } else {
-            vErrors.push(err1);
-          }
-          errors++;
-        }
-        if (data.unit !== void 0) {
-          let data0 = data.unit;
-          if (typeof data0 !== "string") {
-            const err2 = { instancePath: instancePath + "/unit", schemaPath: "#/definitions/WeightUnit/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-            if (vErrors === null) {
-              vErrors = [err2];
-            } else {
-              vErrors.push(err2);
-            }
-            errors++;
-          }
-          if (!(data0 === "kilograms" || data0 === "pounds" || data0 === "nil")) {
-            const err3 = { instancePath: instancePath + "/unit", schemaPath: "#/definitions/WeightUnit/enum", keyword: "enum", params: { allowedValues: schema35.enum }, message: "must be equal to one of the allowed values" };
-            if (vErrors === null) {
-              vErrors = [err3];
-            } else {
-              vErrors.push(err3);
-            }
-            errors++;
-          }
-        }
-        if (data.value !== void 0) {
-          let data1 = data.value;
-          if (typeof data1 === "string") {
-            if (!pattern0.test(data1)) {
-              const err4 = { instancePath: instancePath + "/value", schemaPath: "#/definitions/BigNumber/pattern", keyword: "pattern", params: { pattern: "^-?\\d+(\\.\\d+)?$" }, message: 'must match pattern "^-?\\d+(\\.\\d+)?$"' };
-              if (vErrors === null) {
-                vErrors = [err4];
-              } else {
-                vErrors.push(err4);
-              }
-              errors++;
-            }
-          } else {
-            const err5 = { instancePath: instancePath + "/value", schemaPath: "#/definitions/BigNumber/type", keyword: "type", params: { type: "string" }, message: "must be string" };
-            if (vErrors === null) {
-              vErrors = [err5];
-            } else {
-              vErrors.push(err5);
-            }
-            errors++;
-          }
-        }
-      } else {
-        const err6 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
-        if (vErrors === null) {
-          vErrors = [err6];
-        } else {
-          vErrors.push(err6);
-        }
-        errors++;
-      }
-      validate25.errors = vErrors;
-      return errors === 0;
-    }
-    function validate24(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    function validate29(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -909,8 +1017,8 @@ var require_validate_schema = __commonJS({
           }
         }
         if (data.weight !== void 0) {
-          if (!validate25(data.weight, { instancePath: instancePath + "/weight", parentData: data, parentDataProperty: "weight", rootData })) {
-            vErrors = vErrors === null ? validate25.errors : vErrors.concat(validate25.errors);
+          if (!validate15(data.weight, { instancePath: instancePath + "/weight", parentData: data, parentDataProperty: "weight", rootData })) {
+            vErrors = vErrors === null ? validate15.errors : vErrors.concat(validate15.errors);
             errors = vErrors.length;
           }
         }
@@ -923,10 +1031,10 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate24.errors = vErrors;
+      validate29.errors = vErrors;
       return errors === 0;
     }
-    function validate23(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    function validate28(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -1004,8 +1112,8 @@ var require_validate_schema = __commonJS({
               errors++;
             }
           } else if (tag0 === "absolute") {
-            if (!validate24(data, { instancePath, parentData, parentDataProperty, rootData })) {
-              vErrors = vErrors === null ? validate24.errors : vErrors.concat(validate24.errors);
+            if (!validate29(data, { instancePath, parentData, parentDataProperty, rootData })) {
+              vErrors = vErrors === null ? validate29.errors : vErrors.concat(validate29.errors);
               errors = vErrors.length;
             }
           } else {
@@ -1035,10 +1143,10 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate23.errors = vErrors;
+      validate28.errors = vErrors;
       return errors === 0;
     }
-    function validate22(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    function validate27(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -1052,8 +1160,8 @@ var require_validate_schema = __commonJS({
           errors++;
         }
         if (data.load !== void 0) {
-          if (!validate23(data.load, { instancePath: instancePath + "/load", parentData: data, parentDataProperty: "load", rootData })) {
-            vErrors = vErrors === null ? validate23.errors : vErrors.concat(validate23.errors);
+          if (!validate28(data.load, { instancePath: instancePath + "/load", parentData: data, parentDataProperty: "load", rootData })) {
+            vErrors = vErrors === null ? validate28.errors : vErrors.concat(validate28.errors);
             errors = vErrors.length;
           }
         }
@@ -1078,7 +1186,7 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate22.errors = vErrors;
+      validate27.errors = vErrors;
       return errors === 0;
     }
     function validate13(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
@@ -1175,9 +1283,15 @@ var require_validate_schema = __commonJS({
           }
           errors++;
         }
+        if (data.adaptiveProgression !== void 0) {
+          if (!validate14(data.adaptiveProgression, { instancePath: instancePath + "/adaptiveProgression", parentData: data, parentDataProperty: "adaptiveProgression", rootData })) {
+            vErrors = vErrors === null ? validate14.errors : vErrors.concat(validate14.errors);
+            errors = vErrors.length;
+          }
+        }
         if (data.type !== void 0) {
-          let data0 = data.type;
-          if (typeof data0 !== "string") {
+          let data1 = data.type;
+          if (typeof data1 !== "string") {
             const err10 = { instancePath: instancePath + "/type", schemaPath: "#/properties/type/type", keyword: "type", params: { type: "string" }, message: "must be string" };
             if (vErrors === null) {
               vErrors = [err10];
@@ -1186,7 +1300,7 @@ var require_validate_schema = __commonJS({
             }
             errors++;
           }
-          if ("WeightedExerciseBlueprint" !== data0) {
+          if ("WeightedExerciseBlueprint" !== data1) {
             const err11 = { instancePath: instancePath + "/type", schemaPath: "#/properties/type/const", keyword: "const", params: { allowedValue: "WeightedExerciseBlueprint" }, message: "must be equal to constant" };
             if (vErrors === null) {
               vErrors = [err11];
@@ -1219,12 +1333,12 @@ var require_validate_schema = __commonJS({
           }
         }
         if (data.plannedSets !== void 0) {
-          let data3 = data.plannedSets;
-          if (Array.isArray(data3)) {
-            const len0 = data3.length;
+          let data4 = data.plannedSets;
+          if (Array.isArray(data4)) {
+            const len0 = data4.length;
             for (let i0 = 0; i0 < len0; i0++) {
-              if (!validate14(data3[i0], { instancePath: instancePath + "/plannedSets/" + i0, parentData: data3, parentDataProperty: i0, rootData })) {
-                vErrors = vErrors === null ? validate14.errors : vErrors.concat(validate14.errors);
+              if (!validate19(data4[i0], { instancePath: instancePath + "/plannedSets/" + i0, parentData: data4, parentDataProperty: i0, rootData })) {
+                vErrors = vErrors === null ? validate19.errors : vErrors.concat(validate19.errors);
                 errors = vErrors.length;
               }
             }
@@ -1239,8 +1353,8 @@ var require_validate_schema = __commonJS({
           }
         }
         if (data.restBetweenSets !== void 0) {
-          if (!validate16(data.restBetweenSets, { instancePath: instancePath + "/restBetweenSets", parentData: data, parentDataProperty: "restBetweenSets", rootData })) {
-            vErrors = vErrors === null ? validate16.errors : vErrors.concat(validate16.errors);
+          if (!validate21(data.restBetweenSets, { instancePath: instancePath + "/restBetweenSets", parentData: data, parentDataProperty: "restBetweenSets", rootData })) {
+            vErrors = vErrors === null ? validate21.errors : vErrors.concat(validate21.errors);
             errors = vErrors.length;
           }
         }
@@ -1278,12 +1392,12 @@ var require_validate_schema = __commonJS({
           }
         }
         if (data.progression !== void 0) {
-          let data9 = data.progression;
-          if (Array.isArray(data9)) {
-            const len1 = data9.length;
+          let data10 = data.progression;
+          if (Array.isArray(data10)) {
+            const len1 = data10.length;
             for (let i1 = 0; i1 < len1; i1++) {
-              if (!validate18(data9[i1], { instancePath: instancePath + "/progression/" + i1, parentData: data9, parentDataProperty: i1, rootData })) {
-                vErrors = vErrors === null ? validate18.errors : vErrors.concat(validate18.errors);
+              if (!validate23(data10[i1], { instancePath: instancePath + "/progression/" + i1, parentData: data10, parentDataProperty: i1, rootData })) {
+                vErrors = vErrors === null ? validate23.errors : vErrors.concat(validate23.errors);
                 errors = vErrors.length;
               }
             }
@@ -1298,8 +1412,8 @@ var require_validate_schema = __commonJS({
           }
         }
         if (data.resistance !== void 0) {
-          let data11 = data.resistance;
-          if (typeof data11 !== "string") {
+          let data12 = data.resistance;
+          if (typeof data12 !== "string") {
             const err19 = { instancePath: instancePath + "/resistance", schemaPath: "#/definitions/Resistance/type", keyword: "type", params: { type: "string" }, message: "must be string" };
             if (vErrors === null) {
               vErrors = [err19];
@@ -1308,8 +1422,8 @@ var require_validate_schema = __commonJS({
             }
             errors++;
           }
-          if (!(data11 === "none" || data11 === "external" || data11 === "bodyweight")) {
-            const err20 = { instancePath: instancePath + "/resistance", schemaPath: "#/definitions/Resistance/enum", keyword: "enum", params: { allowedValues: schema30.enum }, message: "must be equal to one of the allowed values" };
+          if (!(data12 === "none" || data12 === "external" || data12 === "bodyweight" || data12 === "assisted")) {
+            const err20 = { instancePath: instancePath + "/resistance", schemaPath: "#/definitions/Resistance/enum", keyword: "enum", params: { allowedValues: schema34.enum }, message: "must be equal to one of the allowed values" };
             if (vErrors === null) {
               vErrors = [err20];
             } else {
@@ -1319,12 +1433,12 @@ var require_validate_schema = __commonJS({
           }
         }
         if (data.warmupSets !== void 0) {
-          let data12 = data.warmupSets;
-          if (Array.isArray(data12)) {
-            const len2 = data12.length;
+          let data13 = data.warmupSets;
+          if (Array.isArray(data13)) {
+            const len2 = data13.length;
             for (let i2 = 0; i2 < len2; i2++) {
-              if (!validate22(data12[i2], { instancePath: instancePath + "/warmupSets/" + i2, parentData: data12, parentDataProperty: i2, rootData })) {
-                vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+              if (!validate27(data13[i2], { instancePath: instancePath + "/warmupSets/" + i2, parentData: data13, parentDataProperty: i2, rootData })) {
+                vErrors = vErrors === null ? validate27.errors : vErrors.concat(validate27.errors);
                 errors = vErrors.length;
               }
             }
@@ -1350,7 +1464,7 @@ var require_validate_schema = __commonJS({
       validate13.errors = vErrors;
       return errors === 0;
     }
-    function validate33(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    function validate37(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -1424,11 +1538,11 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate33.errors = vErrors;
+      validate37.errors = vErrors;
       return errors === 0;
     }
-    var schema46 = { "type": "string", "enum": ["metre", "yard", "mile", "kilometre"] };
-    function validate35(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    var schema47 = { "type": "string", "enum": ["metre", "yard", "mile", "kilometre"] };
+    function validate39(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -1484,7 +1598,7 @@ var require_validate_schema = __commonJS({
             errors++;
           }
           if (!(data1 === "metre" || data1 === "yard" || data1 === "mile" || data1 === "kilometre")) {
-            const err5 = { instancePath: instancePath + "/unit", schemaPath: "#/definitions/DistanceUnit/enum", keyword: "enum", params: { allowedValues: schema46.enum }, message: "must be equal to one of the allowed values" };
+            const err5 = { instancePath: instancePath + "/unit", schemaPath: "#/definitions/DistanceUnit/enum", keyword: "enum", params: { allowedValues: schema47.enum }, message: "must be equal to one of the allowed values" };
             if (vErrors === null) {
               vErrors = [err5];
             } else {
@@ -1502,10 +1616,10 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate35.errors = vErrors;
+      validate39.errors = vErrors;
       return errors === 0;
     }
-    function validate34(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    function validate38(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -1549,8 +1663,8 @@ var require_validate_schema = __commonJS({
           }
         }
         if (data.value !== void 0) {
-          if (!validate35(data.value, { instancePath: instancePath + "/value", parentData: data, parentDataProperty: "value", rootData })) {
-            vErrors = vErrors === null ? validate35.errors : vErrors.concat(validate35.errors);
+          if (!validate39(data.value, { instancePath: instancePath + "/value", parentData: data, parentDataProperty: "value", rootData })) {
+            vErrors = vErrors === null ? validate39.errors : vErrors.concat(validate39.errors);
             errors = vErrors.length;
           }
         }
@@ -1563,10 +1677,10 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate34.errors = vErrors;
+      validate38.errors = vErrors;
       return errors === 0;
     }
-    function validate32(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    function validate36(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -1582,13 +1696,13 @@ var require_validate_schema = __commonJS({
         const tag0 = data.type;
         if (typeof tag0 == "string") {
           if (tag0 === "time") {
-            if (!validate33(data, { instancePath, parentData, parentDataProperty, rootData })) {
-              vErrors = vErrors === null ? validate33.errors : vErrors.concat(validate33.errors);
+            if (!validate37(data, { instancePath, parentData, parentDataProperty, rootData })) {
+              vErrors = vErrors === null ? validate37.errors : vErrors.concat(validate37.errors);
               errors = vErrors.length;
             }
           } else if (tag0 === "distance") {
-            if (!validate34(data, { instancePath, parentData, parentDataProperty, rootData })) {
-              vErrors = vErrors === null ? validate34.errors : vErrors.concat(validate34.errors);
+            if (!validate38(data, { instancePath, parentData, parentDataProperty, rootData })) {
+              vErrors = vErrors === null ? validate38.errors : vErrors.concat(validate38.errors);
               errors = vErrors.length;
             }
           } else {
@@ -1618,10 +1732,10 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate32.errors = vErrors;
+      validate36.errors = vErrors;
       return errors === 0;
     }
-    function validate31(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    function validate35(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -1689,8 +1803,8 @@ var require_validate_schema = __commonJS({
           errors++;
         }
         if (data.target !== void 0) {
-          if (!validate32(data.target, { instancePath: instancePath + "/target", parentData: data, parentDataProperty: "target", rootData })) {
-            vErrors = vErrors === null ? validate32.errors : vErrors.concat(validate32.errors);
+          if (!validate36(data.target, { instancePath: instancePath + "/target", parentData: data, parentDataProperty: "target", rootData })) {
+            vErrors = vErrors === null ? validate36.errors : vErrors.concat(validate36.errors);
             errors = vErrors.length;
           }
         }
@@ -1761,8 +1875,8 @@ var require_validate_schema = __commonJS({
           }
         }
         if (data.restBetweenSets !== void 0) {
-          if (!validate16(data.restBetweenSets, { instancePath: instancePath + "/restBetweenSets", parentData: data, parentDataProperty: "restBetweenSets", rootData })) {
-            vErrors = vErrors === null ? validate16.errors : vErrors.concat(validate16.errors);
+          if (!validate21(data.restBetweenSets, { instancePath: instancePath + "/restBetweenSets", parentData: data, parentDataProperty: "restBetweenSets", rootData })) {
+            vErrors = vErrors === null ? validate21.errors : vErrors.concat(validate21.errors);
             errors = vErrors.length;
           }
         }
@@ -1775,10 +1889,10 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate31.errors = vErrors;
+      validate35.errors = vErrors;
       return errors === 0;
     }
-    function validate30(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+    function validate34(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
       let vErrors = null;
       let errors = 0;
       if (data && typeof data == "object" && !Array.isArray(data)) {
@@ -1875,8 +1989,8 @@ var require_validate_schema = __commonJS({
           if (Array.isArray(data3)) {
             const len0 = data3.length;
             for (let i0 = 0; i0 < len0; i0++) {
-              if (!validate31(data3[i0], { instancePath: instancePath + "/sets/" + i0, parentData: data3, parentDataProperty: i0, rootData })) {
-                vErrors = vErrors === null ? validate31.errors : vErrors.concat(validate31.errors);
+              if (!validate35(data3[i0], { instancePath: instancePath + "/sets/" + i0, parentData: data3, parentDataProperty: i0, rootData })) {
+                vErrors = vErrors === null ? validate35.errors : vErrors.concat(validate35.errors);
                 errors = vErrors.length;
               }
             }
@@ -1921,7 +2035,7 @@ var require_validate_schema = __commonJS({
         }
         errors++;
       }
-      validate30.errors = vErrors;
+      validate34.errors = vErrors;
       return errors === 0;
     }
     function validate12(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
@@ -1945,8 +2059,8 @@ var require_validate_schema = __commonJS({
               errors = vErrors.length;
             }
           } else if (tag0 === "CardioExerciseBlueprint") {
-            if (!validate30(data, { instancePath, parentData, parentDataProperty, rootData })) {
-              vErrors = vErrors === null ? validate30.errors : vErrors.concat(validate30.errors);
+            if (!validate34(data, { instancePath, parentData, parentDataProperty, rootData })) {
+              vErrors = vErrors === null ? validate34.errors : vErrors.concat(validate34.errors);
               errors = vErrors.length;
             }
           } else {
@@ -2030,8 +2144,8 @@ var require_validate_schema = __commonJS({
             }
             errors++;
           }
-          if (11 !== data0) {
-            const err5 = { instancePath: instancePath + "/version", schemaPath: "#/properties/version/const", keyword: "const", params: { allowedValue: 11 }, message: "must be equal to constant" };
+          if (12 !== data0) {
+            const err5 = { instancePath: instancePath + "/version", schemaPath: "#/properties/version/const", keyword: "const", params: { allowedValue: 12 }, message: "must be equal to constant" };
             if (vErrors === null) {
               vErrors = [err5];
             } else {

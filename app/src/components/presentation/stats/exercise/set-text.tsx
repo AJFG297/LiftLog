@@ -1,3 +1,4 @@
+import type { Resistance } from '@/models/blueprint-models';
 import { amountText } from '@/components/presentation/stats/amount-format';
 import { numberStyle } from '@/hooks/useAppTheme';
 import { bodyweightPrefix, shortFormatWeightUnit } from '@/models/weight';
@@ -5,8 +6,7 @@ import type { ShownSet } from '@/store/stats/exercise-progress';
 import { Text } from 'react-native';
 
 export interface SetLabels {
-  /** A bodyweight movement: its weight is what is added, and none reads as bodyweight. */
-  usesBodyweight: boolean;
+  resistance: Resistance;
   /** "BW". */
   bodyweight: string;
   /** "reps", after a count with no weight. */
@@ -48,11 +48,23 @@ function parts(set: ShownSet, labels: SetLabels): { text: string; numeric: boole
   const times = { text: ' × ', numeric: true };
   const unit = { text: ` ${shortFormatWeightUnit(set.weight.unit)}`, numeric: false };
   const value = { text: amountText(set.weight.value), numeric: true };
-  if (!labels.usesBodyweight) {
+  if (labels.resistance !== 'bodyweight' && labels.resistance !== 'assisted') {
     return [value, unit, times, reps];
   }
   if (set.weight.value.isZero()) {
     return [{ text: labels.bodyweight, numeric: false }, times, reps];
   }
-  return [{ text: bodyweightPrefix(labels.bodyweight, set.weight.value), numeric: false }, value, unit, times, reps];
+  return [
+    {
+      text:
+        labels.resistance === 'assisted'
+          ? `${labels.bodyweight} -`
+          : bodyweightPrefix(labels.bodyweight, set.weight.value),
+      numeric: false,
+    },
+    value,
+    unit,
+    times,
+    reps,
+  ];
 }

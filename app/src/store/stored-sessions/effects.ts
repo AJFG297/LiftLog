@@ -24,10 +24,11 @@ import {
   updateStoredSession,
   upsertExercises,
 } from './index';
+import { watchedBaselines, refreshAdaptiveCache } from './adaptive-cache';
 import { progressionKeyOf } from '@/models/blueprint-models';
 import { WorkoutRepository } from '@/services/workout-repository';
 import type { Session } from '@/models/session-models';
-import { Dispatch } from '@reduxjs/toolkit';
+import { createAction, Dispatch } from '@reduxjs/toolkit';
 import { fetchUpcomingSessions } from '@/store/program';
 import { addUnpublishedSessionId } from '@/store/feed';
 import { setStatsIsDirty } from '@/store/stats';
@@ -41,7 +42,34 @@ import { loadBuiltInExercises } from '@/services/exercise-catalog';
 import { missingStubs } from '@/models/exercise-resolver';
 import { readHiddenBuiltInIds } from '@/services/hidden-built-in-exercises';
 
+const refreshAdaptiveHistory = createAction('storedSessions/refreshAdaptiveHistory');
+
 export function applyStoredSessionsEffects(addEffect: AddEffectFn) {
+  let unsubscribe: (() => void) | undefined;
+  let initialized = false;
+  function watch(ids: string[], repository: WorkoutRepository, dispatch: Dispatch) {
+    if (ids.length && !unsubscribe) {
+      unsubscribe = repository.subscribeFinishedHistory(() => dispatch(refreshAdaptiveHistory()));
+    } else if (!ids.length && unsubscribe) {
+      unsubscribe();
+      unsubscribe = undefined;
+    }
+  }
+
+  addEffect(refreshAdaptiveHistory, (_, api) => refreshAdaptiveCache(api, api.extra.workoutRepository));
+  addEffect(undefined, (_, { stateBeforeReduce, stateAfterReduce, dispatch, extra }) => {
+    if (
+      !initialized ||
+      (stateBeforeReduce.program.savedPrograms === stateAfterReduce.program.savedPrograms &&
+        stateBeforeReduce.storedSessions.sessions === stateAfterReduce.storedSessions.sessions)
+    )
+      return;
+    const ids = watchedBaselines(stateAfterReduce);
+    if (JSON.stringify(watchedBaselines(stateBeforeReduce)) !== JSON.stringify(ids)) {
+      watch(ids, extra.workoutRepository, dispatch);
+      dispatch(refreshAdaptiveHistory());
+    }
+  });
   // Dispatched AFTER settings, so we can safely access settings
   addEffect(
     initializeStoredSessionsStateSlice,
@@ -56,9 +84,13 @@ export function applyStoredSessionsEffects(addEffect: AddEffectFn) {
       // All startup reads of the history: the workout in progress and the carry-over cache. Neither grows
       // with the number of workouts; every screen reads the rest from the tables when it is shown.
       await logger.time('initializeStoredSessions', async () => {
+        initialized = false;
         const [active, latest] = await Promise.all([workoutRepository.active(), workoutRepository.latestPerLineage()]);
         dispatch(setActiveSession(active));
         dispatch(setLatestExercises(latest));
+        initialized = true;
+        watch(watchedBaselines(getState()), workoutRepository, dispatch);
+        await refreshAdaptiveCache({ getState, dispatch }, workoutRepository);
       });
 
       const savedExercises = (await db.select().from(exercisesSchema)).reduce(

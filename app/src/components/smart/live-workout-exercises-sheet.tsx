@@ -17,7 +17,7 @@ import { getSessionExerciseEditorHref } from '@/components/smart/session-exercis
 import { useAddExercise } from '@/hooks/useAddExercise';
 import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { useLiveWorkoutFocus } from '@/hooks/useLiveWorkoutFocus';
-import { usesBodyweight, useTodaysTarget } from '@/hooks/useTodaysTarget';
+import { targetResistance, useTodaysTarget } from '@/hooks/useTodaysTarget';
 import { Session } from '@/models/session-models';
 import { Weight } from '@/models/weight';
 import {
@@ -121,7 +121,7 @@ function SheetContent({ session }: { session: Session }) {
             ? t('live_workout.exercise_row.subtitle', {
                 done,
                 total,
-                target: targetLabel(t, target, usesBodyweight(exercise)),
+                target: targetLabel(t, target, targetResistance(exercise)),
               })
             : t('live_workout.exercise_row.sets.subtitle', { done, total })
         }

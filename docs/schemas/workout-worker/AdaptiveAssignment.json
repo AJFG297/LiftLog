@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "slotId": {
+      "type": "string"
+    },
+    "baselineId": {
+      "type": "string"
+    },
+    "weight": {
+      "$ref": "./Weight.json"
+    },
+    "reps": {
+      "$ref": "./RepsTarget.json"
+    },
+    "plannedSetIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "plannedWorkingSetIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Opening working slots, before the lifter could mark any as taken to failure."
+    },
+    "targetRir": {
+      "type": "number"
+    },
+    "sourceWorkoutId": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "starting",
+        "establish",
+        "partial",
+        "differentLoad",
+        "buildReps",
+        "effortMissing",
+        "effortConflict",
+        "effortLow",
+        "increase",
+        "smallerIncrease",
+        "overrideHold",
+        "overrideIncrease",
+        "layoffHold",
+        "assistanceComplete",
+        "equipmentLimit",
+        "repeatedMiss"
+      ]
+    },
+    "layoffDays": {
+      "type": "number"
+    },
+    "logged": {
+      "type": "number"
+    },
+    "atCeiling": {
+      "type": "number"
+    },
+    "previousReps": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "appliedIncrement": {
+      "$ref": "./Weight.json",
+      "description": "Magnitude of the load change from the source prescription, used to compare past jump outcomes."
+    }
+  },
+  "required": [
+    "slotId",
+    "baselineId",
+    "weight",
+    "reps",
+    "plannedSetIds",
+    "reason",
+    "logged",
+    "atCeiling",
+    "previousReps"
+  ]
+}

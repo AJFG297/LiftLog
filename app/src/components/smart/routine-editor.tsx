@@ -1,7 +1,11 @@
+import { adaptivePreviewWeightKnown } from '@/components/presentation/workout-editor/progression-preview';
+import { reconcileAdaptiveBlueprint } from '@/models/session-models/adaptive-progression';
+import { previewVolumeEdit, type VolumeEdit } from '@/store/stats/training-review';
 import { Card } from '@/components/presentation/foundation/card';
 import { MsIconSrc } from '@/components/presentation/foundation/ms-icon-source';
 import {
   NumberPad,
+  type NumberPadProps,
   type NumberPadBuffer,
   type NumberPadField,
   numberPadReducer,
@@ -61,6 +65,7 @@ import {
   isRoutineDraftChanged,
   markRoutineDraftSaved,
   newExerciseKey,
+  adaptiveDraftHistory,
   openRoutineDraft,
   routineDraftAt,
   type RoutineDraftLocation,
@@ -86,11 +91,13 @@ import { equipmentClassOf, weightStepFor } from '@/models/equipment';
 import { routineColorOf, type RoutineColor } from '@/models/routine-color';
 import { RecordedWeightedExercise } from '@/models/session-models';
 import { setLabels } from '@/models/session-models/set-kind';
+import { topSetIndex } from '@/models/session-models/todays-target';
+import { formatWeightText } from '@/components/presentation/foundation/weight-format';
 import { type LoadUnit, Weight } from '@/models/weight';
 import { useAppSelector } from '@/store';
-import { updateProgram } from '@/store/program';
+import { updateProgram, fetchUpcomingSessions } from '@/store/program';
 
-import { selectExercises, selectLatestExercises } from '@/store/stored-sessions';
+import { selectAdaptiveOptions, selectLatestExercises } from '@/store/stored-sessions';
 import { formatTimeSpan } from '@/utils/format-time-span';
 import { localeFormatBigNumber } from '@/utils/locale-bignumber';
 import { LocalDate } from '@js-joda/core';
@@ -120,6 +127,7 @@ const EDITED_ROW_MARGIN = spacing[4];
 type TranslateFn = ReturnType<typeof useTranslate>['t'];
 
 interface RoutineEditorProps {
+  volumeEdit?: VolumeEdit | undefined;
   programId: string;
   sessionIndex: number;
   /** A routine that doesn't exist yet: Save adds it to the program. */
@@ -130,7 +138,7 @@ interface RoutineEditorProps {
  * The routine editor: name and notes, then collapsible exercise cards with their sets, rest, progression and
  * order. Edits stay in a draft until Save; leaving with unsaved changes asks first.
  */
-export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorProps) {
+export function RoutineEditor({ programId, sessionIndex, isNew, volumeEdit }: RoutineEditorProps) {
   const { t } = useTranslate();
   const { tokens } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -143,7 +151,8 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
   const { sessionService } = useServices();
   const program = useAppSelector((state) => state.program.savedPrograms[programId]);
   const latestExercises = useAppSelector(selectLatestExercises);
-  const catalog = useAppSelector(selectExercises);
+  const adaptiveOptions = useAppSelector(selectAdaptiveOptions);
+  const { catalog } = adaptiveOptions;
   const { unit: preferredUnit, unitLabel, formatWeight: formatStep } = usePreferredWeightFormat();
   const restTimersEnabled = useAppSelector((x) => x.settings.restTimersEnabled);
   const barWeight = useAppSelector((x) => x.settings.barWeight);
@@ -151,10 +160,21 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
 
   const location: RoutineDraftLocation = { programId, sessionIndex };
   const saved = isNew ? undefined : program?.sessions[sessionIndex];
-  const draft = useOwnedRoutineDraft(location, () => openRoutineDraft(saved));
+  const draft = useOwnedRoutineDraft(location, () => {
+    const initial = openRoutineDraft(saved);
+    return saved && volumeEdit ? { ...initial, routine: previewVolumeEdit(saved, volumeEdit) } : initial;
+  });
   const { routine, keys } = draft;
 
-  const [expandedKey, setExpandedKey] = useState<string | undefined>(undefined);
+  const [expandedKey, setExpandedKey] = useState<string | undefined>(() =>
+    volumeEdit
+      ? keys[
+          routine.exercises.findIndex(
+            (e) => e.type === 'WeightedExerciseBlueprint' && e.adaptiveProgression?.slotId === volumeEdit.slotId,
+          )
+        ]
+      : undefined,
+  );
   const [editing, setEditing] = useState<PadEditing | undefined>(undefined);
   const [buffer, setBuffer] = useState<NumberPadBuffer>(() => openNumberPad({ allowDecimal: false, step: 1 }));
   const [leaving, setLeaving] = useState(false);
@@ -189,7 +209,10 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
     }
   }, [leaving, router]);
 
-  const nextSession = sessionService.hydrateSessionFromBlueprint(routine, latestExercises);
+  const nextSession = sessionService.hydrateSessionFromBlueprint(routine, latestExercises, {
+    ...adaptiveOptions,
+    adaptiveHistory: adaptiveDraftHistory(adaptiveOptions.adaptiveHistory, routine.exercises, saved?.exercises ?? []),
+  });
   const current = () => routineDraftAt(location) ?? draft;
 
   const equipmentOf = (exercise: ExerciseBlueprint) =>
@@ -367,13 +390,15 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
           preferredUnit,
         )
       : undefined;
-  const padAccessory =
+  const padAccessory: NumberPadProps['accessory'] =
     padWeightUnit && editedExercise instanceof WeightedExerciseBlueprint && editedExercise.resistance === 'external'
       ? weightAccessoryFor(equipmentOf(editedExercise), padWeightUnit, {
           bar: barWeight[padWeightUnit],
           plates: availablePlates[padWeightUnit],
         })
-      : undefined;
+      : padWeightUnit && editedExercise instanceof WeightedExerciseBlueprint && editedExercise.resistance === 'assisted'
+        ? { kind: 'assistance' }
+        : undefined;
 
   // Structure ---------------------------------------------------------------------------------------------
 
@@ -463,12 +488,24 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
   // Save and leave ----------------------------------------------------------------------------------------
 
   const hasName = routine.name.trim() !== '';
-  const canSave = hasName && (isNew ? routine.exercises.length > 0 : changed);
+  const canSave =
+    (!volumeEdit || saved === draft.original) && hasName && (isNew ? routine.exercises.length > 0 : changed);
 
   const save = () => {
     commitTyping();
     const finished = current().routine;
-    const toSave = finished.with({ name: finished.name.trim() });
+    const toSave = finished.with({
+      name: finished.name.trim(),
+      exercises: finished.exercises.map((exercise) => {
+        if (!(exercise instanceof WeightedExerciseBlueprint) || !exercise.adaptiveProgression) return exercise;
+        const before = saved?.exercises.find(
+          (e) =>
+            e instanceof WeightedExerciseBlueprint &&
+            e.adaptiveProgression?.slotId === exercise.adaptiveProgression?.slotId,
+        );
+        return reconcileAdaptiveBlueprint(before instanceof WeightedExerciseBlueprint ? before : exercise, exercise);
+      }),
+    });
     dispatch(
       updateProgram({
         programId,
@@ -478,6 +515,7 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
           }),
       }),
     );
+    dispatch(fetchUpcomingSessions());
     markRoutineDraftSaved(location, toSave);
     setEditing(undefined);
     setLeaving(true);
@@ -501,6 +539,14 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
     const inSuperset = !!supersetLetterOf(routine.exercises, index);
     const next = nextSession.recordedExercises[index];
     const weighted = exercise instanceof WeightedExerciseBlueprint ? exercise : undefined;
+    const previous = weighted?.resistance === 'assisted' ? latestExercises[weighted.progressionKey()] : undefined;
+    const hasAssistanceHistory =
+      previous instanceof RecordedWeightedExercise &&
+      previous.blueprint.resistance === 'assisted' &&
+      !!previous.bestSet;
+    const knownAssistance =
+      next instanceof RecordedWeightedExercise &&
+      (next.adaptiveAssignment ? adaptivePreviewWeightKnown(next, hasAssistanceHistory) : hasAssistanceHistory);
     const actions = [
       {
         key: 'up',
@@ -543,6 +589,7 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
                 weighted,
                 next instanceof RecordedWeightedExercise ? next : undefined,
                 restTimersEnabled,
+                knownAssistance,
               )
             : cardioSummary(t, exercise as CardioExerciseBlueprint)
         }
@@ -561,19 +608,40 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
                 weight: unitLabel,
                 reps: t('routine_editor.set_table.reps.label'),
               }}
-              rows={setTableRows(weighted, index, key, next instanceof RecordedWeightedExercise ? next : undefined)}
+              rows={setTableRows(
+                weighted,
+                index,
+                key,
+                next instanceof RecordedWeightedExercise ? next : undefined,
+                knownAssistance,
+              )}
               addSetLabel={t('routine_editor.set_table.add_set.button')}
               onAddSet={() => {
                 closePad();
                 updateExerciseAt(index, withRoutineSetAdded);
               }}
-              note={weightNote(t, weighted, next instanceof RecordedWeightedExercise ? next : undefined)}
+              note={weightNote(
+                t,
+                weighted,
+                next instanceof RecordedWeightedExercise ? next : undefined,
+                knownAssistance,
+              )}
               editingRowRef={editingRowRef}
             />
             {restTimersEnabled ? (
               <RoutineRestRow rest={weighted.restBetweenSets} onPress={() => openRest(index)} />
             ) : null}
             <RoutineProgressionEditor
+              unit={preferredUnit}
+              onInputFocus={closePad}
+              suggestionRoutine={
+                routine.exercises.filter((e) => e.exerciseId === weighted.exerciseId).length === 1
+                  ? { id: routine.id, name: routine.name }
+                  : undefined
+              }
+              onAdaptiveChange={(adaptiveProgression) =>
+                updateExerciseAt(index, (e) => e.with({ adaptiveProgression }))
+              }
               exercise={weighted}
               fallbackStep={weightStepFor(equipmentOf(weighted), preferredUnit, weighted.weightIncrement)}
               formatStep={formatStep}
@@ -608,6 +676,7 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
     index: number,
     key: string,
     next: RecordedWeightedExercise | undefined,
+    knownAssistance: boolean,
   ): RoutineSetTableRow[] => {
     const rows = routineSetRowsOf(exercise);
     const labels = setLabels(rows.map((row) => row.kind));
@@ -626,7 +695,14 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
       const weightCell = (): RoutineSetTableRow['weight'] => {
         if (row.position.list === 'working' || exercise.resistance === 'none') {
           const carried = next?.potentialSets[row.position.index]?.weight;
-          const text = carried && !carried.value.isZero() ? localeFormatBigNumber(carried.value) : '-';
+          const text =
+            carried && exercise.resistance === 'assisted' && knownAssistance
+              ? carried.value.isZero()
+                ? t('exercise.short_bodyweight.label')
+                : `-${localeFormatBigNumber(carried.value)}`
+              : carried && !carried.value.isZero()
+                ? localeFormatBigNumber(carried.value)
+                : '-';
           return {
             text,
             muted: true,
@@ -646,9 +722,13 @@ export function RoutineEditor({ programId, sessionIndex, isNew }: RoutineEditorP
               : liveText || '-'
           : load?.type === 'percent'
             ? `${load.percent}%`
-            : load?.type === 'absolute'
-              ? localeFormatBigNumber(load.weight.value)
-              : '-';
+            : exercise.resistance === 'assisted'
+              ? load?.type === 'absolute' && !load.weight.value.isZero()
+                ? `-${localeFormatBigNumber(load.weight.value)}`
+                : t('exercise.short_bodyweight.label')
+              : load?.type === 'absolute'
+                ? localeFormatBigNumber(load.weight.value)
+                : '-';
         return {
           text,
           editing: editingWeight,
@@ -1017,6 +1097,7 @@ function weightedSummary(
   exercise: WeightedExerciseBlueprint,
   next: RecordedWeightedExercise | undefined,
   showRest: boolean,
+  knownAssistance: boolean,
 ): string {
   const warmups = exercise.warmupSets.length;
   const sets = `${exercise.plannedSets.length} × ${formatPlannedSets(exercise.plannedSets)}`;
@@ -1024,11 +1105,21 @@ function weightedSummary(
     (top, set) => (!top || set.weight.isGreaterThan(top) ? set.weight : top),
     undefined,
   );
+  const carried =
+    exercise.resistance === 'assisted'
+      ? next && knownAssistance && next.potentialSets[topSetIndex(next)]?.weight
+      : heaviest && !heaviest.value.isZero() && heaviest;
   const parts = [
     warmups
       ? `${t(warmups === 1 ? 'routine_editor.exercise.warmups_one.label' : 'routine_editor.exercise.warmups_many.label', { count: warmups })} + ${sets}`
       : sets,
-    ...(heaviest && !heaviest.value.isZero() ? [heaviest.shortLocaleFormat()] : []),
+    ...(carried
+      ? [
+          exercise.resistance === 'assisted'
+            ? formatWeightText(carried, 'assisted', t('exercise.short_bodyweight.label'))
+            : carried.shortLocaleFormat(),
+        ]
+      : []),
     ...(showRest
       ? [t('routine_editor.exercise.rest.label', { rest: formatTimeSpan(exercise.restBetweenSets.rest) })]
       : []),
@@ -1051,9 +1142,17 @@ function weightNote(
   t: TranslateFn,
   exercise: WeightedExerciseBlueprint,
   next: RecordedWeightedExercise | undefined,
+  knownAssistance: boolean,
 ): string | undefined {
   if (exercise.resistance === 'none') {
     return undefined;
+  }
+  if (exercise.resistance === 'assisted') {
+    return t(
+      knownAssistance
+        ? 'routine_editor.set_table.assistance_carried.note'
+        : 'routine_editor.set_table.assistance_first_time.note',
+    );
   }
   const carries = next?.potentialSets.some((set) => !set.weight.value.isZero());
   return carries ? t('routine_editor.set_table.carried.note') : t('routine_editor.set_table.first_time.note');

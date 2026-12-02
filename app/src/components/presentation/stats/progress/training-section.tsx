@@ -24,23 +24,19 @@ const EMPTY_BAR_HEIGHT = 3;
 const BAR_FULL_WORKOUTS = 4;
 /** Past this many bars they're drawn thinner and closer. */
 const DENSE_BARS = 20;
-/** Sets per muscle draws a bar to this many sets a week. */
-const MUSCLE_SCALE_SETS = 24;
-/** The band for a common growth range, in sets a week. */
-const BAND_FROM = 10;
-const BAND_TO = 20;
-
 interface TrainingSectionProps {
+  review?: React.ReactNode;
   view: TrainingView;
   /** The muscle's name as shown. */
   muscleLabel: (muscle: MuscleKey) => string;
 }
 
-export function TrainingSection({ view, muscleLabel }: TrainingSectionProps) {
+export function TrainingSection({ view, muscleLabel, review }: TrainingSectionProps) {
   const { t } = useTranslate();
   return (
     <View style={{ gap: spacing[4] }}>
       <WeeklyCard view={view} />
+      {review}
       <ProgressSection title={t('progress.tab.muscles.title')} subtitle={t('progress.tab.muscles.subtitle')}>
         <MusclesCard view={view} muscleLabel={muscleLabel} />
       </ProgressSection>
@@ -182,7 +178,8 @@ function BarCaption({ text }: { text: string }) {
 function MusclesCard({ view, muscleLabel }: TrainingSectionProps) {
   const { t } = useTranslate();
   const { tokens } = useAppTheme();
-  const percent = (sets: number) => `${(Math.min(sets, MUSCLE_SCALE_SETS) / MUSCLE_SCALE_SETS) * 100}%` as const;
+  const scale = Math.max(1, ...view.muscles.map((row) => toHalf(row.setsPerWeek)));
+  const percent = (sets: number) => `${(sets / scale) * 100}%` as const;
   return (
     <Card style={{ gap: 11 }}>
       {view.muscles.length ? (
@@ -208,20 +205,10 @@ function MusclesCard({ view, muscleLabel }: TrainingSectionProps) {
                     position: 'absolute',
                     top: 0,
                     bottom: 0,
-                    left: percent(BAND_FROM),
-                    width: percent(BAND_TO - BAND_FROM),
-                    backgroundColor: tokens.line2,
-                  }}
-                />
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    bottom: 0,
                     left: 0,
                     width: percent(shown),
                     borderRadius: 5,
-                    backgroundColor: shown < BAND_FROM ? tokens.accentLine2 : tokens.accent,
+                    backgroundColor: tokens.accent,
                   }}
                 />
               </View>
@@ -242,12 +229,6 @@ function MusclesCard({ view, muscleLabel }: TrainingSectionProps) {
           inset={false}
         />
       )}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingTop: spacing[0.5] }}>
-        <View style={{ width: 18, height: 8, borderRadius: 4, backgroundColor: tokens.line2 }} />
-        <SurfaceText font="text-xs" style={{ flexShrink: 1, color: tokens.muted }}>
-          {t('progress.tab.muscles.band.label')}
-        </SurfaceText>
-      </View>
       <SurfaceText font="text-xs" style={{ color: tokens.muted, lineHeight: 17 }}>
         {t('progress.tab.muscles.counting.body')}
       </SurfaceText>

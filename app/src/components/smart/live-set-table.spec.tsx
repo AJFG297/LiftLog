@@ -194,7 +194,18 @@ function renderTable(options: {
     };
     const entry = useLiveSetEntry(session, updateSession, [0]);
     const rowRef = useRef<View>(null);
-    return <LiveSetTable session={session} exerciseIndex={0} entry={entry} toStartNext editingRowRef={rowRef} />;
+    return (
+      <>
+        <LiveSetTable session={session} exerciseIndex={0} entry={entry} toStartNext editingRowRef={rowRef} />
+        {entry.pad.visible ? (
+          <>
+            <span data-testid="pad-accessory">{entry.pad.accessory?.kind}</span>
+            <button onClick={() => entry.pad.onAction({ type: 'step', direction: 'down' })}>Decrease load</button>
+            <button onClick={() => entry.pad.onAction({ type: 'step', direction: 'up' })}>Increase load</button>
+          </>
+        ) : null}
+      </>
+    );
   }
 
   const view = render(
@@ -299,4 +310,29 @@ describe('LiveSetTable previous set shortcut', () => {
     expect(getExercise().potentialSets[0]!.weight).toEqual(kg(87.5));
     expect(within(rows[0]!).getByRole('button', { name: 'Reps for Warm-up set: 10' })).toBeTruthy();
   });
+});
+
+it('shows signed assisted loads at rest and edits the positive counterweight', () => {
+  const ui = renderTable({
+    resistance: 'assisted',
+    todaySets: [unloggedSlot(kg(20), 8), unloggedSlot(kg(0), 8)],
+    previousSets: [loggedSlot(kg(22.5), 10), loggedSlot(kg(0), 8)],
+  });
+  const first = within(ui.getAllByTestId('set-row')[0]!);
+  const second = within(ui.getAllByTestId('set-row')[1]!);
+  expect(first.getByText('-20')).toBeTruthy();
+  expect(first.getByText('-22.5 × 10')).toBeTruthy();
+  expect(second.getByText('BW')).toBeTruthy();
+  expect(second.getByRole('button', { name: 'Copy previous BW and 8 reps to Set 2' })).toBeTruthy();
+  fireEvent.click(first.getByRole('button', { name: /BW -20 kg/ }));
+  expect(first.getByText('20')).toBeTruthy();
+  expect(ui.getByTestId('pad-accessory')).toHaveProperty('textContent', 'assistance');
+  fireEvent.click(ui.getByRole('button', { name: 'Decrease load' }));
+  expect(first.getByText('17.5')).toBeTruthy();
+  fireEvent.click(ui.getByRole('button', { name: 'Increase load' }));
+  fireEvent.click(ui.getByRole('button', { name: 'Increase load' }));
+  expect(first.getByText('22.5')).toBeTruthy();
+  fireEvent.click(first.getByRole('button', { name: 'Log Set 1' }));
+  expect(ui.getExercise().potentialSets[0]?.weight).toEqual(kg(22.5));
+  expect(first.getByText('-22.5')).toBeTruthy();
 });

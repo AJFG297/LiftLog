@@ -63,6 +63,19 @@ export const whatsNewEntries: WhatsNewEntry[] = [
     },
     condition: (state) => !state.settings.logRpe,
   },
+  {
+    id: 5,
+    icon: 'assignment',
+    titleKey: 'whats_new.adaptive.title',
+    bodyKey: 'whats_new.adaptive.body',
+    cta: { labelKey: 'whats_new.adaptive.cta', route: '/routines' },
+    condition: (state) =>
+      !Object.values(state.program.savedPrograms).some((plan) =>
+        plan.sessions.some((routine) =>
+          routine.exercises.some((e) => e.type === 'WeightedExerciseBlueprint' && e.adaptiveProgression),
+        ),
+      ),
+  },
 ];
 
 export const latestWhatsNewId = whatsNewEntries.reduce((max, entry) => Math.max(max, entry.id), 0);

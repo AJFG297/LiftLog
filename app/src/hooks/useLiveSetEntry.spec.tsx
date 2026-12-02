@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useLiveSetEntry } from './useLiveSetEntry';
 import { makeRecordedExercise, makeSession, makeWeightedBlueprint } from '@/models/session-models/__test__/helpers';
 import { RecordedWeightedExercise, Session } from '@/models/session-models';
+import { createAdaptiveProgression, openAdaptiveExercise } from '@/models/session-models/adaptive-progression';
 import { Weight } from '@/models/weight';
 import appReducer from '@/store/app';
 import { setScaleWarmupsWithWorkingWeight, settingsReducer } from '@/store/settings';
@@ -43,10 +44,6 @@ const first = { list: 'working', index: 0 } as const;
 const second = { list: 'working', index: 1 } as const;
 
 function openEntry(weight: number, sets: (number | undefined)[] = [undefined]) {
-  const store = configureStore({
-    reducer: { app: appReducer, settings: settingsReducer, storedSessions: storedSessionsReducer },
-    middleware: (getDefault) => getDefault({ serializableCheck: false, immutableCheck: false }),
-  });
   const blueprint = makeWeightedBlueprint({
     progression: [],
     plannedSets: sets.map(() => ({ reps: { min: 5, max: 5 }, kind: 'working' as const })),
@@ -55,6 +52,14 @@ function openEntry(weight: number, sets: (number | undefined)[] = [undefined]) {
     0,
     makeRecordedExercise(blueprint, sets, new Weight(weight, 'kilograms')),
   );
+  return openSession(initial);
+}
+
+function openSession(initial: Session) {
+  const store = configureStore({
+    reducer: { app: appReducer, settings: settingsReducer, storedSessions: storedSessionsReducer },
+    middleware: (getDefault) => getDefault({ serializableCheck: false, immutableCheck: false }),
+  });
   function wrapper({ children }: PropsWithChildren) {
     return <Provider store={store}>{children}</Provider>;
   }
@@ -66,6 +71,16 @@ function openEntry(weight: number, sets: (number | undefined)[] = [undefined]) {
     { wrapper },
   );
 }
+
+it('offers effort logging for a chosen reserve goal even when global RPE logging is off', () => {
+  const blueprint = makeWeightedBlueprint({
+    adaptiveProgression: createAdaptiveProgression(new Weight(60, 'kilograms'), new Weight(2.5, 'kilograms'), 0),
+  });
+  const issued = openAdaptiveExercise(blueprint, [], 'kilograms')!;
+  const { result } = openSession(makeSession([blueprint]).withExercise(0, issued));
+  act(() => result.current.entry.open(0, first, 'reps'));
+  expect(result.current.entry.pad.accessory?.kind).toBe('rpe');
+});
 
 describe('clearing a reopened assisted load', () => {
   it.each([-5, -20].flatMap((weight) => ['hide', 'next', 'log'].map((exit) => ({ weight, exit }))))(

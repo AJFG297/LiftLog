@@ -9,7 +9,7 @@ import type {
 import type { WeightJSON } from '@/models/storage/versions/libs/weight';
 
 export interface SessionJSON {
-  version: 11;
+  version: 12;
   id: string;
   blueprint: { name: string; notes: string };
   recordedExercises: RecordedExerciseJSON[];
@@ -43,7 +43,43 @@ export interface RecordedCardioExerciseJSON {
   notes?: string | undefined;
 }
 
+export interface AdaptiveAssignmentJSON {
+  slotId: string;
+  baselineId: string;
+  weight: WeightJSON;
+  reps: RepsTargetJSON;
+  plannedSetIds: string[];
+  /** Opening working slots, before the lifter could mark any as taken to failure. */
+  plannedWorkingSetIds?: string[] | undefined;
+  targetRir?: number | undefined;
+  sourceWorkoutId?: string | undefined;
+  reason:
+    | 'starting'
+    | 'establish'
+    | 'partial'
+    | 'differentLoad'
+    | 'buildReps'
+    | 'effortMissing'
+    | 'effortConflict'
+    | 'effortLow'
+    | 'increase'
+    | 'smallerIncrease'
+    | 'overrideHold'
+    | 'overrideIncrease'
+    | 'layoffHold'
+    | 'assistanceComplete'
+    | 'equipmentLimit'
+    | 'repeatedMiss';
+  layoffDays?: number | undefined;
+  logged: number;
+  atCeiling: number;
+  previousReps: number[];
+  /** Magnitude of the load change from the source prescription, used to compare past jump outcomes. */
+  appliedIncrement?: WeightJSON | undefined;
+}
+
 export interface RecordedWeightedExerciseJSON {
+  adaptiveAssignment?: AdaptiveAssignmentJSON | undefined;
   type: 'RecordedWeightedExercise';
   blueprint: WeightedExerciseBlueprintJSON;
   /** Working sets only; warm-ups live in `warmupSets`. */
@@ -54,6 +90,7 @@ export interface RecordedWeightedExerciseJSON {
 }
 
 export interface PotentialSetJSON {
+  plannedSetId?: string | undefined;
   /**
    * @asType integer
    * @minimum 0

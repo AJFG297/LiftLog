@@ -7,7 +7,7 @@
       "properties": {
         "version": {
           "type": "number",
-          "const": 11
+          "const": 12
         },
         "id": {
           "type": "string"
@@ -326,6 +326,9 @@
     "RecordedWeightedExerciseJSON": {
       "type": "object",
       "properties": {
+        "adaptiveAssignment": {
+          "$ref": "#/definitions/AdaptiveAssignmentJSON"
+        },
         "type": {
           "type": "string",
           "const": "RecordedWeightedExercise"
@@ -353,9 +356,112 @@
       },
       "required": ["type", "blueprint", "potentialSets", "warmupSets"]
     },
+    "AdaptiveAssignmentJSON": {
+      "type": "object",
+      "properties": {
+        "slotId": {
+          "type": "string"
+        },
+        "baselineId": {
+          "type": "string"
+        },
+        "weight": {
+          "$ref": "#/definitions/WeightJSON"
+        },
+        "reps": {
+          "$ref": "#/definitions/RepsTargetJSON"
+        },
+        "plannedSetIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "plannedWorkingSetIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Opening working slots, before the lifter could mark any as taken to failure."
+        },
+        "targetRir": {
+          "type": "number"
+        },
+        "sourceWorkoutId": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "starting",
+            "establish",
+            "partial",
+            "differentLoad",
+            "buildReps",
+            "effortMissing",
+            "effortConflict",
+            "effortLow",
+            "increase",
+            "smallerIncrease",
+            "overrideHold",
+            "overrideIncrease",
+            "layoffHold",
+            "assistanceComplete",
+            "equipmentLimit",
+            "repeatedMiss"
+          ]
+        },
+        "layoffDays": {
+          "type": "number"
+        },
+        "logged": {
+          "type": "number"
+        },
+        "atCeiling": {
+          "type": "number"
+        },
+        "previousReps": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "appliedIncrement": {
+          "$ref": "#/definitions/WeightJSON",
+          "description": "Magnitude of the load change from the source prescription, used to compare past jump outcomes."
+        }
+      },
+      "required": [
+        "slotId",
+        "baselineId",
+        "weight",
+        "reps",
+        "plannedSetIds",
+        "reason",
+        "logged",
+        "atCeiling",
+        "previousReps"
+      ]
+    },
+    "RepsTargetJSON": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        }
+      },
+      "required": ["min", "max"],
+      "description": "Always a band; `min === max` is a point target."
+    },
     "WeightedExerciseBlueprintJSON": {
       "type": "object",
       "properties": {
+        "adaptiveProgression": {
+          "$ref": "#/definitions/AdaptiveProgressionJSON"
+        },
         "type": {
           "type": "string",
           "const": "WeightedExerciseBlueprint"
@@ -420,6 +526,29 @@
         "warmupSets"
       ]
     },
+    "AdaptiveProgressionJSON": {
+      "type": "object",
+      "properties": {
+        "slotId": {
+          "type": "string"
+        },
+        "baselineId": {
+          "type": "string"
+        },
+        "startingWeight": {
+          "$ref": "#/definitions/WeightJSON"
+        },
+        "increment": {
+          "$ref": "#/definitions/WeightJSON"
+        },
+        "targetRir": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        }
+      },
+      "required": ["slotId", "baselineId", "increment"]
+    },
     "PlannedSetJSON": {
       "type": "object",
       "properties": {
@@ -432,19 +561,6 @@
       },
       "required": ["reps", "kind"],
       "description": "What the plan asks for on one set."
-    },
-    "RepsTargetJSON": {
-      "type": "object",
-      "properties": {
-        "min": {
-          "type": "integer"
-        },
-        "max": {
-          "type": "integer"
-        }
-      },
-      "required": ["min", "max"],
-      "description": "Always a band; `min === max` is a point target."
     },
     "PlannedSetKindJSON": {
       "type": "string",
@@ -554,14 +670,14 @@
     },
     "ResistanceJSON": {
       "type": "string",
-      "enum": ["none", "external", "bodyweight"]
+      "enum": ["none", "external", "bodyweight", "assisted"]
     },
     "PlannedWarmupSetJSON": {
       "type": "object",
       "properties": {
         "load": {
           "$ref": "#/definitions/WarmupLoadJSON",
-          "description": "Absent for an exercise with no resistance, where a warm-up is reps only. A bodyweight exercise only takes an absolute (added) weight."
+          "description": "Absent for an exercise with no resistance, where a warm-up is reps only. Bodyweight and assisted exercises take an absolute load."
         },
         "reps": {
           "type": "integer"
@@ -639,6 +755,9 @@
     "PotentialSetJSON": {
       "type": "object",
       "properties": {
+        "plannedSetId": {
+          "type": "string"
+        },
         "partialReps": {
           "type": "integer",
           "minimum": 0,

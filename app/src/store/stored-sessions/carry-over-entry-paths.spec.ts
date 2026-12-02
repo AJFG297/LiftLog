@@ -1,3 +1,4 @@
+import { DEFAULT_PLATES } from '@/models/plates';
 import { act, renderHook } from '@testing-library/react';
 import { useSessionExerciseDraft } from '@/components/smart/session-exercise-draft';
 import type { ExerciseEntry } from '@/store/stored-sessions/exercise-entry';
@@ -13,6 +14,7 @@ import {
   CardioExerciseBlueprint,
   CardioExerciseSetBlueprint,
   ExerciseBlueprint,
+  ProgramBlueprint,
   ProgressionRule,
   SessionBlueprint,
   WeightedExerciseBlueprint,
@@ -38,11 +40,14 @@ import {
   putStoredSession,
   selectLatestExercises,
   setActiveSessionId,
+  setBuiltInExercises,
   updateStoredSession,
 } from '@/store/stored-sessions';
-import { setIsHydrated as setSettingsIsHydrated } from '@/store/settings';
+import { stubDescriptor } from '@/models/exercise-resolver';
+import { setAvailablePlates, setIsHydrated as setSettingsIsHydrated } from '@/store/settings';
+import { setSavedPlans } from '@/store/program';
 import { SessionService } from '@/services/session-service';
-import { withAddedSet } from '@/models/session-models/set-entry';
+import { withAddedSet, withSetKind } from '@/models/session-models/set-entry';
 import { carriedFrom, todaysTarget } from '@/models/session-models/todays-target';
 import { repeatBlueprint } from '@/models/workout-detail';
 
@@ -773,7 +778,7 @@ describe('every entry path opens what the routine path opens', () => {
     const past = (await app.workoutRepository.get('sep-14'))!;
     const latest = selectLatestExercises(app.getState());
 
-    const again = serviceOf(app).repeatSession(past);
+    const again = await serviceOf(app).repeatSession(past);
     const routine = serviceOf(app).hydrateSessionFromBlueprint(repeatBlueprint(past), latest);
 
     expect(weightsOf(again)).toEqual([
@@ -1111,5 +1116,150 @@ describe('exercise entry owner boundaries', () => {
       { exercise_position: 2, position: 0, weight_value: '0', reps: null },
       { exercise_position: 3, position: 0, weight_value: '45', reps: null },
     ]);
+  });
+});
+
+describe('adaptive workouts through SQLite', () => {
+  it('carries planned drop and myo weights by kind and occurrence as working weights progress', async () => {
+    const app = await startApp([]);
+    const kg = (value: number) => new Weight(value, 'kilograms');
+    const at = OffsetDateTime.parse('2026-03-04T12:15:00Z');
+    const service = new SessionService(app.workoutRepository, app.getState, () => at.toInstant().toEpochMilli());
+    const drop = { kind: 'drop', reps: { min: 15, max: 15 } } as const;
+    const myo = { kind: 'myo', reps: { min: 5, max: 5 } } as const;
+    const manual = lunge.with({ plannedSets: [...lunge.plannedSets, drop, myo, drop] });
+    const plan = manual.with({
+      plannedSets: [...lunge.plannedSets, myo, drop, drop],
+      adaptiveProgression: {
+        slotId: 'lunge-slot',
+        baselineId: 'lunge-baseline',
+        startingWeight: kg(60),
+        increment: kg(5),
+      },
+    });
+    const routine = new SessionBlueprint('Lunge day', [plan], '', undefined, 'lunge-day');
+    app.store.dispatch(setSavedPlans({ training: new ProgramBlueprint('Training', [routine], at.toLocalDate()) }));
+    await app.settle();
+    const weighted = (session: Session) => session.recordedExercises[0] as RecordedWeightedExercise;
+    const finish = async (session: Session, loads: number[], time: OffsetDateTime) => {
+      const logged = loads.reduce(
+        (exercise, load, index) =>
+          exercise
+            .withWeight(index, kg(load), 'thisSet')
+            .withRepCount(index, exercise.repsTargetForSet(index).max, time),
+        weighted(session),
+      );
+      const finished = session.withExercise(0, logged);
+      app.store.dispatch(putStoredSession(finished));
+      await app.settle();
+      return finished;
+    };
+    const manualRoutine = new SessionBlueprint('Manual lunges', [manual], '');
+    await finish(service.hydrateSessionFromBlueprint(manualRoutine, {}), [55, 55, 55, 35, 40, 30], at.minusDays(2));
+
+    const start = () => service.hydrateSessionFromBlueprint(routine, selectLatestExercises(app.getState()));
+    const first = start();
+    expect(weightsOf(first)).toEqual([['60x10', '60x10', '60x10', '40x5', '35x15', '30x15']]);
+    const adaptive = await finish(first, [60, 60, 60, 42, 37, 32], at.minusDays(1));
+    await finish(service.hydrateSessionFromBlueprint(manualRoutine, {}), [70, 70, 70, 45, 50, 40], at);
+
+    for (const opened of [start(), await service.repeatSession(adaptive)]) {
+      expect(weighted(opened).adaptiveAssignment).toMatchObject({ baselineId: 'lunge-baseline', reason: 'increase' });
+      expect(weightsOf(opened)).toEqual([['65x10', '65x10', '65x10', '42x5', '37x15', '32x15']]);
+      expect(weighted(opened).potentialSets.every((slot) => !slot.set)).toBe(true);
+    }
+  });
+
+  it('uses the finished slot assignment on start and repeat and refreshes it after edits and deletion', async () => {
+    const app = await startApp([]);
+    const plan = lunge.with({
+      adaptiveProgression: {
+        slotId: 'lunge-slot',
+        baselineId: 'lunge-baseline',
+        startingWeight: new Weight(60, 'kilograms'),
+        increment: new Weight(5, 'kilograms'),
+      },
+    });
+    const routine = new SessionBlueprint('Lunge day', [plan], '');
+    const at = OffsetDateTime.now().minusDays(1);
+    const service = new SessionService(app.workoutRepository, app.getState, () =>
+      at.plusDays(1).toInstant().toEpochMilli(),
+    );
+    const start = () => service.hydrateSessionFromBlueprint(routine, selectLatestExercises(app.getState()));
+    const weighted = (session: Session) => session.recordedExercises[0] as RecordedWeightedExercise;
+    const workout = start();
+    const logged = [0, 1, 2].reduce((exercise, index) => exercise.withRepCount(index, 10, at), weighted(workout));
+    const finished = workout.withExercise(0, logged);
+    app.store.dispatch(putStoredSession(finished));
+    app.store.dispatch(setActiveSessionId(workout.id));
+    await app.settle();
+    expect(weighted(start()).adaptiveAssignment?.reason).toBe('starting');
+    const restored = await app.workoutRepository.active();
+    expect(weighted(restored!).adaptiveAssignment).toEqual(weighted(workout).adaptiveAssignment);
+    expect(weighted(restored!).getSet(2).plannedSetId).toBe(logged.adaptiveAssignment!.plannedSetIds[2]);
+    app.store.dispatch(setActiveSessionId(undefined));
+    await app.settle();
+    expect(weighted(start()).adaptiveAssignment).toMatchObject({
+      reason: 'increase',
+      weight: new Weight(65, 'kilograms'),
+    });
+    expect(weighted(await service.repeatSession(finished)).adaptiveAssignment).toEqual(
+      weighted(start()).adaptiveAssignment,
+    );
+    const marked = withSetKind({ exercise: logged, drafts: {} }, { list: 'working', index: 2 }, 'failure').exercise;
+    await app.workoutRepository.put(finished.withExercise(0, marked));
+    const afterFailure = weighted(await doAgain(app, finished.id));
+    expect(afterFailure.blueprint.plannedSets[2]?.kind).toBe('working');
+    expect(afterFailure.adaptiveAssignment).toMatchObject({
+      baselineId: 'lunge-baseline',
+      weight: new Weight(65, 'kilograms'),
+      sourceWorkoutId: finished.id,
+    });
+    const added = withAddedSet({ exercise: logged, drafts: {} }, 'kilograms').exercise;
+    const amended = finished.withExercise(0, added);
+    await app.workoutRepository.put(amended);
+    const repeat = weighted(await service.repeatSession(amended));
+    expect(repeat.adaptiveAssignment).toMatchObject({
+      reason: 'starting',
+      slotId: 'lunge-slot',
+      weight: new Weight(60, 'kilograms'),
+    });
+    expect(repeat.adaptiveAssignment!.plannedSetIds).toHaveLength(4);
+    expect(repeat.adaptiveAssignment!.baselineId).not.toBe('lunge-baseline');
+    expect(added.adaptiveAssignment).toEqual(logged.adaptiveAssignment);
+    app.store.dispatch(setBuiltInExercises({ Lunge: { ...stubDescriptor('Lunge'), equipment: 'barbell' } }));
+    const microplateRoutine = routine.with({
+      exercises: [
+        plan.with({ adaptiveProgression: { ...plan.adaptiveProgression!, increment: new Weight(1, 'kilograms') } }),
+      ],
+    });
+    const microplate = () =>
+      weighted(service.hydrateSessionFromBlueprint(microplateRoutine, selectLatestExercises(app.getState())))
+        .adaptiveAssignment;
+    expect(microplate()).toMatchObject({ reason: 'increase', weight: new Weight(61, 'kilograms') });
+    app.store.dispatch(setAvailablePlates({ ...DEFAULT_PLATES, confirmedUnits: ['kilograms'] }));
+    expect(microplate()?.reason).toBe('equipmentLimit');
+    app.store.dispatch(setAvailablePlates({ kilograms: [20, 10, 5, 2.5, 2], pounds: [] }));
+    expect(weighted(start()).adaptiveAssignment?.reason).toBe('increase');
+    app.store.dispatch(setAvailablePlates({ kilograms: [], pounds: [] }));
+    expect(weighted(start()).adaptiveAssignment?.reason).toBe('equipmentLimit');
+    app.store.dispatch(setAvailablePlates({ kilograms: [10], pounds: [10] }));
+    expect(weighted(start()).adaptiveAssignment).toMatchObject({
+      reason: 'equipmentLimit',
+      weight: new Weight(60, 'kilograms'),
+    });
+    app.store.dispatch(setAvailablePlates({ kilograms: [10, 2.5], pounds: [10] }));
+    expect(weighted(start()).adaptiveAssignment?.reason).toBe('increase');
+    app.store.dispatch(
+      updateStoredSession({ sessionId: workout.id, update: (s) => s.withExercise(0, logged.withRepCount(2, 8, at)) }),
+    );
+    await app.settle();
+    expect(weighted(start()).adaptiveAssignment).toMatchObject({
+      reason: 'buildReps',
+      weight: new Weight(60, 'kilograms'),
+    });
+    app.store.dispatch(deleteStoredSession(workout.id));
+    await app.settle();
+    expect(weighted(start()).adaptiveAssignment?.reason).toBe('starting');
   });
 });

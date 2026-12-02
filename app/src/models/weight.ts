@@ -3,6 +3,8 @@ import BigNumber from 'bignumber.js';
 import { match, P } from 'ts-pattern';
 import { fromBigNumberJSON, toBigNumberJSON, WeightJSON } from './storage/versions/latest';
 
+import type { Resistance } from './blueprint-models';
+
 // nil is special in that it basically tries to coalesce into whatever else is given
 export type WeightUnit = 'kilograms' | 'pounds' | 'nil';
 
@@ -68,6 +70,10 @@ export class Weight {
 
   isGreaterThan(max: Weight): boolean {
     return this.convertTo(max.unit).value.isGreaterThan(max.value);
+  }
+
+  isLessThan(min: Weight): boolean {
+    return this.convertTo(min.unit).value.isLessThan(min.value);
   }
 
   static max(...weights: Weight[]): Weight {
@@ -141,6 +147,22 @@ export function bodyweightLoadText(weight: Weight, bodyweightLabel: string, form
     return bodyweightLabel;
   }
   return `${bodyweightPrefix(bodyweightLabel, weight.value)}${formattedLoad}`;
+}
+
+export function resistanceLoadText(
+  weight: Weight,
+  resistance: Resistance | undefined,
+  bodyweightLabel: string,
+  formattedLoad: string,
+): string {
+  if (resistance === 'assisted') return assistedLoadText(weight, bodyweightLabel, formattedLoad);
+  if (resistance === 'bodyweight') return bodyweightLoadText(weight, bodyweightLabel, formattedLoad);
+  return formattedLoad;
+}
+
+/** Assistance is stored as a positive counterweight. */
+export function assistedLoadText(weight: Weight, bodyweightLabel: string, formattedLoad: string): string {
+  return weight.value.isZero() ? bodyweightLabel : `${bodyweightLabel} -${formattedLoad}`;
 }
 
 /** `BW +` before added load; a negative (assisted) load carries its own minus sign. */

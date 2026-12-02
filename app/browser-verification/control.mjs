@@ -188,7 +188,7 @@ try {
     const owned = command === 'test';
     const targets = selected ? [selected] : owned ? presets : [registry.default];
     const requested = process.argv[3] ?? 'all';
-    const scenarios = requested === 'all' ? ['all', 'reorder'] : [requested];
+    const scenarios = requested === 'all' ? ['all', 'reorder', 'adaptive'] : [requested];
     for (const scenario of scenarios) {
       const drive =
         scenario === 'reorder' ? (await import('./drive-reorder.mjs')).drive : (await import('./drive.mjs')).drive;
@@ -205,7 +205,7 @@ try {
     }
   } else if (command === 'help')
     console.log(
-      'control.mjs up | doctor | drive [workout|themes|sets|partials|reorder|all] [regular|large] | restart | down | test [workout|themes|sets|partials|reorder|all] [regular|large]',
+      'control.mjs up | doctor | drive [workout|themes|sets|partials|adaptive|reorder|all] [regular|large] | restart | down | test [workout|themes|sets|partials|adaptive|reorder|all] [regular|large]',
     );
   else throw new Error(`Unknown command: ${command}`);
 } catch (/** @type {unknown} */ error) {

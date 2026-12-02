@@ -18,7 +18,7 @@ import {
   setRowsOf,
   weightUnitOf,
 } from '@/models/session-models/set-entry';
-import { LoadUnit, Weight } from '@/models/weight';
+import { LoadUnit, shortFormatWeightUnit, Weight } from '@/models/weight';
 import { useAppSelector } from '@/store';
 import { selectPreferredWeightUnit } from '@/store/settings';
 import { selectExercises } from '@/store/stored-sessions';
@@ -60,6 +60,9 @@ export function LiveSetTable(props: LiveSetTableProps) {
   const performances = previousPerformance?.(exercise);
   // A changed set scheme carries nothing on, but last time's numbers are still worth seeing.
   const previous = performances?.previous ?? performances?.candidates[0];
+  const previousResistance = previous?.blueprint.resistance ?? resistance;
+  const changedAssistance =
+    resistance !== previousResistance && (resistance === 'assisted' || previousResistance === 'assisted');
   const next = props.toStartNext ? exercise.currentSet : undefined;
   const editing = entry.editing?.exerciseIndex === exerciseIndex ? entry.editing : undefined;
   const bodyweightLabel = t('exercise.short_bodyweight.label');
@@ -82,7 +85,7 @@ export function LiveSetTable(props: LiveSetTableProps) {
     const badge = setRowBadge(row);
     const set = setBadgeText(badge, t).accessibilityLabel;
     const rpe = row.position.list === 'working' ? row.slot.rpe : undefined;
-    const spokenWeight = formatWeightText(row.weight.value, resistance === 'bodyweight', bodyweightLabel);
+    const spokenWeight = formatWeightText(row.weight.value, resistance, bodyweightLabel);
     const repsLabel = t(
       row.reps.entered ? 'live_workout.set_table.reps_value.label' : 'live_workout.set_table.reps_target.label',
       {
@@ -91,9 +94,16 @@ export function LiveSetTable(props: LiveSetTableProps) {
       },
     );
     const previousSlot = previousSlotAt(previous, row.position);
-    const previousLabel = previousText(previousSlot, resistance, unit, bodyweightLabel);
+    const previousLabel = previousText(
+      previousSlot,
+      changedAssistance ? previousResistance : resistance,
+      unit,
+      bodyweightLabel,
+    );
     const rowUnit = row.slot.weight.unit === 'nil' ? unit : row.slot.weight.unit;
-    const previousValues = row.logged ? undefined : copyablePreviousValues(previousSlot, resistance, rowUnit);
+    const previousValues = row.logged
+      ? undefined
+      : copyablePreviousValues(previousSlot, changedAssistance ? 'none' : resistance, rowUnit);
     return {
       key: `${row.position.list}-${row.position.index}`,
       badge,
@@ -105,7 +115,7 @@ export function LiveSetTable(props: LiveSetTableProps) {
             accessibilityLabel: previousValues.weight
               ? t('live_workout.set_table.copy_previous_weight_and_reps.button', {
                   set,
-                  weight: formatWeightText(previousValues.weight, resistance === 'bodyweight', bodyweightLabel),
+                  weight: formatWeightText(previousValues.weight, resistance, bodyweightLabel),
                   reps: previousValues.reps,
                 })
               : t('live_workout.set_table.copy_previous_reps.button', { set, reps: previousValues.reps }),
@@ -118,7 +128,9 @@ export function LiveSetTable(props: LiveSetTableProps) {
           : cellFor(
               row,
               'weight',
-              loadText(row.weight.value, resistance, bodyweightLabel),
+              editing?.field === 'weight' && samePosition(editing.position, row.position) && resistance === 'assisted'
+                ? localeFormatBigNumber(row.weight.value.value)
+                : loadText(row.weight.value, resistance, bodyweightLabel),
               row.weight.entered,
               t(
                 row.weight.entered
@@ -172,7 +184,11 @@ export function LiveSetTable(props: LiveSetTableProps) {
   return (
     <View style={{ gap: spacing[3] }}>
       <SetTable
-        weightHeader={weightHeaderFor(t, unit, perDumbbell)}
+        weightHeader={
+          resistance === 'assisted'
+            ? t('live_workout.set_table.assistance.label', { unit: shortFormatWeightUnit(unit) })
+            : weightHeaderFor(t, unit, perDumbbell)
+        }
         showsWeight={resistance !== 'none'}
         rows={rows}
         onAddSet={() => entry.addSet(exerciseIndex)}
@@ -218,19 +234,19 @@ function previousText(slot: PotentialSet | undefined, resistance: Resistance, un
   const load =
     slot.weight.unit === unit || slot.weight.unit === 'nil'
       ? loadText(slot.weight, resistance, bodyweightLabel)
-      : formatWeightText(slot.weight, resistance === 'bodyweight', bodyweightLabel);
+      : formatWeightText(slot.weight, resistance, bodyweightLabel);
   return `${load} × ${reps}`;
 }
 
 /** A weight in the table, whose column already names the unit: `87.5`, or on bodyweight `BW`, `+10`. */
 function loadText(weight: Weight, resistance: Resistance, bodyweightLabel: string): string {
-  if (resistance !== 'bodyweight') {
+  if (resistance !== 'bodyweight' && resistance !== 'assisted') {
     return localeFormatBigNumber(weight.value);
   }
   if (weight.value.isZero()) {
     return bodyweightLabel;
   }
-  return `${weight.value.isGreaterThan(0) ? '+' : ''}${localeFormatBigNumber(weight.value)}`;
+  return `${resistance === 'assisted' ? '-' : weight.value.isGreaterThan(0) ? '+' : ''}${localeFormatBigNumber(weight.value)}`;
 }
 
 function samePosition(a: SetPosition, b: SetPosition): boolean {

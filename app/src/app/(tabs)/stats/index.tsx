@@ -5,6 +5,12 @@ import { ProgressEmpty } from '@/components/presentation/stats/progress/progress
 import { ProgressHeader } from '@/components/presentation/stats/progress/progress-header';
 import { ProgressTabBar } from '@/components/presentation/stats/progress/progress-tab-bar';
 import { StrengthSection } from '@/components/presentation/stats/progress/strength-section';
+import {
+  TrainingReviewCard,
+  TrainingReviewSection,
+} from '@/components/presentation/stats/progress/training-review-card';
+import { trainingReview } from '@/store/stats/training-review';
+import { muscleSharesOf } from '@/store/stats/progress-training';
 import { TrainingSection } from '@/components/presentation/stats/progress/training-section';
 import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { useFormatDate } from '@/hooks/useFormatDate';
@@ -68,6 +74,7 @@ export default function ProgressScreen() {
   const today = useToday();
   const firstDayOfWeek = useAppSelector((x) => x.settings.firstDayOfWeek);
   const showBodyweight = useAppSelector((x) => x.settings.showBodyweight);
+  const program = useAppSelector((x) => x.program.savedPrograms[x.program.activePlanId]);
   const lastTab = useAppSelector((x) => x.settings.progressTab);
   const pinnedLifts = useAppSelector((x) => x.settings.pinnedLifts);
   const builtInExercises = useAppSelector((x) => x.storedSessions.builtInExercises);
@@ -106,9 +113,37 @@ export default function ProgressScreen() {
       case 'training': {
         // Saved exercises override the built-in ones, hidden or not: a hidden exercise was still trained.
         const exercises = { ...builtInExercises, ...savedExercises };
+        const view = trainingView(buildWeeklyTable(history, exercises, period));
+        const review = trainingReview(program, history.workouts, period.start);
         return (
           <TrainingSection
-            view={trainingView(buildWeeklyTable(history, exercises, period))}
+            review={
+              review.enabled && (
+                <TrainingReviewSection
+                  missCount={review.lifts.filter((lift) => lift.kind === 'miss').length}
+                  liftCount={review.lifts.length}
+                >
+                  {review.lifts.map((lift) => {
+                    const shares = muscleSharesOf(exercises[lift.exercise.exerciseId]);
+                    return (
+                      <TrainingReviewCard
+                        key={[
+                          lift.edit.slotId,
+                          lift.edit.baselineId,
+                          lift.afterDate,
+                          lift.before.join('/'),
+                          lift.after.join('/'),
+                        ].join('|')}
+                        lift={lift}
+                        muscle={view.muscles.find((m) => shares.get(m.muscle) === 1)}
+                        muscleLabel={(m) => muscleLabelOf(t, m)}
+                      />
+                    );
+                  })}
+                </TrainingReviewSection>
+              )
+            }
+            view={view}
             muscleLabel={(muscle) => muscleLabelOf(t, muscle)}
           />
         );

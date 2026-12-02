@@ -62,7 +62,8 @@ export function measuresOf(exercise: ExerciseHistory): ExerciseMeasures {
 function hasLoadOnTheBar(exercise: ExerciseHistory): boolean {
   return (
     exercise.blueprint.resistance === 'external' ||
-    exercise.points.some((point) => point.sets.some((set) => !set.weight.value.isZero()))
+    (exercise.blueprint.resistance === 'bodyweight' &&
+      exercise.points.some((point) => point.sets.some((set) => !set.weight.value.isZero())))
   );
 }
 

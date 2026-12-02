@@ -4,9 +4,17 @@ import { SessionBlueprint, WeightedExerciseBlueprint } from '@/models/blueprint-
 import { PotentialSet, RecordedSet, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { makeWeightedBlueprint } from '@/models/session-models/__test__/helpers';
 import { Rpe } from '@/models/session-models/rpe';
+import { openAdaptiveExercise } from '@/models/session-models/adaptive-progression';
+import { sessionWithExerciseEdited } from '@/models/session-models/carry-over';
 import { withSetKind } from '@/models/session-models/set-entry';
 import { Weight } from '@/models/weight';
-import { DetailSetRow, routineFromSession, sessionSetRows, uniqueRoutineName } from '@/models/workout-detail';
+import {
+  DetailSetRow,
+  repeatBlueprint,
+  routineFromSession,
+  sessionSetRows,
+  uniqueRoutineName,
+} from '@/models/workout-detail';
 import { RecordLedger, sessionRecords } from '@/store/stats/personal-records';
 import { SessionService } from '@/services/session-service';
 
@@ -148,13 +156,57 @@ describe('routineFromSession', () => {
   });
 });
 
+it('compares edited targets to the opening assignment when repeating an older saved workout', () => {
+  const planned = bench.with({
+    adaptiveProgression: { slotId: 'bench', baselineId: 'original', startingWeight: kg(60), increment: kg(5) },
+  });
+  const json = openAdaptiveExercise(planned, [], 'kilograms')!.toJSON();
+  delete json.adaptiveAssignment!.plannedWorkingSetIds;
+  const session = workout('legacy', 23, [RecordedWeightedExercise.fromJSON(json)]);
+  const repeated = (s: Session) => repeatBlueprint(s).exercises[0] as WeightedExerciseBlueprint;
+  expect(repeated(session).adaptiveProgression).toEqual(planned.adaptiveProgression);
+  for (const edit of [planned.withSets(2), planned.with({ repsConfig: { type: 'fixed', reps: 6 } })]) {
+    const changed = sessionWithExerciseEdited(session, 0, edit, { latest: {}, unit: 'kilograms' });
+    const again = repeated(changed);
+    expect(again.plannedSets).toEqual(edit.plannedSets);
+    expect(again.adaptiveProgression!.baselineId).not.toBe('original');
+    expect(again.adaptiveProgression!.slotId).toBe('bench');
+  }
+});
+
+it.each(['drop', 'myo'] as const)(
+  'repeats a planned %s set and resets the baseline only for counted set edits',
+  (kind) => {
+    const extra = { kind, reps: { min: 15, max: 15 } };
+    const planned = bench.with({
+      plannedSets: [...bench.plannedSets, extra],
+      adaptiveProgression: { slotId: 'bench', baselineId: 'original', startingWeight: kg(60), increment: kg(5) },
+    });
+    const session = workout('adaptive-extra', 23, [openAdaptiveExercise(planned, [], 'kilograms')!]);
+    const repeated = (s: Session) => repeatBlueprint(s).exercises[0];
+    expect(repeated(session)).toMatchObject({
+      plannedSets: planned.plannedSets,
+      adaptiveProgression: planned.adaptiveProgression,
+    });
+    for (const countedSets of [bench.plannedSets.slice(0, 2), bench.withSets(4).plannedSets]) {
+      const edit = planned.with({ plannedSets: [...countedSets, extra] });
+      const changed = sessionWithExerciseEdited(session, 0, edit, { latest: {}, unit: 'kilograms' });
+      const again = repeated(changed);
+      if (!(again instanceof WeightedExerciseBlueprint)) throw new Error('Expected bench');
+      expect(again.plannedSets).toEqual(edit.plannedSets);
+      expect(again.adaptiveProgression?.slotId).toBe('bench');
+      expect(again.adaptiveProgression?.baselineId).not.toBe('original');
+    }
+  },
+);
+
 describe('SessionService.repeatSession', () => {
-  it('starts the workout as it ended up that day afresh, with nothing logged', () => {
+  it('starts the workout as it ended up that day afresh, with nothing logged', async () => {
     const service = new SessionService(
       {} as never,
       () => ({ settings: { useImperialUnits: false }, storedSessions: { latestExercises: {} } }) as never,
     );
-    const again = service.repeatSession(today.with({ bodyweight: kg(80) }));
+    const again = await service.repeatSession(today.with({ bodyweight: kg(80) }));
 
     expect(again.id).not.toBe(today.id);
     expect(again.reflection).toBeUndefined();

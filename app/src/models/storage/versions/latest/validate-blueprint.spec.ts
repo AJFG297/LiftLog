@@ -9,7 +9,7 @@ const validBlueprint: ProgramBlueprintJSON = {
   lastEdited: '2024-01-01' as LocalDateJSON,
   sessions: [
     {
-      version: 11,
+      version: 12,
       name: 'Day 1',
       notes: '',
       exercises: [

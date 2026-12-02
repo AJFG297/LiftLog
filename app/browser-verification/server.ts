@@ -1,3 +1,4 @@
+import { createFixture } from './fixture';
 import { createReorderFixture } from './fixture';
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createServer as createViteServer } from 'vite';
@@ -38,14 +39,29 @@ export async function startVerificationServer() {
       return;
     }
     if (request.url === '/api/identity' && request.method === 'GET') response.end(JSON.stringify(identity));
-    else if (request.url === '/api/fixture/reorder' && request.method === 'POST') {
+    else if (request.url === '/api/fixture/adaptive' && request.method === 'POST') {
+      const fixture = createFixture();
+      await database.save(fixture.with({ blueprint: fixture.blueprint.with({ id: 'adaptive-routine' }) }));
+      response.end(JSON.stringify({ ready: true }));
+    } else if (request.url === '/api/adaptive/start' && request.method === 'POST') {
+      const session = parseSession(await readJson(request));
+      if (session.id !== 'browser-workout' || session.blueprint.id !== 'adaptive-routine')
+        throw new Error('Unexpected adaptive fixture');
+      await database.startAdaptive(session);
+      response.end(JSON.stringify({ ready: true }));
+    } else if (request.url === '/api/adaptive/finish' && request.method === 'POST') {
+      response.end(JSON.stringify(await database.finishAdaptive()));
+    } else if (request.url === '/api/adaptive/next' && request.method === 'POST') {
+      await database.beginNextAdaptive();
+      response.end(JSON.stringify({ ready: true }));
+    } else if (request.url === '/api/fixture/reorder' && request.method === 'POST') {
       await database.save(createReorderFixture());
       response.end(JSON.stringify({ ready: true }));
     } else if (request.url === '/api/workout' && request.method === 'GET')
       response.end(JSON.stringify((await database.load()).toJSON()));
     else if (request.url === '/api/workout' && request.method === 'PUT') {
       const session = parseSession(await readJson(request));
-      if (session.id !== 'browser-workout') throw new Error('Unexpected fixture workout id');
+      if (session.id !== (await database.load()).id) throw new Error('Unexpected fixture workout id');
       await database.save(session);
       response.end(JSON.stringify({ saved: true }));
     } else if (request.url === '/api/evidence' && request.method === 'GET')

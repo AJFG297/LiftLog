@@ -1,5 +1,6 @@
 import { ColorChoice, font, FontChoice, fontFamily, numberStyle, useAppTheme } from '@/hooks/useAppTheme';
-import { bodyweightLoadText, bodyweightPrefix, shortFormatWeightUnit, Weight } from '@/models/weight';
+import type { Resistance } from '@/models/blueprint-models';
+import { resistanceLoadText, bodyweightPrefix, shortFormatWeightUnit, Weight } from '@/models/weight';
 import { localeFormatBigNumber } from '@/utils/locale-bignumber';
 import { useTranslate } from '@tolgee/react';
 import { Text, TextStyle } from 'react-native';
@@ -9,6 +10,7 @@ interface WeightFormatProps {
 
   /** When set, the weight is the added/assisted load on top of bodyweight, shown as `BW`, `BW +10 kg`, `BW −20 kg`. */
   usesBodyweight?: boolean;
+  resistance?: Resistance;
   fontSize?: FontChoice;
   color?: ColorChoice;
   fontWeight?: TextStyle['fontWeight'];
@@ -29,14 +31,16 @@ export default function WeightFormat(props: WeightFormatProps) {
   } as const;
 
   const label = t('exercise.short_bodyweight.label');
-  if (props.usesBodyweight && (!value || value.isZero())) {
+  const resistance = props.resistance ?? (props.usesBodyweight ? 'bodyweight' : undefined);
+  const relative = resistance === 'bodyweight' || resistance === 'assisted';
+  if (relative && (!value || value.isZero())) {
     return <Text style={style}>{label}</Text>;
   }
 
   // Only the digits go in the number family; the bodyweight prefix and the unit stay in Geist.
   return (
     <Text style={style}>
-      {props.usesBodyweight && value ? bodyweightPrefix(label, value) : null}
+      {relative && value ? (resistance === 'assisted' ? `${label} -` : bodyweightPrefix(label, value)) : null}
       <Text style={numberStyle}>{localeFormatBigNumber(value) || '-'}</Text>{' '}
       <Text style={{ fontSize: 12 }}>{shortFormatWeightUnit(props.weight?.unit)}</Text>
     </Text>
@@ -48,9 +52,18 @@ export default function WeightFormat(props: WeightFormatProps) {
  * `60 kg`, or on bodyweight `BW`, `BW +10 kg`, `BW -20 kg`.
  */
 export function formatWeightText(weight: Weight): string;
-export function formatWeightText(weight: Weight, usesBodyweight: boolean, bodyweightLabel: string): string;
-export function formatWeightText(weight: Weight, usesBodyweight = false, bodyweightLabel = ''): string {
+export function formatWeightText(
+  weight: Weight,
+  resistance: Resistance | boolean | undefined,
+  bodyweightLabel: string,
+): string;
+export function formatWeightText(weight: Weight, resistance?: Resistance | boolean, bodyweightLabel = ''): string {
   // Spaced like WeightFormat, which this sits beside on a set tile.
   const text = `${localeFormatBigNumber(weight.value)} ${shortFormatWeightUnit(weight.unit)}`;
-  return usesBodyweight ? bodyweightLoadText(weight, bodyweightLabel, text) : text;
+  return resistanceLoadText(
+    weight,
+    resistance === true ? 'bodyweight' : resistance || undefined,
+    bodyweightLabel,
+    text,
+  );
 }

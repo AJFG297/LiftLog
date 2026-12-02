@@ -58,7 +58,7 @@
       "properties": {
         "version": {
           "type": "number",
-          "const": 11
+          "const": 12
         },
         "name": {
           "type": "string"
@@ -108,6 +108,9 @@
     "WeightedExerciseBlueprint": {
       "type": "object",
       "properties": {
+        "adaptiveProgression": {
+          "$ref": "#/definitions/AdaptiveProgression"
+        },
         "type": {
           "type": "string",
           "const": "WeightedExerciseBlueprint"
@@ -171,6 +174,63 @@
         "resistance",
         "warmupSets"
       ]
+    },
+    "AdaptiveProgression": {
+      "type": "object",
+      "properties": {
+        "slotId": {
+          "type": "string"
+        },
+        "baselineId": {
+          "type": "string"
+        },
+        "startingWeight": {
+          "$ref": "#/definitions/Weight"
+        },
+        "increment": {
+          "$ref": "#/definitions/Weight"
+        },
+        "targetRir": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        }
+      },
+      "required": [
+        "slotId",
+        "baselineId",
+        "increment"
+      ]
+    },
+    "Weight": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "$ref": "#/definitions/WeightUnit"
+        },
+        "value": {
+          "$ref": "#/definitions/BigNumber"
+        }
+      },
+      "required": [
+        "unit",
+        "value"
+      ]
+    },
+    "WeightUnit": {
+      "type": "string",
+      "enum": [
+        "kilograms",
+        "pounds",
+        "nil"
+      ]
+    },
+    "BigNumber": {
+      "type": "string",
+      "examples": [
+        "1.23"
+      ],
+      "format": "decimal"
     },
     "PlannedSet": {
       "type": "object",
@@ -282,13 +342,6 @@
       ],
       "description": "Which number a rule moves."
     },
-    "BigNumber": {
-      "type": "string",
-      "examples": [
-        "1.23"
-      ],
-      "format": "decimal"
-    },
     "SetScope": {
       "type": "object",
       "discriminator": {
@@ -352,7 +405,8 @@
       "enum": [
         "none",
         "external",
-        "bodyweight"
+        "bodyweight",
+        "assisted"
       ]
     },
     "PlannedWarmupSet": {
@@ -360,7 +414,7 @@
       "properties": {
         "load": {
           "$ref": "#/definitions/WarmupLoad",
-          "description": "Absent for an exercise with no resistance, where a warm-up is reps only. A bodyweight exercise only takes an absolute (added) weight."
+          "description": "Absent for an exercise with no resistance, where a warm-up is reps only. Bodyweight and assisted exercises take an absolute load."
         },
         "reps": {
           "type": "integer"
@@ -422,29 +476,6 @@
         "weight"
       ],
       "description": "A fixed weight, such as an empty bar. The one place a blueprint carries a unit: it is a real load, not a plate increment, so it is converted into whatever unit the session is in."
-    },
-    "Weight": {
-      "type": "object",
-      "properties": {
-        "unit": {
-          "$ref": "#/definitions/WeightUnit"
-        },
-        "value": {
-          "$ref": "#/definitions/BigNumber"
-        }
-      },
-      "required": [
-        "unit",
-        "value"
-      ]
-    },
-    "WeightUnit": {
-      "type": "string",
-      "enum": [
-        "kilograms",
-        "pounds",
-        "nil"
-      ]
     },
     "CardioExerciseBlueprint": {
       "type": "object",

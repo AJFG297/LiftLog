@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
-import { openDatabaseAsync } from 'expo-sqlite';
+import { deserializeDatabaseAsync, openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { LocalDate, OffsetDateTime, ZoneOffset } from '@js-joda/core';
 import { DatabaseMigrationService } from '@/services/database-migration-service';
 import { SessionService } from '@/services/session-service';
@@ -71,9 +71,13 @@ function history(): Session[] {
   });
 }
 
+let emptyDatabase: Uint8Array;
+const openDatabases: SQLiteDatabase[] = [];
+
 async function startApp(sessions: Session[]) {
-  const db = drizzle(await openDatabaseAsync(':memory:'));
-  await new DatabaseMigrationService(db, logger as never, { importOldData: async () => {} }).migrate();
+  const connection = await deserializeDatabaseAsync(emptyDatabase);
+  openDatabases.push(connection);
+  const db = drizzle(connection);
   const workoutRepository = new WorkoutRepository(db);
   await workoutRepository.putMany(sessions);
   const harness = createEffectStore({
@@ -100,13 +104,26 @@ async function openForEditing(app: Awaited<ReturnType<typeof startApp>>, session
 }
 
 describe('history read from SQL', () => {
+  // Every generated sequence needs independent tables, but they all start from the same migrated schema.
+  beforeAll(async () => {
+    const connection = await openDatabaseAsync(':memory:');
+    try {
+      await new DatabaseMigrationService(drizzle(connection), logger as never, {
+        importOldData: async () => {},
+      }).migrate();
+      emptyDatabase = await connection.serializeAsync();
+    } finally {
+      await connection.closeAsync();
+    }
+  });
   beforeEach(() => {
     // Only the clock: `fetchOverallStats` waits on a real timer.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-06-03T12:00:00Z'));
   });
-  afterEach(() => {
+  afterEach(async () => {
     vi.useRealTimers();
+    await Promise.all(openDatabases.splice(0).map((connection) => connection.closeAsync()));
   });
 
   it("editing a past workout's sets updates the month list, the calendar, the PR badges and the stats", async () => {
@@ -540,7 +557,9 @@ describe('history read from SQL', () => {
       );
     }
 
-    it('stays equal to the tables after any mix of writes', async () => {
+    // Each property boots 40 isolated stores and databases and waits for every generated write to settle.
+    const sqlPropertyOptions = { timeout: 20_000 };
+    it('stays equal to the tables after any mix of writes', sqlPropertyOptions, async () => {
       await cacheMatchesTablesAfter(
         fc.record({
           kind: fc.constantFrom('put', 'update', 'import', 'delete'),
@@ -553,7 +572,7 @@ describe('history read from SQL', () => {
       );
     });
 
-    it('stays equal to the tables when workouts log a lineage at the same instant', async () => {
+    it('stays equal to the tables when workouts log a lineage at the same instant', sqlPropertyOptions, async () => {
       // Two workouts, one movement, one instant: every logged write ties with the other workout's, and the
       // tables, not the order of writes, break the tie. No bulk write, which would re-read everything.
       await cacheMatchesTablesAfter(

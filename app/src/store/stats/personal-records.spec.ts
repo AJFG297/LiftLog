@@ -318,3 +318,17 @@ describe('RecordLedger', () => {
     ]);
   });
 });
+
+it('awards only an estimated 1RM record for decreasing assistance at the same bodyweight and reps', () => {
+  const assisted = makeWeightedBlueprint({ name: 'Assisted Dip', resistance: 'assisted' });
+  const attempt = (id: string, date: number, assistance: number, bodyweight?: Weight) =>
+    session(id, day(date), [makeRecordedExercise(assisted, [6], kg(assistance))]).with({ bodyweight });
+  const ledger = new RecordLedger();
+  expect(ledger.add(attempt('unknown', 1, 25))).toEqual([]);
+  expect(ledger.add(attempt('first', 2, 20, kg(80)))).toEqual([]);
+  expect(ledger.add(attempt('easier', 3, 25, kg(80)))).toEqual([]);
+  expect(ledger.add(attempt('harder', 4, 15, kg(80)))).toMatchObject([
+    { kind: 'estimatedOneRepMax', oneRepMax: kg(78), previous: kg(72), weight: kg(15), reps: 6 },
+  ]);
+  expect(ledger.bests.get(assisted.movementKey())?.heaviest).toBeUndefined();
+});

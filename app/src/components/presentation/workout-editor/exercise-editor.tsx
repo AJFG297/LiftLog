@@ -231,7 +231,7 @@ function WeightedSections(
           <EditorRow
             testID="exercise-editor-warmups"
             title={t('exercise_editor.warmups.title')}
-            subtitle={warmupsSummaryOf(t, exercise.warmupSets)}
+            subtitle={warmupsSummaryOf(t, exercise.warmupSets, exercise.resistance)}
             onPress={() => {
               // The warm-up sheet brings its own pad; leave no targets cell selected behind it.
               closePad();

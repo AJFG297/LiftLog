@@ -60,8 +60,8 @@ describe('warm-up tile hint', () => {
     expect(hint).toEqual({ reps: 8, weight: undefined });
   });
 
-  it('shows added weight on bodyweight, but not plain bodyweight', () => {
-    const bodyweight = makeWeightedBlueprint({ resistance: 'bodyweight', warmupSets: [absolute(0), absolute(10)] });
+  it.each(['bodyweight', 'assisted'] as const)('shows a nonzero load but omits a zero load on %s', (resistance) => {
+    const bodyweight = makeWeightedBlueprint({ resistance, warmupSets: [absolute(0), absolute(10)] });
     const today = RecordedWeightedExercise.empty(bodyweight, 'kilograms');
     const last = logged(RecordedWeightedExercise.empty(bodyweight, 'kilograms'));
     expect(hintFor(today, 0, last)?.weight).toBeUndefined();

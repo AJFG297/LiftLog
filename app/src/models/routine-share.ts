@@ -171,7 +171,7 @@ function expandSession(value: unknown): unknown {
     return value;
   }
   const { id: _id, ...session } = value;
-  return { notes: '', ...session, version: 11, exercises: mapArray(session.exercises, expandExercise) };
+  return { notes: '', ...session, version: 12, exercises: mapArray(session.exercises, expandExercise) };
 }
 
 class ShareTooLarge extends Error {}

@@ -14,6 +14,7 @@ import {
 } from '@/components/presentation/foundation/number-pad';
 import { SegmentedControl } from '@/components/presentation/foundation/segmented-control';
 import { SurfaceText } from '@/components/presentation/foundation/surface-text';
+import { formatWeightText } from '@/components/presentation/foundation/weight-format';
 import { MIN_TOUCH_TARGET } from '@/components/presentation/foundation/touch-target';
 import {
   isEmptyBar,
@@ -80,6 +81,7 @@ export function WarmupsEditor(props: WarmupsEditorProps) {
   const { t } = useTranslate();
   const { tokens } = useAppTheme();
   const { exercise, update } = props;
+  const assisted = exercise.resistance === 'assisted';
   const warmups = exercise.warmupSets;
   const loadTypes = warmupLoadTypesFor(exercise.resistance);
   const [editing, setEditing] = useState<PadEditing>();
@@ -322,7 +324,8 @@ export function WarmupsEditor(props: WarmupsEditorProps) {
                     liveReps={liveValue(index, 'reps')}
                     editingField={editing?.index === index ? editing.field : undefined}
                     cleared={buffer.typed === ''}
-                    emptyBar={isEmptyBar(warmup, props.bar)}
+                    assisted={assisted}
+                    emptyBar={!assisted && isEmptyBar(warmup, props.bar)}
                     resolved={resolvedFor(warmup)}
                     unit={loadUnitOf(warmup)}
                     onLoad={() => openField(index, 'load')}
@@ -394,7 +397,7 @@ export function WarmupsEditor(props: WarmupsEditorProps) {
         buffer={buffer}
         onAction={typeInPad}
         unit={padUnit}
-        accessory={undefined}
+        accessory={padUnit && assisted ? { kind: 'assistance' } : undefined}
         primary="next"
         onPrimary={nextField}
         onHide={closePad}
@@ -412,6 +415,7 @@ function WarmupRow(props: {
   liveReps: BigNumber | undefined;
   editingField: PadField | undefined;
   cleared: boolean;
+  assisted: boolean;
   emptyBar: boolean;
   resolved: Weight | undefined;
   unit: LoadUnit;
@@ -432,8 +436,15 @@ function WarmupRow(props: {
     if (load?.type === 'percent') {
       return `${value ? value.toFixed() : load.percent}%`;
     }
+    if (props.assisted && props.editingField !== 'load') {
+      return formatWeightText(
+        load?.type === 'absolute' ? load.weight : Weight.NIL,
+        'assisted',
+        t('exercise.short_bodyweight.label'),
+      );
+    }
     const weight = value ?? (load?.type === 'absolute' ? load.weight.value : undefined);
-    return weight && weight.isGreaterThan(0)
+    return weight && (props.assisted || weight.isGreaterThan(0))
       ? `${localeFormatBigNumber(weight)} ${shortFormatWeightUnit(load?.type === 'absolute' ? load.weight.unit : props.unit)}`
       : '–';
   })();

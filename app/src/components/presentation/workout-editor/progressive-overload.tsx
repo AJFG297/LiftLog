@@ -120,6 +120,7 @@ export function ProgressionRulesEditor(props: Props) {
           <RuleEditor
             rule={rule}
             canMoveLoad={canMoveLoad}
+            assisted={props.exercise.resistance === 'assisted'}
             hasLaterRule={index < rules.length - 1}
             defaultCeiling={defaultCeiling}
             onChange={(next) => replaceRule(index, next)}
@@ -147,6 +148,7 @@ export function ProgressionRulesEditor(props: Props) {
 function RuleEditor(props: {
   rule: ProgressionRule;
   canMoveLoad: boolean;
+  assisted: boolean;
   hasLaterRule: boolean;
   defaultCeiling: BigNumber;
   onChange: (rule: ProgressionRule) => void;
@@ -156,7 +158,10 @@ function RuleEditor(props: {
   const { rule } = props;
 
   const axisOptions: SelectPickerOption<ProgressionAxis>[] = [
-    { value: 'load', label: t('exercise.progression.axis.load.label') },
+    {
+      value: 'load',
+      label: t(props.assisted ? 'progression_sheet.assisted.weight.label' : 'exercise.progression.axis.load.label'),
+    },
     { value: 'reps', label: t('exercise.progression.axis.reps.label') },
   ];
 
@@ -175,7 +180,7 @@ function RuleEditor(props: {
        * any load rule behind it inert, and hiding the axis would leave a rule on screen doing nothing
        * with no way to say what it should do instead.
        */}
-      <Row label={t('exercise.progression.axis.label')}>
+      <Row label={t(props.assisted ? 'exercise.progression.assisted.axis.label' : 'exercise.progression.axis.label')}>
         <SelectPicker
           value={rule.axis}
           options={axisOptions}
@@ -194,7 +199,11 @@ function RuleEditor(props: {
         label={
           rule.axis === 'reps'
             ? t('exercise.progression.step.reps.label')
-            : t('exercise.progressive_overload.increase_all_evenly.amount.label')
+            : t(
+                props.assisted
+                  ? 'exercise.progression.assisted.step.label'
+                  : 'exercise.progressive_overload.increase_all_evenly.amount.label',
+              )
         }
       >
         {rule.axis === 'reps' ? (
@@ -321,7 +330,7 @@ function ProgressionExample(props: { exercise: WeightedExerciseBlueprint }) {
   const [exampleOpen, setExampleOpen] = useState(false);
   const unit = usePreferredWeightUnit();
   const resistance = props.exercise.resistance;
-  const start = new Weight(resistance === 'none' ? 0 : 10, unit);
+  const start = new Weight(resistance === 'none' ? 0 : resistance === 'assisted' ? 20 : 10, unit);
   const exampleExercise = hitTargets(
     RecordedWeightedExercise.empty(props.exercise, unit).withAllSets((s) => s.with({ weight: start })),
   );

@@ -185,6 +185,22 @@ describe('formatExerciseSummary', () => {
 });
 
 describe('formatExerciseSummary for bodyweight exercises', () => {
+  it('displays stored counterweight as a deduction for logged and planned sets', () => {
+    const exercise = new RecordedWeightedExercise(
+      makeWeightedBlueprint({ resistance: 'assisted' }),
+      [20, 0].map((weight) =>
+        PotentialSet.of({
+          weight: new Weight(weight, 'kilograms'),
+          target: { min: 8, max: 8 },
+          set: RecordedSet.of({ repsCompleted: 8, completionDateTime: tick() }),
+        }),
+      ),
+      undefined,
+    );
+    expect(formatExerciseSummary(exercise, filled)).toBe('8 BW -20 kg · 8 BW');
+    expect(formatExerciseSummary(exercise, { ...filled, isFilled: false })).toBe('2 × 8 BW -20 kg to BW');
+  });
+
   function bodyweightExerciseOf(sets: { reps: number | undefined; weight: number }[]) {
     return new RecordedWeightedExercise(
       makeWeightedBlueprint({ name: 'Pull Up', resistance: 'bodyweight' }),

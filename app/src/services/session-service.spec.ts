@@ -45,6 +45,7 @@ function makeState(overrides?: { workoutSession?: Session; orderedSessions?: Ses
 /** `orderedSessions` latest first, as `WorkoutRepository.latestPlanned` reads them. */
 function makeService(state: RootState, orderedSessions: Session[] = []) {
   const workoutRepository: PlanPositionSource = {
+    adaptiveHistory: async () => ({}),
     latestPlanned: () => Promise.resolve(orderedSessions.find((x) => !x.isFreeform)),
   };
   return new SessionService(workoutRepository, () => state);

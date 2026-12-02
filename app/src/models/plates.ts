@@ -1,5 +1,5 @@
 import BigNumber from 'bignumber.js';
-import type { PerUnit } from '@/models/weight';
+import type { LoadUnit, PerUnit } from '@/models/weight';
 
 export const DEFAULT_BAR_WEIGHT: PerUnit<number> = { kilograms: 20, pounds: 45 };
 
@@ -7,6 +7,19 @@ export const DEFAULT_PLATES: PerUnit<number[]> = {
   kilograms: [25, 20, 15, 10, 5, 2.5, 1.25],
   pounds: [45, 35, 25, 10, 5, 2.5],
 };
+
+export type PlateSettings = PerUnit<number[]> & { confirmedUnits?: LoadUnit[] };
+
+export function configuredPlates(settings: PlateSettings, unit: LoadUnit): number[] | undefined {
+  const sizes = settings[unit];
+  const defaults = DEFAULT_PLATES[unit];
+  // Older preferences stored both lists together, even when only one unit was edited.
+  return settings.confirmedUnits?.includes(unit) ||
+    sizes.length !== defaults.length ||
+    sizes.some((n) => !defaults.includes(n))
+    ? sizes
+    : undefined;
+}
 
 /** Every plate size the settings screen offers to switch on, heaviest first. */
 export const PLATE_SIZES: PerUnit<number[]> = {
@@ -40,6 +53,16 @@ export function platesFor(weight: BigNumber, bar: BigNumber, plates: readonly Bi
   const loaded = bar.plus(BigNumber.sum(0, ...perSide).multipliedBy(2));
   const remainder = weight.minus(loaded);
   return remainder.isZero() ? { kind: 'exact', perSide } : { kind: 'inexact', perSide, remainder };
+}
+
+/** Exact total-load grid when plates are loaded in pairs. Individual grid points can still be unachievable. */
+export function plateIncrementGrid(plateSizes: readonly number[]): BigNumber | undefined {
+  const sizes = plateSizes.filter((n) => Number.isFinite(n) && n > 0).map((n) => new BigNumber(n));
+  if (!sizes.length) return undefined;
+  const scale = new BigNumber(10).pow(Math.max(...sizes.map((size) => size.decimalPlaces() ?? 0)));
+  const integers = sizes.map((size) => size.multipliedBy(scale).toNumber());
+  if (!integers.every(Number.isSafeInteger)) return undefined;
+  return new BigNumber(integers.reduce(gcd)).multipliedBy(2).dividedBy(scale);
 }
 
 // Greedy from the heaviest plate is exact for the default sets but not for every set a user can pick

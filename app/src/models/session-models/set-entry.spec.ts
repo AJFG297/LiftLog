@@ -427,6 +427,10 @@ describe('copying previous set values', () => {
       weight: new Weight(0, 'kilograms'),
       reps: 10,
     });
+    expect(copyablePreviousValues(slot(0, 12, { logged: 12 }), 'assisted', 'kilograms')).toEqual({
+      reps: 12,
+      weight: new Weight(0, 'kilograms'),
+    });
     expect(copyablePreviousValues(slot(0, 12, { logged: 12 }), 'bodyweight', 'kilograms')).toEqual({
       weight: new Weight(0, 'kilograms'),
       reps: 12,

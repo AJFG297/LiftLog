@@ -1,3 +1,5 @@
+import { adaptiveEvidenceKeys } from '@/models/session-models/adaptive-progression';
+import { ADAPTIVE_HISTORY_LIMIT, type AdaptiveHistory } from '@/models/session-models/carry-over';
 import { mapSessionExercises } from '@/models/map-exercise-blueprints';
 import type { ExerciseBlueprint } from '@/models/blueprint-models';
 import { ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
@@ -28,7 +30,7 @@ import {
   workoutsSchema,
 } from '@/db/schema';
 import { Transaction, writeAtomically } from '@/db/helpers';
-import { FREEFORM_WORKOUT_NAME, RecordedExercise, Session } from '@/models/session-models';
+import { FREEFORM_WORKOUT_NAME, RecordedExercise, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { effectiveLoad } from '@/models/session-models/recorded-weighted-exercise';
 import { SET_KIND_RULES, SetKind } from '@/models/session-models/set-kind';
 import {
@@ -73,6 +75,16 @@ export interface WorkoutWrite {
   workoutIds: readonly string[];
   /** True for `setActive`: the set of finished workouts changed even where no content did. */
   activeChanged: boolean;
+}
+
+/** Select only the source workout and routine slot recorded when this exercise was prescribed. */
+export function previousAdaptivePerformance(
+  exercise: RecordedWeightedExercise,
+  sources: ReadonlyMap<string, RecordedWeightedExercise[]> | undefined,
+) {
+  const id = exercise.adaptiveAssignment?.sourceWorkoutId;
+  const candidates = id ? sources?.get(id) : undefined;
+  return candidates && exercise.previousPerformanceIn(candidates);
 }
 
 /** The latest performance of a lineage, and the workout it was done in. */
@@ -408,6 +420,121 @@ export class WorkoutRepository {
     });
   }
 
+  /** Read the finished attempts that supplied these prescriptions, even after they age out of recent history. */
+  async adaptivePrevious(sourceIds: readonly string[], excludeWorkoutId: string) {
+    const ids = [...new Set(sourceIds)].filter((id) => id !== excludeWorkoutId);
+    if (!ids.length) return new Map<string, RecordedWeightedExercise[]>();
+    return this.inOrder(async () => {
+      const refs = await children(ids, workoutExercisesSchema.workoutId, (where) =>
+        this.db
+          .select({ workoutId: workoutExercisesSchema.workoutId, position: workoutExercisesSchema.position })
+          .from(workoutExercisesSchema)
+          .innerJoin(workoutsSchema, eq(workoutsSchema.id, workoutExercisesSchema.workoutId))
+          .where(and(where, finished, isNotNull(workoutExercisesSchema.adaptiveBaseline))),
+      );
+      const exercises = await this.exercises(refs);
+      const sources = new Map<string, RecordedWeightedExercise[]>();
+      for (const ref of refs) {
+        const exercise = exercises.get(refKey(ref));
+        if (exercise instanceof RecordedWeightedExercise) {
+          const list = sources.get(ref.workoutId);
+          if (list) list.push(exercise);
+          else sources.set(ref.workoutId, [exercise]);
+        }
+      }
+      return sources;
+    });
+  }
+
+  /** Rebuild derived columns for attempts written before the jump indexes existed. */
+  async backfillAdaptiveEvidence() {
+    await this.inOrder(async () => {
+      let cursor = 0;
+      for (;;) {
+        const refs = await Promise.resolve(
+          this.db.all<ExerciseRef & { rowId: number }>(sql`
+          select rowid as rowId, workout_id as workoutId, position from workout_exercise
+          where rowid > ${cursor} and adaptive_baseline is not null order by rowid limit 64
+        `),
+        );
+        if (!refs.length) break;
+        const exercises = await this.exercises(refs);
+        await writeAtomically(this.db, (tx) =>
+          refs.flatMap((ref) => {
+            const exercise = exercises.get(refKey(ref));
+            return exercise instanceof RecordedWeightedExercise
+              ? [
+                  tx
+                    .update(workoutExercisesSchema)
+                    .set(adaptiveEvidenceKeys(exercise))
+                    .where(sql`rowid = ${ref.rowId}`),
+                ]
+              : [];
+          }),
+        );
+        cursor = refs[refs.length - 1]!.rowId;
+      }
+    });
+  }
+
+  /** Twelve recent attempts plus the last two distinct jumps and their first complete outcomes. */
+  adaptiveHistory(baselineIds: readonly string[]): Promise<AdaptiveHistory> {
+    return this.inOrder(async () => {
+      const groups = await Promise.all(
+        [...new Set(baselineIds)].map(async (id) => {
+          const eligible = sql`e.adaptive_baseline = ${id} and w.active = 0
+            and coalesce(json_extract(e.blueprint, '$.resistance'),
+              case when json_extract(e.blueprint, '$.usesBodyweight') then 'bodyweight' else 'external' end)
+              in ('external', 'bodyweight', 'assisted')`;
+          const rows = (index: SQL) => sql`select e.rowid as ref, e.adaptive_history_time_ms as time,
+              e.workout_id as workoutId, e.position, e.adaptive_jump_load as jumpLoad
+            from workout_exercise e ${index} join workout w on w.id = e.workout_id where ${eligible}`;
+          const newest = sql`order by time desc, workoutId, position`;
+          const recent = rows(sql`indexed by workout_exercise_adaptive`);
+          const jumps = sql`${rows(sql`indexed by workout_exercise_jump`)} and e.adaptive_jump_load is not null`;
+          const refs = await Promise.resolve(
+            this.db.all<ExerciseRef & { timeMs: number | null }>(sql`
+            with recent as (${recent} ${newest} limit ${ADAPTIVE_HISTORY_LIMIT}),
+            latest_jump as (${jumps} ${newest} limit 1),
+            previous_jump as (${jumps} and e.adaptive_jump_load != (select jumpLoad from latest_jump) ${newest} limit 1),
+            transitions as (select * from latest_jump union all select * from previous_jump),
+            outcomes as (
+              select (select e.rowid from workout_exercise e indexed by workout_exercise_complete_load
+                join workout w on w.id = e.workout_id
+                where ${eligible} and e.adaptive_complete_load = j.jumpLoad
+                  and e.adaptive_history_time_ms >= j.time
+                  and (e.adaptive_history_time_ms > j.time or e.workout_id < j.workoutId
+                    or (e.workout_id = j.workoutId and e.position <= j.position))
+                order by e.adaptive_history_time_ms, e.workout_id desc, e.position desc limit 1) as ref from transitions j
+            ),
+            evidence as (
+              select ref from recent union select ref from transitions union select ref from outcomes
+            )
+            select e.workout_id as workoutId, e.position, e.adaptive_history_time_ms as timeMs from evidence
+            join workout_exercise e on e.rowid = evidence.ref
+            order by e.adaptive_history_time_ms desc, e.workout_id, e.position
+          `),
+          );
+          return { id, refs };
+        }),
+      );
+      const exercises = await this.exercises(groups.flatMap((group) => group.refs));
+      return Object.fromEntries(
+        groups
+          .filter((group) => group.refs.length)
+          .map(({ id, refs }) => [
+            id,
+            refs.flatMap((ref) => {
+              const exercise = exercises.get(refKey(ref));
+              return exercise instanceof RecordedWeightedExercise
+                ? [{ workoutId: ref.workoutId, exercise, timeMs: ref.timeMs ?? undefined }]
+                : [];
+            }),
+          ]),
+      );
+    });
+  }
+
   /**
    * The latest performance of each lineage (see `lineageKeys`): what carry-over reads. Every workout
    * counts, the one in progress included, but only exercises with a working set logged. `progressionKeys`
@@ -541,7 +668,7 @@ export class WorkoutRepository {
         select 'oneRepMax' as kind, movement_key as "movementKey", max(score) as best, weight_value as "weightValue",
           weight_unit as "weightUnit", reps, bodyweight_value as "bodyweightValue", bodyweight_unit as "bodyweightUnit",
           resistance
-        from sets where resistance != 'none' group by movement_key
+        from sets where resistance != 'none' and (resistance != 'assisted' or score > 0) group by movement_key
         union all
         select 'heaviest', movement_key, max(weight_kg), weight_value, weight_unit, reps, null, null, resistance
         from sets where resistance = 'external' group by movement_key
@@ -663,7 +790,8 @@ export class WorkoutRepository {
         with lifts as (
           -- Each weighted exercise of a finished workout that tracks a load: the blueprint is read once
           -- here, per exercise, rather than once per set below.
-          select e.workout_id, e.position, e.movement_key, w.reference_time_ms, w.bodyweight_value, w.bodyweight_unit
+          select e.workout_id, e.position, e.movement_key, w.reference_time_ms, w.bodyweight_value, w.bodyweight_unit,
+            json_extract(e.blueprint, '$.resistance') as resistance
           from ${workoutExercisesSchema} e
           join ${workoutsSchema} w on w.id = e.workout_id
           where w.active = 0 and e.kind = 'weighted' and json_extract(e.blueprint, '$.resistance') is not 'none'
@@ -683,6 +811,7 @@ export class WorkoutRepository {
             max(b.score) as score, b.exercise_position, b.weight_value, b.weight_unit, b.reps
           from best_sets b
           join lifts l on l.workout_id = b.workout_id and l.position = b.exercise_position
+          where l.resistance is not 'assisted' or b.score > 0
           group by b.workout_id, l.movement_key
         ),
         ranked as (

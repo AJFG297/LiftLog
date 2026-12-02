@@ -26,20 +26,26 @@ export function warmupTileFor(
   index: number,
   previous?: RecordedWeightedExercise,
 ): WarmupTile {
+  const currentResistance = exercise.blueprint.resistance;
+  const previousResistance = previous?.blueprint.resistance ?? currentResistance;
+  const changedAssistance =
+    previousResistance !== currentResistance && (previousResistance === 'assisted' || currentResistance === 'assisted');
   return {
     percent: exercise.warmupPercentAt(index),
-    previous: warmupHintFrom(previous?.warmupSets[index], exercise.blueprint.resistance),
+    previous: warmupHintFrom(previous?.warmupSets[index], changedAssistance ? 'none' : currentResistance),
   };
 }
 
 /**
  * The hint for a previous warm-up slot, when it was logged. The weight is dropped for a movement
- * with no resistance, and for plain bodyweight, where it would only say `BW`.
+ * with no resistance, and at zero added weight or assistance, where it would only say `BW`.
  */
 function warmupHintFrom(slot: PotentialSet | undefined, resistance: Resistance): WarmupHint | undefined {
   if (!slot?.set) {
     return undefined;
   }
-  const showsWeight = resistance === 'external' || (resistance === 'bodyweight' && !slot.weight.value.isZero());
+  const showsWeight =
+    resistance === 'external' ||
+    ((resistance === 'bodyweight' || resistance === 'assisted') && !slot.weight.value.isZero());
   return { reps: slot.set.repsCompleted, weight: showsWeight ? slot.weight : undefined };
 }

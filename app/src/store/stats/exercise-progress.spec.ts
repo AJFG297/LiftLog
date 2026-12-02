@@ -383,3 +383,20 @@ describe('defaultRangeOf', () => {
     expect(defaultRangeOf(benchHistory, LocalDate.of(2027, 9, 10))).toBe('all');
   });
 });
+
+it('offers reps without bodyweight and charts effective 1RM and volume when bodyweight is available', () => {
+  const assisted = dip.with({ resistance: 'assisted' });
+  const workout = session(day(9, 1), assisted, [[20, 10]]);
+  const unloaded = buildProgressHistory([workout]);
+  expect(measuresOf(unloaded.exercises.get(assisted.movementKey())!)).toEqual(['mostReps', 'totalReps']);
+
+  const loaded = buildProgressHistory([workout, session(day(9, 2), assisted, [[20, 6]], 80)]);
+  const exercise = loaded.exercises.get(assisted.movementKey())!;
+  expect(measuresOf(exercise)).toEqual(['oneRepMax', 'volume']);
+  expect(
+    exerciseChartOf(loaded, exercise, 'oneRepMax', undefined, 'kilograms').sessions.map((row) => row.value),
+  ).toEqual([72]);
+  expect(exerciseChartOf(loaded, exercise, 'volume', undefined, 'kilograms').sessions.map((row) => row.value)).toEqual([
+    360,
+  ]);
+});

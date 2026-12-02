@@ -4,12 +4,14 @@ import BigNumber from 'bignumber.js';
 import en from '@/i18n/en.json';
 import { CardioExerciseBlueprint, ProgressionRule, WeightedExerciseBlueprint } from '@/models/blueprint-models';
 import { makeWeightedBlueprint } from '@/models/session-models/__test__/helpers';
+import { Weight } from '@/models/weight';
 import { Session } from '@/models/session-models';
 import { LocalDate } from '@js-joda/core';
 import { rulesForPreset } from '@/components/presentation/workout-editor/routine-progression';
 import {
   exerciseEditScopeCopy,
   exerciseMetaOf,
+  LOAD_OPTIONS,
   loadSummaryOf,
   progressionSummaryOf,
   sessionEditScope,
@@ -140,11 +142,19 @@ describe('exerciseMetaOf', () => {
 describe('row summaries', () => {
   it('summarises the load choice', () => {
     expect(loadSummaryOf(t, 'external')).toBe('Weight you add · counts toward volume');
+    expect(LOAD_OPTIONS.map(({ value }) => value)).toEqual(['external', 'bodyweight', 'assisted', 'none']);
+    expect(loadSummaryOf(t, 'assisted')).toBe('Assistance weight · lower is harder');
+    const assisted = LOAD_OPTIONS.find(({ value }) => value === 'assisted')!;
+    expect(t(assisted.label)).toBe('Assisted');
+    expect(t(assisted.body)).toContain('Lower weight means less help');
     expect(loadSummaryOf(t, 'none')).toBe('Reps only · no weight logged');
   });
 
   it('counts and lists the warm-ups', () => {
     expect(warmupsSummaryOf(t, [])).toBe('None');
+    expect(
+      warmupsSummaryOf(t, [{ reps: 8, load: { type: 'absolute', weight: new Weight(20, 'kilograms') } }], 'assisted'),
+    ).toBe('1 set · BW -20 kg × 8');
     expect(
       warmupsSummaryOf(t, [
         { reps: 8, load: { type: 'percent', percent: 50 } },
@@ -164,6 +174,12 @@ describe('row summaries', () => {
     );
     expect(progressionSummaryOf(t, withPreset('double'), formatStep)).toMatch(
       /^Reps, then weight · up to \d+ reps, then \+2\.5 kg$/,
+    );
+    expect(progressionSummaryOf(t, withPreset('weight').with({ resistance: 'assisted' }), formatStep)).toBe(
+      '−2.5 kg assistance when you hit 12',
+    );
+    expect(progressionSummaryOf(t, withPreset('double').with({ resistance: 'assisted' }), formatStep)).toMatch(
+      /^Up to \d+ reps, then −2\.5 kg assistance$/,
     );
     expect(progressionSummaryOf(t, withPreset('off'), formatStep)).toBe('Off');
     expect(

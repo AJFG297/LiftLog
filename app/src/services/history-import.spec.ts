@@ -51,6 +51,7 @@ import { applyStatsEffects } from '@/store/stats/effects';
 import { createEffectStore } from '@/utils/__test__/effect-store';
 import { pauseNextTransaction } from '../../test/pause-transaction';
 import { getImportForFitNotes } from '@/services/csv-import/importers';
+import { createAdaptiveProgression, openAdaptiveExercise } from '@/models/session-models/adaptive-progression';
 import { Weight } from '@/models/weight';
 import { programBlueprintMigrations } from '@/models/storage/versions/migrations';
 
@@ -636,6 +637,97 @@ describe('HistoryImport', () => {
     expect(weighted(await f.repository.get('loser')).blueprint.exerciseId).toBe('user-lunge');
     expect(f.app.getState().program.savedPrograms.plan?.sessions[0]?.exercises[0]?.exerciseId).toBe('user-lunge');
     expect(f.app.getState().storedSessions.savedExercises['user-lunges']).toBeUndefined();
+  });
+
+  it('only subscribes to finished commits while an adaptive baseline is watched', async () => {
+    const f = await fixture();
+    const subscribeToHistory = f.repository.subscribeFinishedHistory.bind(f.repository);
+    const unsubscribe = vi.fn<() => void>();
+    const subscribe = vi.spyOn(f.repository, 'subscribeFinishedHistory').mockImplementation((listener) => {
+      unsubscribe.mockImplementation(subscribeToHistory(listener));
+      return unsubscribe;
+    });
+    const read = vi.spyOn(f.repository, 'adaptiveHistory');
+    f.app.store.dispatch(initializeStoredSessionsStateSlice());
+    await f.app.settle();
+    await f.repository.put(workout('ordinary'));
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+
+    const blueprint = lunge.with({
+      adaptiveProgression: createAdaptiveProgression(new Weight(42, 'kilograms'), new Weight(2, 'kilograms')),
+    });
+    f.app.store.dispatch(setSavedPlans({ plan: program('Plan', blueprint) }));
+    await f.app.settle();
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalled();
+
+    f.app.store.dispatch(setSavedPlans({}));
+    await f.app.settle();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    read.mockClear();
+    await f.repository.put(workout('ordinary-2'));
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('keeps a later committed correction when the import cache read completes out of order', async () => {
+    const adaptive = createAdaptiveProgression(new Weight(42, 'kilograms'), new Weight(2, 'kilograms'));
+    const blueprint = lunge.with({ adaptiveProgression: adaptive });
+    const exercise = openAdaptiveExercise(blueprint, [], 'kilograms')!.withRepCount(0, 10, at);
+    const session = workout('adaptive', blueprint).withExercise(0, exercise);
+    const f = await fixture({
+      workouts: [session],
+      programs: { plan: program('Plan', blueprint) },
+      exercises: { 'user-lunge': descriptor('Lunge') },
+      registerEffects: false,
+    });
+    applyStoredSessionsEffects(f.app.addEffect);
+    f.app.store.dispatch(initializeStoredSessionsStateSlice());
+    await f.app.settle();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const read = f.repository.adaptiveHistory.bind(f.repository);
+    vi.spyOn(f.repository, 'adaptiveHistory').mockImplementationOnce(async (ids) => {
+      const result = await read(ids);
+      entered.resolve();
+      await release.promise;
+      return result;
+    });
+    const pending = f.owner.apply({ kind: 'external', data: emptyData });
+    await entered.promise;
+    await f.repository.put(session.withExercise(0, exercise.withRepCount(0, 5, at)));
+    try {
+      await vi.waitFor(() =>
+        expect(
+          f.app.getState().storedSessions.adaptiveHistory[adaptive.baselineId]?.[0]?.exercise.getSet(0).set
+            ?.repsCompleted,
+        ).toBe(5),
+      );
+    } finally {
+      release.resolve();
+    }
+    expect(await pending).toEqual({ kind: 'unchanged' });
+    expect(
+      f.app.getState().storedSessions.adaptiveHistory[adaptive.baselineId]?.[0]?.exercise.getSet(0).set?.repsCompleted,
+    ).toBe(5);
+  });
+
+  it('publishes the restored adaptive attempt before completion, including a deduplicated retry', async () => {
+    const f = await fixture({ registerEffects: false });
+    const adaptive = createAdaptiveProgression(new Weight(42, 'kilograms'), new Weight(2, 'kilograms'));
+    const blueprint = lunge.with({ adaptiveProgression: adaptive });
+    const exercise = openAdaptiveExercise(blueprint, [], 'kilograms')!.withRepCount(0, 10, at);
+    const session = workout('adaptive', blueprint).withExercise(0, exercise);
+    const data = { workouts: [session], programs: { plan: program('Plan', blueprint) } };
+    expect(await f.owner.apply({ kind: 'backup', data })).toEqual({ kind: 'complete', count: 1 });
+    const cached = () => f.app.getState().storedSessions.adaptiveHistory[adaptive.baselineId]?.[0];
+    expect(cached()?.workoutId).toBe(session.id);
+
+    await f.repository.put(session.withExercise(0, exercise.withRepCount(0, 5, at)));
+    vi.spyOn(f.repository, 'adaptiveHistory').mockRejectedValueOnce(new Error('read unavailable'));
+    expect(await f.owner.apply({ kind: 'external', data })).toMatchObject({ kind: 'failed', stage: 'cache' });
+    expect(await f.owner.apply({ kind: 'external', data })).toEqual({ kind: 'unchanged' });
+    expect(cached()?.exercise.getSet(0).set?.repsCompleted).toBe(5);
   });
 
   it('reports cache failure after durability and refreshes on a zero-row retry', async () => {

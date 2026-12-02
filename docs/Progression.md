@@ -1,11 +1,9 @@
 # Progression - how your numbers move week to week
 
-When an exercise is completed, the next time it is loaded into a workout, two things happen:
-
-- **Carry over** always happens. Starting a workout opens each exercise on the numbers you did last
-  time, not the numbers written in your plan.
-- **Progressive overload** is a list of rules on the exercise that pushes those numbers up when you hit
-  your targets.
+The routine determines where the next workout gets its targets. With [adaptive training](#adaptive-training-in-a-routine),
+each exercise in a routine progresses from its own assigned load and logged sets. By default, Forza carries
+the latest performance of the movement into the workout. Custom progressive overload rules can adjust those
+targets when you meet their conditions.
 
 ## Carry over
 
@@ -22,9 +20,9 @@ day's. The workout you are in never counts as its own last time.
   different exercise opens on that exercise's own last time; sets you already logged stay.
 - **Your routine decides how many sets you get.** Last time's numbers are fitted onto today's sets, so a
   set you added once and did not keep in the routine is not carried as an extra set.
-- **Weight always carries over, from your best set.** The best set is your heaviest working or failure
-  set. On a tie on weight, the one with more reps wins. It does not matter whether that was your first,
-  middle or last set, or whether you did it once or on every set: if you did 35 kg, you open on 35 kg.
+- **Weight carries over from your best set.** The best set is your hardest working or failure set.
+  For assisted exercises, that's the set with the least assistance. Other exercises use the heaviest set.
+  On a tie on weight, the one with more reps wins. If your best set was at 35 kg, you open on 35 kg.
 - **Straight sets all open on the best weight.** When your routine asks for the same reps on every set
   (3 x 10, say), every set opens on the best weight, wherever you did it: 35, 40, 35 opens next time as
   40, 40, 40.
@@ -64,22 +62,18 @@ the routine.
 
 ## Progressive overload
 
-In the routine editor, **Progression** offers Add weight, Reps then weight, or Off, which set these rules for
-you (see [Routines.md](./Routines.md#progression-presets)). **Advanced** there, and **Rules** on the edit
-exercise sheet's Progression sheet, edit the rules themselves. A new exercise has no rules, so it stays
-where you leave it until you add one.
+In the routine editor and the edit exercise **Progression** sheet, choose **Adaptive**,
+**Add weight**, **Reps then weight**, or **Off**. Adaptive is available for eligible exercises.
+The other presets set manual rules for you (see [Routines.md](./Routines.md#progression-presets)).
+**Advanced** in the routine editor and **Rules** in the sheet open the full rule editor.
+Rules that no longer match a preset read as **Custom**.
 
-The **Progression sheet** (the Progression row of the edit exercise sheet, `app/exercise-progression.tsx`)
-shows the same three choices as radio cards, each explained with the exercise's numbers. The picked card
-has chips for the weight step (1.25, 2.5, 5, plus the exercise's own step if it is something else) and,
-for Reps then weight, the rep limit (14, 15, 16, 20, only those above the plan's reps). Under them, **If
-you hit every target** plays the next sessions out through `nextRecordedExercise` with every set logged at
-the top of its target (`progression-preview.ts`): three sessions for Add weight and custom rules, and for
-Reps then weight every rung until the weight goes up, with the middle of a long ladder left out. It starts
-from the next workout's carried weight and rep targets, including progression earned last time, or
-counts up from nothing before the exercise has history. **Rules** opens the
-full rule editor; rules that no longer match a preset read as **Custom**. The sheet edits the exercise
-through `exercise-edit-draft.ts`, like the Load sheet.
+The selected manual preset in the sheet offers chips for the weight step and, for Reps then weight,
+the rep limit. **If you hit every target** starts with the numbers the next workout opens on, including
+progression earned last time. Add weight and custom rules show three sessions ahead. Reps then weight
+shows the ladder until the weight goes up, with the middle rungs left out when the ladder is long.
+The sheet edits the exercise through the same draft as the Load sheet. **Done** closes it.
+**Save** in the routine editor commits the routine draft.
 
 **Rules only fire after a successful session**, and what counts as successful depends on the rule:
 
@@ -155,3 +149,71 @@ with `todaysTarget` for the reason), so it says what the next workout will open 
 `app/src/components/presentation/workout-editor/progressive-overload.tsx`. The stored
 `workout_exercise.progression_key` column was rewritten to the new key by the
 `REKEY_PROGRESSION_BY_EXERCISE` data migration (`app/src/services/data-migrations/rekey-progression.ts`).
+
+## Assisted exercises
+
+Choose **Assisted** in the Load sheet for counterweight or band assistance. Enter how much help you
+use as a positive number. With 20 kg of assistance, the app displays **BW -20 kg**. Zero assistance
+displays as **BW**. Warm-up presets set reps only. You can enter an absolute assistance amount
+for a warm-up.
+
+Choose **Reduce assistance** to drop the configured step when your best set hits its rep target.
+**Reps, then reduce assistance** builds reps first. Advanced load rules also reduce assistance.
+A 2.5 kg step takes 20 kg to 17.5 kg. When less than one step remains, the load rule drops only the
+remaining assistance and stops at **BW**. Assistance carries forward from a previous assisted
+performance. Changing between assisted and another load type starts fresh for load.
+
+## Adaptive training in a routine
+
+Choose **Adaptive** in an eligible exercise’s Progression settings. External, bodyweight, and assisted
+exercises qualify when they have at least one planned working or failure set and those sets all share
+one full-rep target or range. You can also plan drop and myo sets with their own rep targets. Adaptive
+ignores them. Each carries its own weight from the matching set of the same kind in the latest attempt
+for that routine slot, or from the movement’s latest performance if the slot has no match.
+Bodyweight loads read as **BW** at zero added weight and **BW +2.5 kg** when you add weight. Assisted
+exercises store the amount of assistance you use. Progression reduces that amount toward **BW**, and a
+deload increases it.
+
+Tap a step chip under **Add** or **Drop**. Choose **Custom** to enter a different step. Pick an
+effort goal with the **Reps in reserve** chips (**Off**, **0** through **4**). Starting load is optional.
+If the last workout for the same routine has one matching exercise, its best set can supply a
+suggestion. Tap **Use** to accept it or **Clear** to establish the load in the first workout. Apply typed
+loads once you have entered the full number. To establish the load, log all planned working and failure
+sets at the same weight. The Progression sheet previews the next target and three following sessions at
+the rep ceiling and any selected effort goal. With an unknown external load, it shows **Start** and
+relative increases. With unknown starting assistance, it shows **Start** and relative reductions
+such as **−2.5 kg** and **−5 kg**. Once the assistance is known, the preview shows the actual
+counterweight for each session and caps the reduction at **BW**.
+
+A reps-in-reserve goal shows the RPE control for that exercise even if general RPE logging is off.
+RPE 8 records two reps in reserve. Marking a working set as failure during the workout records zero
+reserve once you log it. For a set already prescribed to failure, log how hard it actually felt.
+Today keeps the assigned target visible when you lift a different load. A heavier override can become
+the new target if you log all planned working and failure sets at the same heavier load and meet the
+rep floor on each.
+Hitting the rep ceiling and the effort goal can earn an increase from that heavier load. Lighter,
+mixed-weight, or short overrides keep the assigned load. On an assisted lift, using less assistance is
+the harder override. The same rep and effort requirements apply, and an earned reduction starts from
+the lower assistance you actually used. Once you reach **BW**, Adaptive can keep that target while
+you build reps. After a break of at least 21 days, the next
+target holds the current load for one complete attempt before another increase.
+
+Set your bar and plates in Settings → Bar and plates to check whether the next weight is loadable.
+If the displayed setup already matches your gym, tap **Use these plates for adaptive training**.
+After two full-size increases where the first complete attempt fell below the rep range, Adaptive can
+try a smaller loadable increase near half the usual step. The next earned increase returns to the
+usual size. Changing the starting load, effort goal, or planned working and failure sets starts a new
+baseline. Editing only the increase or planned drop and myo sets keeps the existing baseline.
+
+The workout summary shows the assignment, logged full reps, and the next target for that routine.
+A reopened summary shows a next target while that workout is still the source of the prescription.
+Exercise progress compares complete attempts in the same routine slot at the same load and rep
+scheme. Tap either date to see its sets. After two complete attempts below the rep floor, select
+**Deload to** the suggested load in Exercise progress or the workout summary. The deload starts a
+new baseline. On an assisted lift, choose **Increase assistance to** the suggested load. For example,
+after repeated misses at **BW -20 kg**, a deload to **BW -22.5 kg** gives you more help. If the routine
+has an open draft, save it to use the new load. Exercise progress also offers **Edit starting load**
+(or **Edit starting assistance**) and **Not now**.
+
+In the Progress tab, **Training review** opens automatically when a lift needs a recovery check.
+If you collapse it, the review button shows the number of lifts that need attention.

@@ -222,3 +222,43 @@ describe('nextTargets', () => {
     expect(nextTargets(next, done)).toEqual([{ name: 'Bench Press', weight: undefined, reps: { min: 5, max: 5 } }]);
   });
 });
+
+describe('assisted workout summaries', () => {
+  const pullUp = makeWeightedBlueprint({ name: 'Assisted Pull-Up', resistance: 'assisted' });
+
+  it('uses the hardest set and shows reducing assistance as a positive change', () => {
+    const previous = workout('Pull', [
+      lifting(pullUp, [
+        [20, 8],
+        [25, 12],
+      ]),
+    ]);
+    const current = workout('Pull', [
+      lifting(pullUp, [
+        [22.5, 12],
+        [17.5, 8],
+        [17.5, 10],
+      ]),
+    ]);
+    expect(bestSetComparisons(current, previous)).toMatchObject([
+      { best: { weight: kg(17.5), reps: 10 }, assisted: true, change: { type: 'weight', delta: kg(2.5) } },
+    ]);
+  });
+
+  it('shows a zero-assistance next target and keeps that set’s rep range', () => {
+    const done = workout('Pull', [lifting(pullUp, [[2, 8]])]);
+    const next = workout('Pull', [
+      new RecordedWeightedExercise(
+        pullUp,
+        [
+          PotentialSet.of({ weight: kg(20), target: { min: 10, max: 12 } }),
+          PotentialSet.of({ weight: kg(0), target: { min: 6, max: 8 } }),
+        ],
+        undefined,
+      ),
+    ]);
+    expect(nextTargets(next, done)).toEqual([
+      { name: pullUp.name, weight: kg(0), reps: { min: 6, max: 8 }, assisted: true },
+    ]);
+  });
+});

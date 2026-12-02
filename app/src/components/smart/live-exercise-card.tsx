@@ -1,3 +1,4 @@
+import { usePreferredWeightUnit } from '@/hooks/usePreferredWeightUnit';
 import ConfirmationDialog from '@/components/presentation/foundation/confirmation-dialog';
 import Menu, { MenuItem } from '@/components/presentation/foundation/menu';
 import { RoundIconButton } from '@/components/presentation/foundation/round-icon-button';
@@ -12,7 +13,7 @@ import { getSessionWarmupsHref } from '@/components/smart/exercise-warmups-sheet
 import { useServices } from '@/components/smart/services-provider';
 import { useExerciseSearch } from '@/hooks/useExerciseSearch';
 import { LiveSetEntry } from '@/hooks/useLiveSetEntry';
-import { usesBodyweight, useTodaysTarget } from '@/hooks/useTodaysTarget';
+import { targetResistance, useTodaysTarget } from '@/hooks/useTodaysTarget';
 import { RecordedExercise, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { exerciseGroupsOf, exerciseLabelOf } from '@/models/session-models/exercise-groups';
 import { useAppSelector } from '@/store';
@@ -46,6 +47,7 @@ export function LiveExerciseCard(props: LiveExerciseCardProps) {
   const { exerciseEntry } = useServices();
   const exercises = useAppSelector(selectExercises);
   const restTimersEnabled = useAppSelector((x) => x.settings.restTimersEnabled);
+  const displayUnit = usePreferredWeightUnit();
   const targetFor = useTodaysTarget(session);
   const [notesOpen, setNotesOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -193,8 +195,10 @@ export function LiveExerciseCard(props: LiveExerciseCardProps) {
         target={
           target
             ? {
-                title: t('live_workout.target.title', { target: targetLabel(t, target, usesBodyweight(exercise)) }),
-                body: targetReasonText(t, target.reason),
+                title: t('live_workout.target.title', {
+                  target: targetLabel(t, target, targetResistance(exercise), displayUnit),
+                }),
+                body: targetReasonText(t, target.reason, 'sentence', targetResistance(exercise)),
               }
             : undefined
         }

@@ -63,7 +63,7 @@ describe('routine sharing', () => {
     const threeMinutes = toDurationJSON(Duration.ofMinutes(3));
     const five = toBigNumberJSON(new BigNumber(5));
     const routine = SessionBlueprint.fromJSON({
-      version: 11,
+      version: 12,
       id: 'local-routine',
       name: 'Élan 🏋️',
       notes: 'Easy start',

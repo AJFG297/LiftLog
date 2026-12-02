@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { SessionBlueprint } from '@/models/blueprint-models';
 import {
+  adaptiveDraftHistory,
   isRoutineDraftChanged,
   markRoutineDraftSaved,
   openRoutineDraft,
@@ -9,6 +10,21 @@ import {
   updateRoutineDraft,
   useOwnedRoutineDraft,
 } from './routine-draft';
+
+import { makeWeightedBlueprint, makeRecordedExercise } from '@/models/session-models/__test__/helpers';
+import { Weight } from '@/models/weight';
+
+it('previews a new starting load without removing history for a step edit or reverted draft', () => {
+  const kg = (n: number) => new Weight(n, 'kilograms');
+  const config = { slotId: 's', baselineId: 'b', startingWeight: kg(60), increment: kg(5) };
+  const original = makeWeightedBlueprint().with({ adaptiveProgression: config });
+  const history = { b: [{ workoutId: 'last', exercise: makeRecordedExercise(original, [8], kg(80)) }] };
+  const preview = (overrides: Partial<typeof config>) =>
+    adaptiveDraftHistory(history, [original.with({ adaptiveProgression: { ...config, ...overrides } })], [original]);
+  expect(preview({ startingWeight: kg(75) })).toEqual({});
+  expect(preview({ increment: kg(2.5) })).toEqual(history);
+  expect(preview({})).toEqual(history);
+});
 
 const push = new SessionBlueprint('Push', [], '');
 

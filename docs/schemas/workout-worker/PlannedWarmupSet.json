@@ -4,7 +4,7 @@
   "properties": {
     "load": {
       "$ref": "./WarmupLoad.json",
-      "description": "Absent for an exercise with no resistance, where a warm-up is reps only. A bodyweight exercise only takes an absolute (added) weight."
+      "description": "Absent for an exercise with no resistance, where a warm-up is reps only. Bodyweight and assisted exercises take an absolute load."
     },
     "reps": {
       "type": "integer"

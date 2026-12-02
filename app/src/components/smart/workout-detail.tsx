@@ -13,7 +13,8 @@ import { useFormatDate } from '@/hooks/useFormatDate';
 import { useOpenExerciseProgress } from '@/hooks/useOpenExerciseProgress';
 import { useStartWorkoutWithConfirmation } from '@/hooks/useStartWorkoutWithConfirmation';
 import { useWorkoutComparison } from '@/hooks/useWorkoutComparison';
-import { MovementKey } from '@/models/blueprint-models';
+import { formatWeightText } from '@/components/presentation/foundation/weight-format';
+import { formatRepsTarget, MovementKey, type Resistance } from '@/models/blueprint-models';
 import { findRoutineIndex } from '@/models/routine-identity';
 import { SharedSession } from '@/models/feed-models';
 import { RecordedWeightedExercise } from '@/models/session-models';
@@ -42,7 +43,7 @@ import {
 } from '@/store/program';
 import { deleteStoredSession, putStoredSession, sessionFinished } from '@/store/stored-sessions';
 import { uuid } from '@/utils/uuid';
-import { useServices } from '@/components/smart/services-provider';
+import { useRepeatWorkout } from '@/hooks/useRepeatWorkout';
 import { formatTimeRange } from '@/utils/format-time-range';
 import { localeFormatBigNumber } from '@/utils/locale-bignumber';
 import { OffsetDateTime } from '@js-joda/core';
@@ -80,7 +81,7 @@ export function WorkoutDetail({ sessionId }: { sessionId: string }) {
   const receivedReactions = useAppSelector(selectReceivedReactionsByEvent);
   const sentReactions = useAppSelector(selectSentReactionsByEvent);
   const { start, confirmationDialog } = useStartWorkoutWithConfirmation();
-  const { sessionService } = useServices();
+  const repeat = useRepeatWorkout();
   const [deleting, setDeleting] = useState(false);
 
   if (!session) {
@@ -102,7 +103,7 @@ export function WorkoutDetail({ sessionId }: { sessionId: string }) {
     bestSetComparisons(session, comparison?.previous).map((x) => [x.key, x.change]),
   );
 
-  const doAgain = () => start(sessionService.repeatSession(session));
+  const doAgain = () => repeat(session, start);
 
   const saveAsRoutine = () => {
     const name = uniqueRoutineName(
@@ -272,15 +273,32 @@ export function WorkoutDetail({ sessionId }: { sessionId: string }) {
         {session.recordedExercises.map((exercise, index) => {
           const rows = rowsByExercise[index];
           const weighted = exercise instanceof RecordedWeightedExercise;
+          const resistance = weighted ? exercise.blueprint.resistance : undefined;
+          const issued = weighted ? exercise.adaptiveAssignment : undefined;
           const change = weighted && exercise.isStarted ? changes.get(exercise.movementKey()) : undefined;
           return (
             <ExerciseSetCard
               key={`${exercise.blueprint.name}-${index}`}
               name={exercise.blueprint.name}
-              note={change ? changeNote(change, t) : undefined}
+              note={
+                issued
+                  ? t(
+                      issued.reason === 'establish' && resistance === 'external' && issued.weight.value.isZero()
+                        ? 'adaptive.issued.reps_only.body'
+                        : 'adaptive.issued.body',
+                      {
+                        weight: formatDetailLoad(issued.weight.convertTo(unit), resistance, t),
+                        reps: formatRepsTarget(issued.reps),
+                        count: issued.plannedSetIds.length,
+                      },
+                    )
+                  : change
+                    ? changeNote(change, t, resistance)
+                    : undefined
+              }
               headings={headings}
               prLabel={t('workout_detail.pr.label')}
-              rows={(rows ?? []).map((row) => rowCopy(row, unit, t))}
+              rows={(rows ?? []).map((row) => rowCopy(row, unit, t, resistance))}
               openExercise={
                 weighted
                   ? {
@@ -309,14 +327,25 @@ export function WorkoutDetail({ sessionId }: { sessionId: string }) {
 
 type Translate = UseTranslateResult['t'];
 
-function rowCopy(row: DetailSetRow, unit: WeightUnit, t: Translate): SetRowCopy {
+function formatDetailLoad(weight: Weight, resistance: Resistance | undefined, t: Translate): string {
+  return formatWeightText(
+    weight.with({ value: weight.value.decimalPlaces(2) }),
+    resistance,
+    t('exercise.short_bodyweight.label'),
+  );
+}
+
+function rowCopy(row: DetailSetRow, unit: WeightUnit, t: Translate, resistance?: Resistance): SetRowCopy {
   const { text, accessibilityLabel } = setBadgeText(row.label, t);
-  const weight = formatNumber(row.weight.convertTo(unit), 2);
+  const converted = row.weight.convertTo(unit);
+  const relative = resistance === 'assisted' || resistance === 'bodyweight';
+  const displayLoad = formatDetailLoad(converted, resistance, t);
+  const weight = relative ? displayLoad : formatNumber(converted, 2);
   const oneRepMax = row.oneRepMax ? formatNumber(row.oneRepMax.convertTo(unit), 0) : undefined;
   const spoken = [
     t('workout_detail.set_row.spoken', {
       set: accessibilityLabel,
-      weight: `${weight} ${shortFormatWeightUnit(unit)}`,
+      weight: displayLoad,
       reps: row.reps,
     }),
     row.partialReps ? t('workout_detail.partial_reps.spoken', { reps: row.partialReps }) : undefined,
@@ -339,7 +368,7 @@ function rowCopy(row: DetailSetRow, unit: WeightUnit, t: Translate): SetRowCopy 
   };
 }
 
-function changeNote(change: BestSetChange, t: Translate): string | undefined {
+function changeNote(change: BestSetChange, t: Translate, resistance?: Resistance): string | undefined {
   switch (change.type) {
     case 'new':
       return undefined;
@@ -347,6 +376,12 @@ function changeNote(change: BestSetChange, t: Translate): string | undefined {
       return t('workout_detail.vs_last_same.label');
     case 'weight': {
       const amount = `${formatNumber(change.delta.with({ value: change.delta.value.abs() }), 2)} ${shortFormatWeightUnit(change.delta.unit)}`;
+      if (resistance === 'assisted') {
+        return t(
+          change.delta.value.isPositive() ? 'exercise.assistance.less.label' : 'exercise.assistance.more.label',
+          { weight: amount },
+        );
+      }
       return change.delta.value.isPositive()
         ? t('workout_detail.vs_last_weight_up.label', { amount })
         : t('workout_detail.vs_last_weight_down.label', { amount });
