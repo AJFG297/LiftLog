@@ -1,4 +1,4 @@
-import { buildBugReportUrl, FORZA_DISCUSSIONS_URL, FORZA_REPO_URL } from '@/utils/app-links';
+import { buildBugReportUrl, FORZA_DISCUSSIONS_URL, FORZA_PRIVACY_POLICY_URL, FORZA_REPO_URL } from '@/utils/app-links';
 import { SettingsPage } from '@/components/layout/settings-page';
 import { SegmentedGroup, SegmentListFormElement } from '@/components/presentation/foundation/segmented-list';
 import { SegmentedListLink } from '@/components/presentation/foundation/segmented-list-link';
@@ -141,6 +141,12 @@ export default function SettingsPageIndex() {
               <AppIcon source="chevronRight" size={20} color={colors.onSurfaceVariant} />
             </View>
           }
+        />
+        <SegmentListFormElement
+          label={t('onboarding.privacy_policy.button')}
+          icon={'description'}
+          onPress={() => openUrl(FORZA_PRIVACY_POLICY_URL)}
+          right={externalLink}
         />
         <SegmentListFormElement
           label={t('settings.app_info.title')}

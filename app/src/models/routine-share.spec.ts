@@ -129,12 +129,22 @@ describe('routine sharing', () => {
         },
       ],
     });
-    const { token } = encodeShareLink({ kind: 'routine', routine });
+    const encoded = encodeShareLink({ kind: 'routine', routine });
+    expect(encoded.url.startsWith('forza://share?d=')).toBe(true);
     const decoded = decodeShareInput(
-      'Here is today’s routine! (' + SHARE_LINK_PREFIX + '%' + token.charCodeAt(0).toString(16) + token.slice(1) + ').',
+      'Here is today’s routine! (' +
+        SHARE_LINK_PREFIX +
+        '%' +
+        encoded.token.charCodeAt(0).toString(16) +
+        encoded.token.slice(1) +
+        ').',
     );
     if (!decoded.ok || decoded.payload.kind !== 'routine') throw new Error('Expected a routine');
     expect(stripRoutineIds(decoded.payload.routine)).toEqual(stripRoutineIds(routine));
+
+    const legacyDecoded = decodeShareInput(`liftlog://share?d=${encoded.token}`);
+    if (!legacyDecoded.ok || legacyDecoded.payload.kind !== 'routine') throw new Error('Expected a routine');
+    expect(stripRoutineIds(legacyDecoded.payload.routine)).toEqual(stripRoutineIds(routine));
   });
 
   it('round-trips arbitrary routine text and preserves all other fields', () => {
@@ -156,7 +166,7 @@ describe('routine sharing', () => {
     for (const text of [
       '',
       'hello world!',
-      'liftlog://share?d=%zz',
+      'forza://share?d=%zz',
       'A',
       'qq',
       wireToken({ v: 1, k: 'r', r: { name: 'Bad', exercises: null } }),
@@ -185,7 +195,7 @@ describe('routine sharing', () => {
   it('wraps a routine in a valid plan file with a safe name', () => {
     const routine = upperPower.with({ name: '../ Upper / Power!', id: 'sender-routine' });
     const file = toShareFile({ kind: 'routine', routine });
-    expect(file.fileName).toBe('Upper_Power.liftlogplan');
+    expect(file.fileName).toBe('Upper_Power.forzaplan');
     expect(file.mimeType).toBe('application/json');
     const parsed = parseProgramBlueprintFile(file.bytes);
     if (!parsed.ok) throw new Error(parsed.error);

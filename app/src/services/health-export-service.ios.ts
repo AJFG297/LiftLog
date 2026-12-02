@@ -1,5 +1,5 @@
 import { isNotNullOrUndefined } from '@/utils/null';
-import { HealthExportService as HES } from './health-export-service-shared';
+import { attemptHealthOperations, HealthExportService as HES } from './health-export-service-shared';
 import { RecordedCardioExercise, RecordedExercise, RecordedWeightedExercise, Session } from '@/models/session-models';
 import { convert } from '@js-joda/core';
 import {
@@ -27,26 +27,25 @@ export class HealthExportService implements HES {
       return;
     }
 
-    const { canShareBodyweight, canShareWorkout } = await this.requestPermissionInternal();
+    const { canShareBodyweight, canShareWorkout } = this.getWriteAuthorization();
+    await attemptHealthOperations(
+      async () => {
+        if (canShareWorkout) await this.deleteSamples('HKWorkoutTypeIdentifier', workoutId);
+      },
+      async () => {
+        if (canShareBodyweight) await this.deleteSamples('HKQuantityTypeIdentifierBodyMass', workoutId);
+      },
+    );
+  }
 
-    if (canShareBodyweight) {
-      await deleteObjects('HKQuantityTypeIdentifierBodyMass', {
-        metadata: {
-          withMetadataKey: 'workoutId',
-          operatorType: ComparisonPredicateOperator.equalTo,
-          value: workoutId,
-        },
-      });
-    }
-    if (canShareWorkout) {
-      await deleteObjects('HKWorkoutTypeIdentifier', {
-        metadata: {
-          withMetadataKey: 'workoutId',
-          operatorType: ComparisonPredicateOperator.equalTo,
-          value: workoutId,
-        },
-      });
-    }
+  private async deleteSamples(type: 'HKWorkoutTypeIdentifier' | 'HKQuantityTypeIdentifierBodyMass', workoutId: string) {
+    await deleteObjects(type, {
+      metadata: {
+        withMetadataKey: 'workoutId',
+        operatorType: ComparisonPredicateOperator.equalTo,
+        value: workoutId,
+      },
+    });
   }
 
   async exportWorkout(workout: Session): Promise<void> {
@@ -57,54 +56,61 @@ export class HealthExportService implements HES {
     if (!workout.hasLoggedAnySet || !startTime || !endTime) {
       return;
     }
-    const { canShareBodyweight, canShareWorkout } = await this.requestPermissionInternal();
-    await this.deleteWorkout(workout.id);
+    const { canShareBodyweight, canShareWorkout } = this.getWriteAuthorization();
+    const workoutEndTime = endTime.isAfter(startTime) ? endTime : startTime.plusSeconds(1);
 
-    if (workout.bodyweight && workout.bodyweight.unit !== 'nil' && canShareBodyweight) {
-      await saveQuantitySample(
-        'HKQuantityTypeIdentifierBodyMass',
-        toHealthKitUnit(workout.bodyweight.unit),
-        workout.bodyweight.value.toNumber(),
-        convert(endTime.toLocalDateTime()).toDate(),
-        convert(endTime.toLocalDateTime()).toDate(),
-        {
-          // @ts-expect-error -- This was fine
-          workoutId: workout.id,
-        },
-      );
-    }
+    await attemptHealthOperations(
+      async () => {
+        if (!canShareWorkout) return;
+        await this.deleteSamples('HKWorkoutTypeIdentifier', workout.id);
+        const exerciseQuantities = workout.recordedExercises
+          .filter((x) => x.hasLoggedAnySet)
+          .map(toQuantitySampleForSaving)
+          .filter(isNotNullOrUndefined);
+        await saveWorkoutSample(
+          WorkoutActivityType.functionalStrengthTraining,
+          exerciseQuantities,
+          // Warm-ups included: they are part of the time spent training.
+          convert(startTime.toInstant()).toDate(),
+          convert(workoutEndTime.toInstant()).toDate(),
+          { energyBurned: calculateEnergyBurnedKcal(workout) },
+          { workoutId: workout.id, title: workout.blueprint.name },
+        );
+      },
+      async () => {
+        if (!canShareBodyweight) return;
+        await this.deleteSamples('HKQuantityTypeIdentifierBodyMass', workout.id);
+        if (!workout.bodyweight || workout.bodyweight.unit === 'nil') return;
+        const time = convert(endTime.toInstant()).toDate();
+        await saveQuantitySample(
+          'HKQuantityTypeIdentifierBodyMass',
+          toHealthKitUnit(workout.bodyweight.unit),
+          workout.bodyweight.value.toNumber(),
+          time,
+          time,
+          {
+            // @ts-expect-error -- HealthKit accepts custom metadata keys.
+            workoutId: workout.id,
+          },
+        );
+      },
+    );
+  }
 
-    if (canShareWorkout) {
-      const exerciseQuantities = workout.recordedExercises
-        .filter((x) => x.hasLoggedAnySet)
-        .map(toQuantitySampleForSaving)
-        .filter(isNotNullOrUndefined);
-      await saveWorkoutSample(
-        WorkoutActivityType.functionalStrengthTraining,
-        exerciseQuantities,
-        // Warm-ups included: they are part of the time spent training.
-        convert(startTime.toLocalDateTime()).toDate(),
-        convert(endTime.toLocalDateTime()).toDate(),
-        {
-          energyBurned: calculateEnergyBurnedKcal(workout),
-        },
-        {
-          workoutId: workout.id,
-          title: workout.blueprint.name,
-        },
-      );
+  async requestPermission(): Promise<boolean> {
+    try {
+      if (!this.canExport()) return false;
+      await requestAuthorization({
+        toShare: ['HKWorkoutTypeIdentifier', 'HKQuantityTypeIdentifierBodyMass'],
+      });
+      const { canShareBodyweight, canShareWorkout } = this.getWriteAuthorization();
+      return canShareWorkout || canShareBodyweight;
+    } catch {
+      return false;
     }
   }
 
-  async requestPermission(): Promise<void> {
-    await this.requestPermissionInternal();
-  }
-
-  private async requestPermissionInternal() {
-    await requestAuthorization({
-      toShare: ['HKWorkoutTypeIdentifier', 'HKQuantityTypeIdentifierBodyMass'],
-    });
-
+  private getWriteAuthorization() {
     return {
       canShareBodyweight:
         authorizationStatusFor('HKQuantityTypeIdentifierBodyMass') === AuthorizationStatus.sharingAuthorized,

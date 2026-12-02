@@ -2,259 +2,135 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Forza Privacy Policy</title>
         <style>
             body {
                 font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-                padding: 1em;
+                line-height: 1.55;
+                max-width: 46rem;
+                margin: 2rem auto;
+                padding: 0 1rem;
+                color-scheme: light dark;
             }
         </style>
     </head>
     <body>
-        <p><strong>Privacy Policy</strong></p>
-
-        <p>
-            Forza is an independently maintained, open-source workout tracker.
-            This policy covers the Forza app and its optional remote features.
-        </p>
-
-        <p>
-            This policy explains how Forza collects, uses, and discloses personal information.
-        </p>
-
-        <p>
-            By using the Service, you agree to the collection and use of
-            information in accordance with this Privacy Policy. Personal
-            information is used solely to provide and improve the Service and is
-            not shared except as described here.
-        </p>
-
-        <p><strong>Information Collection and Use</strong></p>
-
-        <p>
-            For a better experience, the app may ask you to provide certain personally
-            identifiable information, such as your name and workout data.
-            Workout data is stored on your device and, if you choose to enable
-            remote backup or feed sharing, on servers to provide those features.
-        </p>
-
-        <p><strong>Social Feed</strong></p>
-
-        <p>
-            Forza encrypts workout content end to end when you share it through
-            the social feed. The feed server processes encrypted content and
-            limited metadata such as account identifiers and timestamps. You
-            and approved followers can decrypt the workout content you share.
-        </p>
-
-        <p><strong>Remote Backup</strong></p>
-
-        <p>
-            If you enable remote backup, Forza uploads a compressed SQLite
-            database to the server you configure. The database includes a copy
-            of your workout data. The server can read the backup contents.
-        </p>
-
-        <p><strong>Legal Basis for Processing (GDPR)</strong></p>
-
-        <p>
-            Forza processes personal data in accordance with the General Data
-            Protection Regulation (GDPR) where applicable. The legal bases for
-            processing are:
-        </p>
-
-        <ul>
-            <li>
-                Consent, for optional features such as crash reporting and the
-                AI Chat Planner.
-            </li>
-            <li>
-                Performance of a contract, to provide core app functionality
-                requested by the user, including remote backup and feed sharing.
-            </li>
-            <li>
-                Legitimate interests, to maintain, secure, and improve the
-                Service, such as diagnosing errors and ensuring system
-                reliability.
-            </li>
-        </ul>
-
-        <p>
-            Where special category data (such as workout information) may be
-            involved, processing occurs only at the user's request and under the
-            safeguards described below.
-        </p>
-
-        <div>
+        <main>
+            <h1>Forza privacy policy</h1>
             <p>
-                The app uses third-party services that may collect information
-                used to identify you.
+                Forza is an independently maintained, open-source workout tracker. Forza stores your workouts on
+                your device by default. The app contains no ads and does not track you for advertising.
             </p>
 
-            <p>
-                Links to the privacy policies of third-party service providers
-                used by the app:
-            </p>
-
+            <h2>Optional features</h2>
             <ul>
                 <li>
-                    <a
-                        href="https://www.google.com/policies/privacy/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >Google Play Services</a
-                    >
+                    <strong>Social feed.</strong> Forza encrypts shared workout content end to end. You and approved
+                    followers can read it. The feed server handles encrypted content and limited metadata, such as
+                    account identifiers and timestamps.
                 </li>
                 <li>
-                    <a
-                        href="https://www.revenuecat.com/privacy/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        >RevenueCat</a
-                    >
+                    <strong>Remote backup.</strong> If enabled, Forza uploads a compressed SQLite database to the
+                    server you configure. The backup includes your workout data, and that server can read its contents.
+                </li>
+                <li>
+                    <strong>AI planner.</strong> When you use the planner, your configured backend sends your messages
+                    and any workout context you include to Anthropic. Anthropic can read that input to generate replies.
+                    <a href="https://www.anthropic.com/legal/privacy">Anthropic privacy policy</a>
                 </li>
             </ul>
-        </div>
 
-        <p><strong>Log Data</strong></p>
+            <h2>Diagnostics and platform services</h2>
+            <p>
+                Forza stores up to 500 lines of diagnostic logs in a local file named <code>app.log</code>.
+                Tapping <strong>Copy logs</strong> copies the logs to your clipboard so you can choose whether to
+                share them. Forza does not upload these logs automatically.
+            </p>
+            <p>
+                Forza checks <code>u.expo.dev</code> for over-the-air app updates through Expo EAS Update.
+                <a href="https://expo.dev/privacy">Expo privacy policy</a>
+            </p>
+            <p>
+                Builds distributed through Google Play use Google Play Services.
+                <a href="https://www.google.com/policies/privacy/">Google privacy policy</a>
+            </p>
 
-        <p>
-            In the event of an app error, the service collects diagnostic information
-            through third-party services. This log data may include your
-            device's Internet Protocol (IP) address, device name, operating
-            system version, app configuration, and the time and date of use.
-        </p>
+            <h2>Health Connect and Apple Health</h2>
+            <p>
+                Health export is optional and off by default. You can turn it on or off during onboarding or in
+                Settings. When you enable export, Forza asks for write permission for both workouts and body weight.
+                Forza writes a body weight record only when you log body weight. Forza never reads health data from
+                Health Connect or Apple Health.
+            </p>
+            <ul>
+                <li>
+                    <strong>Android (Health Connect).</strong> Forza writes <code>ExerciseSession</code> records with
+                    workout names, start and end times, and set rep counts. It writes logged body weight as
+                    <code>Weight</code> records.
+                </li>
+                <li>
+                    <strong>iOS (Apple Health).</strong> Forza writes workout samples with names, start and end
+                    times, and estimated active energy burned. It writes logged body weight as body mass samples.
+                </li>
+                <li>
+                    <strong>Deletion.</strong> When you delete a workout with health export enabled, Forza attempts
+                    to remove the matching records it created.
+                </li>
+                <li>
+                    <strong>Storage and sharing.</strong> Forza writes the records to the health platform on your
+                    device. The platform controls storage, backups, and sync after that point, including iCloud for
+                    Apple Health. Forza does not send records from Health Connect or Apple Health to external
+                    servers or advertisers.
+                </li>
+            </ul>
+            <p>Forza's use of information handled through Health Connect adheres to the Health Connect Permissions policy, including the Limited Use requirements.</p>
 
-        <p>
-            Log data does not include workout content, encryption keys, or any
-            end-to-end encrypted user data.
-        </p>
+            <h2>Feed account deletion</h2>
+            <p>
+                Go to <strong>You → Feed → Profile → Delete account</strong> and confirm. When deletion succeeds,
+                the feed server deletes your account, encrypted feed items, and associated follow links and
+                relationships. Forza clears local feed data and turns off the social feed. Your local workouts and
+                routines stay on your device. Manage separate backup copies on the device or server that holds them.
+            </p>
+            <p>
+                If you have already uninstalled Forza, use the
+                <a href="delete-account.html">feed account deletion page</a> to request deletion.
+            </p>
 
-        <p><strong>AI Chat Planner</strong></p>
+            <h2>Legal bases and your rights</h2>
+            <p>
+                Where the GDPR applies, Forza relies on consent for optional health export and AI planner use.
+                Forza processes data to provide features you request, such as remote backup and feed sharing.
+                Forza has a legitimate interest in diagnosing errors and keeping the service secure and reliable.
+                Forza processes workout data for remote features when you choose to use those features.
+            </p>
+            <p>
+                You may request access to, correction of, or deletion of your personal information. Where applicable,
+                you may also object to or restrict processing. Use the contact link below to ask for a private way
+                to make the request.
+            </p>
 
-        <p>
-            When you use the AI planner, your configured backend sends your
-            messages and any workout context you choose to include to Anthropic
-            to generate responses.
-        </p>
+            <h2>Retention and security</h2>
+            <p>
+                Forza retains personal information for as long as needed to provide the features described here.
+                Risks remain with any method of internet transmission or electronic storage.
+                External sites have their own privacy policies.
+            </p>
 
-        <p>
-            Data sent to the AI Chat Planner is not end-to-end encrypted, as it
-            must be readable by Anthropic in order to generate a response. No
-            data is sent to Anthropic unless you actively use this feature.
-        </p>
+            <h2>Children's privacy</h2>
+            <p>
+                Forza is intended for people aged 13 and older. If the maintainers learn they have collected
+                personal information from a child under 13, they will delete it promptly.
+            </p>
+            <p>This policy is effective as of December 1, 2026. Updates appear on this page.</p>
 
-        <p>
-            You should avoid including sensitive personal information unless
-            necessary for your request. Anthropic acts as an independent service
-            provider and processes this data in accordance with its own privacy
-            policy.
-        </p>
-
-        <p>Link to Anthropic's privacy policy:</p>
-
-        <ul>
-            <li>
-                <a
-                    href="https://www.anthropic.com/legal/privacy"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >Anthropic Privacy Policy</a
-                >
-            </li>
-        </ul>
-
-        <p><strong>Cookies</strong></p>
-
-        <p>
-            Forza does not use cookies directly. However, third-party
-            libraries and services used by the app may use similar technologies
-            to provide functionality, analytics, or error reporting.
-        </p>
-
-        <p><strong>Service Providers</strong></p>
-
-        <p>
-            The maintainers may use third-party providers for the following purposes:
-        </p>
-
-        <ul>
-            <li>To facilitate the Service</li>
-            <li>To provide the Service on behalf of Forza</li>
-            <li>To perform Service-related services</li>
-            <li>To assist in analyzing how the Service is used</li>
-        </ul>
-
-        <p>
-            These third parties may have access to personal information only to
-            perform tasks on behalf of Forza and are obligated not to disclose or use
-            it for any other purpose.
-        </p>
-
-        <p><strong>Data Retention</strong></p>
-
-        <p>
-            Personal information is retained only for as long as necessary to
-            provide the Service and fulfill the purposes outlined in this
-            Privacy Policy.
-        </p>
-
-        <p><strong>Your Rights</strong></p>
-
-        <p>
-            You may request access to, correction of, or deletion of your
-            personal information. Use the contact link below to ask for a private
-            way to make the request.
-        </p>
-
-        <p><strong>European Economic Area (EEA) Users</strong></p>
-
-        <p>
-            If you are located in the EEA, you have the right to request access
-            to, correction of, or deletion of your personal data, and to object
-            to or restrict certain processing activities, in accordance with
-            applicable data protection law.
-        </p>
-
-        <p><strong>Security</strong></p>
-
-        <p>
-            No method of transmission over the internet or electronic storage
-            can guarantee absolute security.
-        </p>
-
-        <p><strong>Links to Other Sites</strong></p>
-
-        <p>
-            External sites have their own privacy policies. Review those policies
-            before sharing personal information with them.
-        </p>
-
-        <p><strong>Children's Privacy</strong></p>
-
-        <p>
-            Forza is intended for people aged 13 and older. If the maintainers learn
-            they have collected personal information from a child under 13, they
-            will delete it promptly.
-        </p>
-
-        <p><strong>Changes to This Privacy Policy</strong></p>
-
-        <p>
-            The maintainers may update this Privacy Policy from time to time. Changes will be
-            posted on this page, and you are advised to review it periodically.
-        </p>
-
-        <p>This policy is effective as of 2026-02-09</p>
-
-        <p><strong>Contact Us</strong></p>
-
-        <p>
-            If you have any questions or suggestions about this Privacy Policy,
-            contact the Forza maintainers through
-            <a href="https://github.com/AJFG297/LiftLog/discussions">GitHub Discussions</a>.
-            Keep personal information out of public posts.
-        </p>
+            <h2>Contact</h2>
+            <p>
+                Ask the Forza maintainers for a private way to make a privacy request. Keep personal information
+                out of public posts.
+                <a href="https://github.com/AJFG297/LiftLog/discussions">Forza discussions</a>
+            </p>
+        </main>
     </body>
 </html>

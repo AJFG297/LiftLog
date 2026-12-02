@@ -1,6 +1,6 @@
 package expo.modules.workoutworker.utils
 
-import com.limajuice.liftlog.CurrentSetKind
+import com.ajfg297.forza.workoutworker.CurrentSetKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

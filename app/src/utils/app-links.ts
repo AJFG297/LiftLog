@@ -1,4 +1,4 @@
-export const APP_SCHEME = 'liftlog';
+export const APP_SCHEME = 'forza';
 
 export const FORZA_REPO_URL = 'https://github.com/AJFG297/LiftLog';
 export const FORZA_DOCS_BASE_URL = `${FORZA_REPO_URL}/blob/main/docs/`;

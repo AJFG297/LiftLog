@@ -52,7 +52,6 @@ const booleanPrefs: BoolPref[] = [
   { key: 'showFeed', default: true },
   { key: 'restNotifications', default: true },
   { key: 'restTimersEnabled', default: true },
-  { key: 'crashReportsEnabled', default: true },
   { key: 'welcomeWizardCompleted', default: false },
   { key: 'notesExpandedByDefault', default: true },
   { key: 'keepScreenAwakeDuringWorkout', default: true },
@@ -276,36 +275,6 @@ describe('PreferenceService - bar weight and plates', () => {
       kilograms: [25, 20, 15, 10, 5, 2.5, 1.25],
       pounds: [45, 35, 25, 10, 5, 2.5],
     });
-  });
-});
-
-// ─── proToken (has a __DEV__ write guard) ─────────────────────────────────────
-
-describe('PreferenceService - proToken', () => {
-  it('defaults to undefined and reads a stored token', async () => {
-    expect(await makeService().service.getProToken()).toBeUndefined();
-    expect(await makeService({ proToken: 'tok-123' }).service.getProToken()).toBe('tok-123');
-  });
-
-  it('does not write in __DEV__', async () => {
-    vi.stubGlobal('__DEV__', true);
-    const { service, store } = makeService();
-    await service.setProToken('tok-123');
-    expect(store.setItem).not.toHaveBeenCalled();
-  });
-
-  it('writes a truthy token outside __DEV__', async () => {
-    vi.stubGlobal('__DEV__', false);
-    const { service, store } = makeService();
-    await service.setProToken('tok-123');
-    expect(store.setItem).toHaveBeenCalledWith('proToken', 'tok-123');
-  });
-
-  it('does not write an undefined token outside __DEV__', async () => {
-    vi.stubGlobal('__DEV__', false);
-    const { service, store } = makeService();
-    await service.setProToken(undefined);
-    expect(store.setItem).not.toHaveBeenCalled();
   });
 });
 

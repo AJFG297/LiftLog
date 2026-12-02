@@ -8,8 +8,6 @@ import {
   selectBackendForFeature,
 } from '@/store/backends';
 
-import { settingsReducer } from '@/store/settings';
-
 vi.mock('@/services/api-consts', async (importOriginal) => {
   const { resolveApiBaseUrl } = await importOriginal<typeof import('@/services/api-consts')>();
   return { apiBaseUrl: resolveApiBaseUrl({ envUrl: undefined, isDev: false, platformOs: 'android' }) };
@@ -36,7 +34,6 @@ type SelectorState = Parameters<typeof selectBackendForFeature>[0];
 function stateWith(overrides: Partial<SelectorState['backends']> = {}): SelectorState {
   return {
     backends: { backends: [], assignments: {}, isHydrated: true, ...overrides },
-    settings: { ...settingsReducer(undefined, { type: 'test/init' }), proToken: 'hi' },
   };
 }
 
@@ -77,7 +74,6 @@ describe('selectResolvedBackend', () => {
       allBackends: [backend],
       assignments: { feed: builtInBackendId, aiPlanner: builtInBackendId, backup: builtInBackendId },
       isHydrated: true,
-      proToken: 'hi',
     };
 
     expect(resolveBackendForFeature({ ...state, feature: 'feed' })).toMatchObject({
@@ -88,10 +84,10 @@ describe('selectResolvedBackend', () => {
     });
     expect(resolveBackendForFeature({ ...state, feature: 'aiPlanner' })).toMatchObject({
       backend: { id: builtInBackendId, name: 'Forza' },
-      headers: { Authorization: 'Bearer RevenueCat hi' },
-      requiresPro: false,
+      url: 'https://api.example.com',
+      isBuiltIn: true,
+      headers: {},
     });
-    expect(resolveBackendForFeature({ ...state, proToken: undefined, feature: 'aiPlanner' })?.requiresPro).toBe(true);
     expect(resolveBackendForFeature({ ...state, feature: 'backup' })).toBeUndefined();
   });
 
@@ -107,7 +103,7 @@ describe('selectResolvedBackend', () => {
     expect(selectBackendForFeature(state, 'feed')?.headers).toEqual({ 'X-Api-Key': 'secret' });
   });
 
-  it('keeps the pro token off a self-hosted planner', () => {
+  it('carries self-hosted planner headers through', () => {
     const state = stateWith({ backends: [selfHosted], assignments: { aiPlanner: 'self' } });
 
     expect(selectBackendForFeature(state, 'aiPlanner')?.headers).toEqual({ 'X-Api-Key': 'secret' });

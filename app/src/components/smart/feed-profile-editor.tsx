@@ -4,12 +4,19 @@ import Form from '@/components/presentation/foundation/form';
 import LabelledFormRow from '@/components/presentation/foundation/labelled-form-row';
 import ListSwitch from '@/components/presentation/foundation/list-switch';
 import { Remote } from '@/components/presentation/foundation/remote';
+import { useActionEffect } from '@/hooks/useActionEffect';
 import { spacing } from '@/hooks/useAppTheme';
 import { FeedIdentity } from '@/models/feed-models';
 import { useAppSelector } from '@/store';
-import { resetFeedAccount, selectFeedIdentityRemote, updateFeedIdentity } from '@/store/feed';
+import {
+  deleteFeedAccount,
+  feedAccountDeleted,
+  resetFeedAccount,
+  selectFeedIdentityRemote,
+  updateFeedIdentity,
+} from '@/store/feed';
 import { useTranslate } from '@tolgee/react';
-import { Href, Stack } from 'expo-router';
+import { Href, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { List, TextInput } from 'react-native-paper';
@@ -23,6 +30,8 @@ export function getFeedProfileEditorHref(opts?: { focusPublish?: boolean }): Hre
 export function FeedProfileEditor({ focusPublish }: { focusPublish: boolean }) {
   const { t } = useTranslate();
   const identityRemote = useAppSelector(selectFeedIdentityRemote);
+  const router = useRouter();
+  useActionEffect(feedAccountDeleted, () => router.replace('/settings'));
   return (
     <FullHeightScrollView avoidKeyboard scrollStyle={{ padding: spacing.pageHorizontalMargin }}>
       <Stack.Screen options={{ title: t('feed.manage.title') }} />
@@ -44,6 +53,7 @@ function FeedProfileForm({ identity, focusPublish }: { identity: FeedIdentity; f
     dispatch(resetFeedAccount({ fromUserAction: true }));
   };
   const [resetAccountDialogOpen, setResetAccountDialogOpen] = useState(false);
+  const [deleteAccountDialogOpen, setDeleteAccountDialogOpen] = useState(false);
   return (
     <View
       style={{
@@ -92,6 +102,18 @@ function FeedProfileForm({ identity, focusPublish }: { identity: FeedIdentity; f
         onOk={resetAccount}
         okText={t('feed.reset_account.button')}
         onCancel={() => setResetAccountDialogOpen(false)}
+      />
+      <Button onPress={() => setDeleteAccountDialogOpen(true)}>{t('feed.delete_account.button')}</Button>
+      <ConfirmationDialog
+        headline={t('feed.delete_account.button')}
+        textContent={t('feed.delete_account.confirm.body')}
+        open={deleteAccountDialogOpen}
+        onOk={() => {
+          setDeleteAccountDialogOpen(false);
+          dispatch(deleteFeedAccount({ fromUserAction: true }));
+        }}
+        okText={t('feed.delete_account.button')}
+        onCancel={() => setDeleteAccountDialogOpen(false)}
       />
     </View>
   );

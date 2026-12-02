@@ -118,7 +118,7 @@ When the check needs data to start from, run `verify.sh seed <fixture>` instead 
   client's developer-menu sheet, taps through the welcome wizard on a fresh install (Next, Next, Get started),
   returns to Home from any other tab or pushed page, and waits for Home's `home-range` switch. It's safe to
   re-run wherever the app was left.
-- `clear`: wipes the app's data on this slot's emulator only (`pm clear com.ajfg297.liftlog`), then reopens the
+- `clear`: wipes the app's data on this slot's emulator only (`pm clear com.ajfg297.forza`), then reopens the
   app on Metro. Run `ready.yaml` next: the app is back to a first run, with the welcome wizard. Use it to start a
   check from empty data without reinstalling.
 
@@ -198,7 +198,7 @@ Write a Maestro flow and run it against the verify device. Start from `app/.maes
 .claude/skills/verify-liftlog/verify.sh flow <path/to/flow.yaml> [label]
 ```
 
-- Every flow starts with `appId: com.ajfg297.liftlog`, `---`, then `- launchApp` and `extendedWaitUntil: {visible:
+- Every flow starts with `appId: com.ajfg297.forza`, `---`, then `- launchApp` and `extendedWaitUntil: {visible:
   'Home', timeout: 60000}`. `launchApp` restarts the app, which reconnects to the slot's Metro because the dev
   client remembers the URL `up` opened. Don't use `openLink` with a dev-client URL: other installed apps claim the
   same scheme, so the link stops on an "Open with" chooser. Put scratch flows in the run's evidence directory, not
@@ -268,7 +268,7 @@ What counts as proof:
 
 - **Exercise the real user path.** Tap through the UI the way a user would. Don't reach into Redux, don't write to
   SQLite, and don't open deep links that skip the screens under test. Use a deep link only when the feature itself
-  is a deep link (`liftlog://`, `.liftlogplan` import).
+  is a deep link (`forza://`, `.forzaplan` import).
 - **Capture the action and the result.** `takeScreenshot` right after the key tap and again on the resulting screen,
   not only at the end.
 - **Verify the side effect as well as the pixels.** Anything that persists must show up in a second view: reopen it

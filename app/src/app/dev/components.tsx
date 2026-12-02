@@ -25,7 +25,7 @@ const MUSCLES = ['Chest', 'Back', 'Legs', 'Shoulders'];
 
 /**
  * Every foundation primitive on one page, for checking them in light and dark and with different accents.
- * Not linked from the app; open `liftlog://dev/components`. English only.
+ * Not linked from the app; open `forza://dev/components`. English only.
  */
 export default function DevComponentsRoute() {
   if (!__DEV__) {

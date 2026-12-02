@@ -17,7 +17,7 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export JAVA_HOME="${VERIFY_JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
 export EXPO_NO_TELEMETRY=1 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
-APP_ID="com.ajfg297.liftlog"
+APP_ID="com.ajfg297.forza"
 APK="$APP_DIR/android/app/build/outputs/apk/debugOptimized/app-debugOptimized.apk"
 
 # Evidence survives `down`; only STATE_DIR (pids, logs and Metro cache of the live instance) is removed.
@@ -72,7 +72,8 @@ set_target() { # set_target <avd> <emu port> <metro port>
   EMU_PORT="$2"
   METRO_PORT="$3"
   SERIAL="emulator-$EMU_PORT"
-  DEV_URL="exp+liftlog://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A$METRO_PORT"
+  # Follows expo.slug in app/app.json ("forza").
+  DEV_URL="exp+forza://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A$METRO_PORT"
 }
 
 # Sets SLOT, AVD, EMU_PORT, METRO_PORT, SERIAL and DEV_URL for slot <n>: what the slot recorded at `up`, or

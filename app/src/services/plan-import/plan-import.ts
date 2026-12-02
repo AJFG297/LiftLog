@@ -23,12 +23,12 @@ export type PlanImportResult =
   | { ok: false; failure: Exclude<PlanImportFailure, 'noRoutineTable'>; error: string };
 
 /**
- * Turns an imported file into a plan: a `.liftlogplan` through the plan file parser, an .xlsx or .csv
- * through the routine table parser. The plan from a spreadsheet is named after the file.
+ * Turns an imported file into a plan: a `.forzaplan` (or legacy `.liftlogplan`) through the plan file
+ * parser, an .xlsx or .csv through the routine table parser. The plan from a spreadsheet is named after the file.
  */
 export function parsePlanImport(file: ImportFile): PlanImportResult {
   const kind = importFileKindOf(file);
-  if (kind === 'liftlogplan') {
+  if (kind === 'plan') {
     return parseProgramBlueprintFile(file.bytes);
   }
   if (kind === 'legacySpreadsheet') {

@@ -30,7 +30,7 @@ work to find the docs relevant to your area, and update it whenever you add, rem
 - [Components.md](./Components.md) - the redesign's own primitives in `components/presentation/foundation/`
   (Card, Chip, ChipRow, SearchField, SegmentedControl, RoundIconButton, ListRow, SetBadge, ProgressBar,
   Toast), their accessibility rules (roles, labels, 44pt targets via `hitSlopFor`), the native-sheet
-  convention (`formSheetOptions` + `SheetHeader`), haptics, and the `liftlog://dev/components` screen.
+  convention (`formSheetOptions` + `SheetHeader`), haptics, and the `forza://dev/components` screen.
 
 - [UX.md](./UX.md) - interaction rules every screen follows, read before designing or building a screen,
   sheet or control. Starts with dismiss the innermost layer first: back and swipe-down close an open pad,
@@ -74,7 +74,8 @@ work to find the docs relevant to your area, and update it whenever you add, rem
   behaves (placeholder, typing, ± steps), the step per equipment and unit, the accessory row (plate
   maths, per dumbbell, on the stack, RPE chips), and the bar and plate preferences behind plate maths.
   Also the edit exercise sheet's targets pad, for sets and reps and for cardio rounds, minutes and distance.
-- [PlanFileFormat.md](./PlanFileFormat.md) - the `.liftlogplan` file format, how plans are imported and
+- [PlanFileFormat.md](./PlanFileFormat.md) - the `.forzaplan` file format (legacy `.liftlogplan` also
+  imports), how plans are imported and
   exported (exercises linked by name, `exerciseId` optional), importing a routine from an `.xlsx` or `.csv`
   spreadsheet (the header aliases and cell grammar the parser reads, and Convert with AI when none is found),
   and the Claude skill that authors plan files against the schema.
@@ -86,17 +87,20 @@ work to find the docs relevant to your area, and update it whenever you add, rem
 - [RemoteBackup.md](./RemoteBackup.md) — the automatic remote backup: the app-side settings, the HTTPS
   requirement, and the contract a self-hosted backup endpoint must satisfy.
 
-- [PrivacyPolicy.md](./PrivacyPolicy.md) - local workout storage, data sent by optional features, and
-  how to contact the maintainers about privacy.
+- [PrivacyPolicy.md](./PrivacyPolicy.md) - local workout storage, Health Connect and Apple Health write-only
+  export, data sent by optional features, and how to contact the maintainers about privacy.
+- [delete-account.html](../site/delete-account.html) - the public feed account deletion instructions
+  for people who have Forza installed or have already uninstalled it.
 
 ## Running it yourself
 
 - [BrowserVerification.md](./BrowserVerification.md) - the emulator-free shared workout prototype for
   Codex cloud agents: Regular and Large viewport checks, commands, evidence, adapters, coverage, long-press strip reordering, and native exclusions.
 
-- [PhoneBuilds.md](./PhoneBuilds.md) - getting a change onto the two Android phones: when a change needs a
-  new build and when an EAS Update is enough (including tooling-only fingerprint mismatches), the
-  commands for each, rollback, and keeping both phones on the same version.
+- [PhoneBuilds.md](./PhoneBuilds.md) - getting a change onto phones and Google Play Internal Testing: when
+  a change needs a new build or `.aab` versus an EAS Update (including tooling-only fingerprint
+  mismatches), migrating existing phones to `com.ajfg297.forza`, commands, rollback, and keeping phones
+  on the same version.
 - [SelfHosting.md](./SelfHosting.md) — quickstart for running your own backend: a copy-paste Docker
   Compose file, how to point the app at it, and the environment variables that switch on the feed,
   remote backup, and AI planner. Pairs with the [backend README](../backend/README.md).

@@ -1,4 +1,4 @@
-appId: com.ajfg297.liftlog
+appId: com.ajfg297.forza
 ---
 # Logs one Legs workout from Home's Up next card and dates it DAYS_AGO days back. FIRST 'true' types
 # the starting weights; later workouts keep the weights carried over, which the first exercise's

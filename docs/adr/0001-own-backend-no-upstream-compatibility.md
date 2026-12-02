@@ -37,5 +37,5 @@ layer.
   the legacy key-value/protobuf imports, the legacy current-session lift and the protobuf backup
   restore.
 - Follow-up completed with the Forza rebrand. Production builds get the built-in backend URL from
-  `EXPO_PUBLIC_BACKEND_URL`. Share links use the app's `liftlog://` scheme. See [Backends](../Backends.md).
+  `EXPO_PUBLIC_BACKEND_URL`. Share links use the app's `forza://` scheme. See [Backends](../Backends.md).
 - The app remains AGPL-3.0, so distributed builds and a hosted modified backend must offer their source.

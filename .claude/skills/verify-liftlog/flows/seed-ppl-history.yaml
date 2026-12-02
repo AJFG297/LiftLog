@@ -1,4 +1,4 @@
-appId: com.ajfg297.liftlog
+appId: com.ajfg297.forza
 ---
 # Seed flow for the ppl-history fixture (see ../fixtures/README.md, and keep it in sync with this
 # flow). Builds the data through the real UI on a cleared app: `verify.sh fixture ppl-history` runs

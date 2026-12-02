@@ -7,7 +7,6 @@ import { GeneralMessage } from '@/components/presentation/ai-planner/general-mes
 import { PlanMessage } from '@/components/presentation/ai-planner/plan-message';
 import { SharedProgramMessage } from '@/components/presentation/ai-planner/shared-program-message';
 import { SharedSpreadsheetMessage } from '@/components/presentation/ai-planner/shared-spreadsheet-message';
-import { ProPrompt } from '@/components/presentation/ai-planner/pro-prompt';
 import { UpdatePrompt } from '@/components/presentation/ai-planner/update-prompt';
 
 export function ChatBubble(props: {
@@ -50,7 +49,6 @@ export function ChatBubble(props: {
           .with({ type: 'sharedSpreadsheet' }, (message) => (
             <SharedSpreadsheetMessage isUser={isUser} message={message} />
           ))
-          .with({ type: 'purchasePro' }, () => <ProPrompt />)
           .with({ type: 'updateRequired' }, () => <UpdatePrompt />)
           .exhaustive()}
         {message.isLoading && <ChatLoader />}

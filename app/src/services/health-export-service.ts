@@ -4,6 +4,8 @@ export class HealthExportService implements HES {
     return false;
   }
   async exportWorkout() {}
-  async requestPermission() {}
+  async requestPermission() {
+    return false;
+  }
   async deleteWorkout() {}
 }

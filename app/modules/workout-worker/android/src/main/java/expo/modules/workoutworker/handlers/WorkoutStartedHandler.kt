@@ -1,8 +1,8 @@
 package expo.modules.workoutworker.handlers
 
 
-import com.limajuice.liftlog.WorkoutMessage
-import com.limajuice.liftlog.WorkoutStartedEvent
+import com.ajfg297.forza.workoutworker.WorkoutMessage
+import com.ajfg297.forza.workoutworker.WorkoutStartedEvent
 import expo.modules.workoutworker.utils.WorkoutNotificationManager
 import kotlin.time.ExperimentalTime
 

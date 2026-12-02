@@ -1,4 +1,4 @@
-appId: com.ajfg297.liftlog
+appId: com.ajfg297.forza
 ---
 # Finishes the live workout, rates it Good on the summary, then moves it DAYS_AGO days into the past
 # (redate.yaml), so the seeded history spreads over the last two weeks.
