@@ -155,7 +155,11 @@ describe('permanent feed account deletion', () => {
 
     expect(service.deleteFeedIdentityAsync).toHaveBeenCalledExactlyOnceWith(identity);
     await expectTableCounts(0);
-    expect(store.getState().feed).toEqual({ ...feedReducer(undefined, { type: '@@init' }), isHydrated: true });
+    expect(store.getState().feed).toEqual({
+      ...feedReducer(undefined, { type: '@@init' }),
+      isHydrated: true,
+      generation: 1,
+    });
     expect(store.getState().settings.showFeed).toBe(false);
     expect(await preferences.getPreference('showFeed')).toBe(false);
     expect(store.dispatchedActions).toContainEqual(feedAccountDeleted());
