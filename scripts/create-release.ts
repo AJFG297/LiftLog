@@ -94,7 +94,7 @@ if (!version) {
 }
 
 // Write notes to a temp file
-const tmpFile = join(tmpdir(), `liftlog-release-notes-${version}.md`);
+const tmpFile = join(tmpdir(), `forza-release-notes-${version}.md`);
 writeFileSync(tmpFile, notes.stdout);
 
 console.log("Created temp file " + tmpFile + ". Opening..");
@@ -112,7 +112,7 @@ console.log("Generating app store release notes...");
 const generatedStoreNotes = await generateStoreNotes(rawNotes);
 
 // Write store notes to a temp file for editing
-const storeNotesFile = join(tmpdir(), `liftlog-store-notes-${version}.txt`);
+const storeNotesFile = join(tmpdir(), `forza-store-notes-${version}.txt`);
 writeFileSync(storeNotesFile, generatedStoreNotes);
 
 console.log("Opening store notes for editing...");
@@ -133,9 +133,9 @@ if (["n", "no"].includes(releaseAnswer.toLocaleLowerCase())) {
 
 // Create the release using gh CLI, passing notes file
 if (prereleaseFlag) {
-  await $`gh release create ${version} --title ${version} --notes-file ${tmpFile} --prerelease`;
+  await $`gh release create ${version} --target ${localHash} --title ${version} --notes-file ${tmpFile} --prerelease`;
 } else {
-  await $`gh release create ${version} --title ${version} --notes-file ${tmpFile}`;
+  await $`gh release create ${version} --target ${localHash} --title ${version} --notes-file ${tmpFile}`;
 }
 
 // Clean up temp files
@@ -165,7 +165,7 @@ for (const { name, inputs } of workflows) {
     `${key}=${value}`,
   ]);
   try {
-    await $`gh workflow run ${name} ${inputArgs}`;
+    await $`gh workflow run ${name} --ref ${version} -f commit_sha=${localHash} ${inputArgs}`;
     console.log(`  ✓ Triggered ${name}`);
   } catch (err) {
     console.error(`  ✗ Failed to trigger ${name}:`, err);

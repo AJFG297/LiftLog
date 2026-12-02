@@ -1,6 +1,6 @@
 # Storage
 
-LiftLog persists on-device data in two places. Which one you use depends on what kind of data it is:
+Forza persists on-device data in two places. Which one you use depends on what kind of data it is:
 
 |                          | Preferences                                                      | User data                                                                               |
 | ------------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------- |

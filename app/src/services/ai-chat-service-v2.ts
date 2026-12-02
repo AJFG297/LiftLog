@@ -7,7 +7,6 @@ import { HubConnectionFactory } from '@/services/hub-connection-factory';
 import { selectBackendForFeature } from '@/store/backends';
 import { ResolvedBackendForFeature } from '@/models/backend';
 import { RootState } from '@/store';
-import Purchases from 'react-native-purchases';
 import { selectPreferredWeightUnit } from '@/store/settings';
 
 /** A connection belongs to the address and headers it was opened with; either changing needs a new one. */
@@ -27,12 +26,6 @@ export class AiChatServiceV2 {
 
   async *introduce(): AsyncIterableIterator<AiChatResponseV2> {
     const preferredWeightUnit = selectPreferredWeightUnit(this.getState());
-    if (this.requiresPro()) {
-      yield {
-        type: 'purchasePro',
-      };
-      return;
-    }
     const subject = await this.setupResponseListening();
     void this.connection
       ?.invoke(
@@ -47,12 +40,6 @@ export class AiChatServiceV2 {
   }
 
   async *sendMessage(message: string): AsyncIterableIterator<AiChatResponseV2> {
-    if (this.requiresPro()) {
-      yield {
-        type: 'purchasePro',
-      };
-      return;
-    }
     const subject = await this.setupResponseListening();
     void this.connection?.invoke('SendMessage', message, aiPlanMigrations.latestVersion).finally(() => subject.end());
     yield* subject;
@@ -80,10 +67,6 @@ export class AiChatServiceV2 {
     this.connection = undefined;
     this.connectedTo = undefined;
     await connection?.stop().catch(console.error);
-  }
-
-  private requiresPro(): boolean {
-    return selectBackendForFeature(this.getState(), 'aiPlanner')?.requiresPro ?? false;
   }
 
   private async setupResponseListening() {
@@ -118,12 +101,11 @@ export class AiChatServiceV2 {
         }
       });
 
-      await connection.start().catch(async (e) => {
+      await connection.start().catch((e) => {
         this.connection = undefined;
         this.connectedTo = undefined;
         if (e) {
           console.error(e);
-          await Purchases.syncPurchases().catch(console.error);
         }
       });
     }
@@ -142,7 +124,7 @@ export class AiChatServiceV2 {
             .returnType<AiChatResponseV2>()
             .with(
               {
-                type: P.union('messageResponse', 'purchasePro', 'updateRequired'),
+                type: P.union('messageResponse', 'updateRequired'),
               },
               (chatMessage) => chatMessage,
             )

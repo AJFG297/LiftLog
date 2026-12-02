@@ -1,6 +1,6 @@
 # Storage Migrations
 
-LiftLog stores everything on-device as JSON (sessions, programs, the social
+Forza stores everything on-device as JSON (sessions, programs, the social
 feed, etc.). Those shapes change over time, but data already on a user's phone
 does not. **Migrations** bring any previously-persisted value up to the shape the
 app currently expects.

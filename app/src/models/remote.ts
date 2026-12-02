@@ -27,6 +27,10 @@ export abstract class RemoteData<T, TError = unknown> {
 
   abstract match<R>(handlers: RemoteDataMatchHandlers<T, TError, R>): R;
 
+  isNotAsked(): boolean {
+    return this.type === 'notAsked';
+  }
+
   isLoading(): this is RemoteDataLoading<T> {
     return this.match({
       loading: () => true,

@@ -5,7 +5,7 @@ import { UnsupportedVersionError } from '@/models/storage/versions/migrations/mi
 import { validateLatestProgramBlueprint } from '@/models/storage/versions/latest/validate-blueprint';
 import { fromJsonBytes, toJsonBytes } from '@/services/encryption-service';
 
-export const PLAN_FILE_EXTENSION = 'liftlogplan';
+export const PLAN_FILE_EXTENSION = 'forzaplan';
 export const PLAN_FILE_MIME = 'application/json';
 
 /**
@@ -31,7 +31,7 @@ export function serializeProgramBlueprint(blueprint: ProgramBlueprint): Uint8Arr
 }
 
 /**
- * Parses the bytes of a `.liftlogplan` file into a {@link ProgramBlueprint}.
+ * Parses the bytes of a `.forzaplan` (or legacy `.liftlogplan`) file into a {@link ProgramBlueprint}.
  * Any historical version is upgraded to the latest before it is validated
  * against the latest schema - validation is the final trust gate.
  */

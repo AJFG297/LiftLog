@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('react-native-purchases', () => ({
-  default: { configure: vi.fn(), getCustomerInfo: vi.fn(), syncPurchases: vi.fn() },
-}));
-
 import { createAddEffectTestBed } from '@/utils/__test__/add-effect-testbed';
 import { applySettingsEffects } from '@/store/settings/effects';
 import { combineReducers } from '@reduxjs/toolkit';
@@ -15,7 +11,6 @@ import {
   setDismissedAndroidPreviewReleaseId,
   setExportToHealthAggregator,
   setIsHydrated,
-  setProToken,
   setScaleWarmupsWithWorkingWeight,
   settingsReducer,
 } from '@/store/settings';
@@ -44,7 +39,6 @@ describe('settings slice - generated preference actions', () => {
 function makeTestBed(isHydrated: boolean, extraServices?: Record<string, unknown>) {
   const preferenceService = {
     setPreference: vi.fn(() => Promise.resolve()),
-    setProToken: vi.fn(() => Promise.resolve()),
   };
   const testBed = createAddEffectTestBed({
     initialState: { settings: { isHydrated } },
@@ -73,21 +67,46 @@ describe('settings effects - generic persistence', () => {
   });
 
   it('routes a persist:false key through its bespoke effect, not the generic one', async () => {
-    const { testBed, preferenceService } = makeTestBed(true);
-    await testBed.dispatchHandled(setProToken('tok'));
-    expect(preferenceService.setProToken).toHaveBeenCalledWith('tok');
+    const appIconService = fakeAppIconService({ supported: true });
+    const { testBed, preferenceService } = makeTestBed(true, { appIconService });
+    await testBed.dispatchHandled(setAppIcon('forest'));
+    expect(appIconService.setIcon).toHaveBeenCalledWith('forest');
     expect(preferenceService.setPreference).not.toHaveBeenCalled();
   });
 });
 
 describe('settings effects - exportToHealthAggregator gate', () => {
-  it('reverts and does not persist when export is unavailable', async () => {
-    const healthExportService = { canExport: vi.fn(() => false), requestPermission: vi.fn() };
-    const { testBed, preferenceService } = makeTestBed(true, { healthExportService });
-    await testBed.dispatchHandled(setExportToHealthAggregator(true));
-    expect(testBed.getDispatchedAction(setExportToHealthAggregator).payload).toBe(false);
-    expect(preferenceService.setPreference).not.toHaveBeenCalled();
-  });
+  it.each(['unavailable', 'denied', 'throws'] as const)(
+    'reverts and persists false when export is %s',
+    async (outcome) => {
+      const failure = new Error('Permission request failed');
+      const requestPermission = vi.fn(async () => {
+        if (outcome === 'throws') throw failure;
+        return false;
+      });
+      const healthExportService = { canExport: () => outcome !== 'unavailable', requestPermission };
+      const preferenceService = { setPreference: vi.fn(async () => {}) };
+      const testBed = createAddEffectTestBed({
+        reducer: combineReducers({ settings: settingsReducer }),
+        initialState: { settings: { isHydrated: true } },
+        services: { preferenceService, healthExportService },
+        runDispatchedEffects: true,
+      });
+      applySettingsEffects(testBed.addEffect);
+
+      await testBed.dispatchHandled(setExportToHealthAggregator(true));
+
+      expect(testBed.getState().settings.exportToHealthAggregator).toBe(false);
+      expect(testBed.getDispatchedAction(setExportToHealthAggregator).payload).toBe(false);
+      expect(preferenceService.setPreference).toHaveBeenCalledExactlyOnceWith('exportToHealthAggregator', false);
+      if (outcome === 'throws') {
+        expect(testBed.mockServices.logger.error).toHaveBeenCalledWith(
+          'Failed to request health export permissions',
+          failure,
+        );
+      }
+    },
+  );
 });
 
 // Stands in for the launcher: `current` is what the OS shows.
@@ -133,7 +152,6 @@ describe('settings effects - appIcon', () => {
       getLastSuccessfulRemoteBackupHash: vi.fn(() => Promise.resolve(undefined)),
       getLastBackupTime: vi.fn(() => Promise.resolve(undefined)),
       getLastBackupBackendId: vi.fn(() => Promise.resolve(undefined)),
-      getProToken: vi.fn(() => Promise.resolve(undefined)),
     };
     const testBed = createAddEffectTestBed({
       initialState: { settings: { isHydrated: false } },
@@ -248,7 +266,6 @@ describe('settings effects - appIcon', () => {
       getLastSuccessfulRemoteBackupHash: vi.fn(() => Promise.resolve(undefined)),
       getLastBackupTime: vi.fn(() => Promise.resolve(undefined)),
       getLastBackupBackendId: vi.fn(() => Promise.resolve(undefined)),
-      getProToken: vi.fn(() => Promise.resolve(undefined)),
     };
     const testBed = createAddEffectTestBed({
       initialState: { settings: { isHydrated: false } },

@@ -3,8 +3,6 @@
   "ai.planner.title": "MI Tervező",
   "ai.restart_chat.button": "Csevegés újraindítása",
   "ai.type_your_message.placeholder": "Ide írd az üzeneted",
-  "ai.upgrade_to_pro.button": "Frissítés Pro verzióra",
-  "ai.upgrade_to_pro.explanation": "Ezzel elérhetővé válik az MI Tervező, amely egy kifejezetten rád és céljaidra szabott tervet állít össze. <br>Ez egy egyszeri vásárlás, amely a következőket tartalmazza:",
   "backup.api_key.label": "API Kulcs",
   "backup.automatic_remote.subtitle": "Biztonsági mentés küldése külső szerverre. Csak haladó felhasználók számára",
   "backup.automatic_remote.title": "Automatikus külső biztonsági mentés",

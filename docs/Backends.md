@@ -48,7 +48,10 @@ screen.
 
 ### AI planner
 
-The built-in planner requires Pro. A self-hosted planner uses the credentials configured for its backend.
+Forza sends the headers configured for the AI planner's assigned backend. The app no longer sends
+RevenueCat purchase tokens. If your self-hosted planner uses `X-API-Key` or forward auth, add the
+server as a custom backend in **You → Backends**, set the required headers, and assign it to the AI
+planner. The built-in `EXPO_PUBLIC_BACKEND_URL` backend has no editable headers in the app.
 
 ### Feed - moving it destroys your account
 
@@ -61,5 +64,5 @@ Changing the feed backend:
 The app confirms before doing any of this. If the old server cannot be reached the switch still goes
 through, and your data will be deleted off the old server after it expires.
 
-Share links use the `liftlog://` scheme. Recipients need Forza installed and the same feed backend
+Share links use the `forza://` scheme. Recipients need Forza installed and the same feed backend
 as the sender.

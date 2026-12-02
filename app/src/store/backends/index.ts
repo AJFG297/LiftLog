@@ -2,7 +2,6 @@ import {
   Backend,
   BackendAssignments,
   BackendFeature,
-  BackendHeader,
   backendHeaderRecord,
   BackendId,
   backendSupportsFeature,
@@ -12,7 +11,6 @@ import {
   ResolvedBackendForFeature,
 } from '@/models/backend';
 import { apiBaseUrl } from '@/services/api-consts';
-import { SettingsRootState } from '@/store/settings';
 import { createAction, createSelector, createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 export function createBuiltInBackend(url: string): Backend | undefined {
@@ -133,31 +131,22 @@ export function resolveBackendForFeature({
   allBackends,
   assignments,
   isHydrated,
-  proToken,
   feature,
 }: {
   allBackends: Backend[];
   assignments: BackendAssignments;
   isHydrated: boolean;
-  proToken: string | undefined;
   feature: BackendFeature;
 }): ResolvedBackendForFeature | undefined {
   const backend = isHydrated ? backendFor(allBackends, assignments, feature) : undefined;
   if (!backend) {
     return undefined;
   }
-  const isBuiltIn = backend.id === builtInBackendId;
-  const usesProToken = isBuiltIn && feature === 'aiPlanner';
-  const requiresProToken = usesProToken && !proToken;
   return {
     backend,
     url: backend.url,
-    requiresPro: requiresProToken,
-    headers: backendHeaderRecord({
-      ...backend,
-      headers: [...backend.headers, ...(usesProToken ? getProTokenHeaders(proToken) : [])],
-    }),
-    isBuiltIn,
+    headers: backendHeaderRecord(backend),
+    isBuiltIn: backend.id === builtInBackendId,
   };
 }
 
@@ -166,20 +155,9 @@ export const selectBackendForFeature = createSelector(
   selectAllBackends,
   selectBackendAssignments,
   selectBackendsAreHydrated,
-  (state: SettingsRootState) => state.settings.proToken,
   (_: BackendsRootState, feature: BackendFeature) => feature,
-  (allBackends, assignments, isHydrated, proToken, feature) =>
-    resolveBackendForFeature({ allBackends, assignments, isHydrated, proToken, feature }),
+  (allBackends, assignments, isHydrated, feature) =>
+    resolveBackendForFeature({ allBackends, assignments, isHydrated, feature }),
 );
 
 export const backendsReducer = backendsSlice.reducer;
-
-function getProTokenHeaders(proToken: string | undefined): BackendHeader[] {
-  if (!proToken) {
-    return [];
-  }
-  if (__DEV__) {
-    return [{ name: 'X-API-Key', value: proToken }];
-  }
-  return [{ name: 'Authorization', value: `Bearer RevenueCat ${proToken}` }];
-}

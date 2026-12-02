@@ -32,7 +32,7 @@ describe('addExportBackupEffects', () => {
 
     expect(fileExportService.exportBytes).toHaveBeenCalledOnce();
     const [fileName, , contentType] = fileExportService.exportBytes.mock.calls[0]!;
-    expect(fileName).toMatch(/^export\.liftlogbackup\.\d{8}_\d{6}\.sqlite\.gz$/);
+    expect(fileName).toMatch(/^export\.forzabackup\.\d{8}_\d{6}\.sqlite\.gz$/);
     expect(contentType).toBe('application/octet-stream');
   });
 

@@ -7,7 +7,6 @@ import {
   setIsHydrated,
   setLastBackup,
   setPreferredLanguage,
-  setProToken,
 } from '@/store/settings';
 import {
   buildPreferenceAction,
@@ -24,8 +23,7 @@ import { addImportBackupEffects } from '@/store/settings/import-backup-effects';
 import { addImportExternalEffects } from '@/store/settings/import-external-effects';
 import { addRemoteBackupEffects } from '@/store/settings/remote-backup-effects';
 
-import Purchases from 'react-native-purchases';
-import { I18nManager, Platform } from 'react-native';
+import { I18nManager } from 'react-native';
 import { detectLanguageFromDateLocale } from '@/utils/language-detector';
 import { supportedLanguages } from '@/services/tolgee';
 import { initializeStoredSessionsStateSlice } from '@/store/stored-sessions';
@@ -83,31 +81,6 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
         ),
       );
 
-      const proToken = await preferenceService.getProToken();
-      dispatch(setProToken(proToken));
-
-      // Only builds made with a RevenueCat key set it up; configure() throws without one, which would stop
-      // the app from hydrating. A sideloaded build without the key behaves like a dev build: no purchases.
-      const revenueCatApiKey =
-        Platform.OS === 'ios'
-          ? process.env.EXPO_PUBLIC_REVENUECAT_APPLE_API_KEY
-          : Platform.OS === 'android'
-            ? process.env.EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY
-            : undefined;
-      if (!__DEV__ && revenueCatApiKey) {
-        Purchases.configure({ apiKey: revenueCatApiKey });
-      }
-      // migrate pro token to a revenuecat
-      if (proToken && !proToken.startsWith('$RCAnonymousID')) {
-        try {
-          const customerInfo = await Purchases.getCustomerInfo();
-          await Purchases.syncPurchases();
-          dispatch(setProToken(customerInfo.originalAppUserId));
-          await preferenceService.setProToken(customerInfo.originalAppUserId);
-        } catch (err) {
-          logger.error('Failed to migrate user', err);
-        }
-      }
       dispatch(setIsHydrated(true));
       dispatch(initializeStoredSessionsStateSlice());
       const end = performance.now();
@@ -139,19 +112,30 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
     I18nManager.forceRTL(!!languageSettings?.isRTL);
   });
 
+  let latestHealthExportRequest = 0;
   addEffect(
     setExportToHealthAggregator,
-    async (action, { stateAfterReduce, dispatch, extra: { preferenceService, healthExportService } }) => {
-      if (action.payload && !healthExportService.canExport()) {
-        dispatch(setExportToHealthAggregator(false));
+    async (action, { stateAfterReduce, dispatch, extra: { preferenceService, healthExportService, logger } }) => {
+      if (!stateAfterReduce.settings.isHydrated) {
+        if (action.payload && !healthExportService.canExport()) dispatch(setExportToHealthAggregator(false));
         return;
       }
-      if (stateAfterReduce.settings.isHydrated) {
-        if (action.payload) {
-          await healthExportService.requestPermission();
+
+      const requestId = ++latestHealthExportRequest;
+      if (action.payload) {
+        let granted = false;
+        try {
+          granted = healthExportService.canExport() && (await healthExportService.requestPermission());
+        } catch (error) {
+          logger.error('Failed to request health export permissions', error);
         }
-        await preferenceService.setPreference('exportToHealthAggregator', action.payload);
+        if (requestId !== latestHealthExportRequest) return;
+        if (!granted) {
+          dispatch(setExportToHealthAggregator(false));
+          return;
+        }
       }
+      await preferenceService.setPreference('exportToHealthAggregator', action.payload);
     },
   );
 
@@ -197,12 +181,6 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
     await pending;
     if (reconcileTo !== null && requestId === latestAppIconRequest && getState().settings.appIcon !== reconcileTo) {
       dispatch(setAppIcon(reconcileTo));
-    }
-  });
-
-  addEffect(setProToken, async (action, { stateAfterReduce, extra: { preferenceService } }) => {
-    if (stateAfterReduce.settings.isHydrated) {
-      await preferenceService.setProToken(action.payload);
     }
   });
 

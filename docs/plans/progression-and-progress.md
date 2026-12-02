@@ -1,8 +1,8 @@
-# Why LiftLog progresses each routine exercise separately
+# Why Forza progresses each routine exercise separately
 
-Suppose you bench press on Monday and Friday. On Monday you train heavy. On Friday you use a lighter load for more reps. To choose next Monday’s weight, LiftLog needs to know how the last **heavy** bench session went. The exercise name alone cannot tell it that.
+Suppose you bench press on Monday and Friday. On Monday you train heavy. On Friday you use a lighter load for more reps. To choose next Monday’s weight, Forza needs to know how the last **heavy** bench session went. The exercise name alone cannot tell it that.
 
-Adaptive training follows one exercise in one saved routine. You choose the starting load, the rep target, and the size of the increase. LiftLog keeps the assignment with the workout. The reps and weights you enter record what you actually did. The assignment tells you what to lift next. Your logged sets show how much progress you made.
+Adaptive training follows one exercise in one saved routine. You choose the starting load, the rep target, and the size of the increase. Forza keeps the assignment with the workout. The reps and weights you enter record what you actually did. The assignment tells you what to lift next. Your logged sets show how much progress you made.
 
 ## A gain can come before a weight increase
 
@@ -22,18 +22,18 @@ The workout keeps its opening target even if you type a different weight. Later,
 
 Suppose two lifters complete 12, 12, and 12 at the same weight. One wants to finish each set with two reps in reserve. The other only wants to reach the rep target. The first lifter records that the last set took everything. They repeat the load because the last set missed their effort goal. The second lifter earns the next step from the reps alone. A blank effort field supplies no evidence about effort.
 
-Past increases matter too. Suppose someone usually adds 5 kg. After each of their last two increases, they fell below eight reps in the first workout they logged in full at the new weight. When they next earn an increase, LiftLog can offer 2.5 kg if their configured plates support it. An incomplete workout leaves the outcome open. Spending weeks building reps still lets those two jumps inform the decision. Once they attempt the smaller jump, the next earned increase goes back to 5 kg. The two-jump threshold is a coaching choice that a trial with lifters could test. [Decision and regression cases](../../app/src/models/session-models/adaptive-progression.spec.ts)
+Past increases matter too. Suppose someone usually adds 5 kg. After each of their last two increases, they fell below eight reps in the first workout they logged in full at the new weight. When they next earn an increase, Forza can offer 2.5 kg if their configured plates support it. An incomplete workout leaves the outcome open. Spending weeks building reps still lets those two jumps inform the decision. Once they attempt the smaller jump, the next earned increase goes back to 5 kg. The two-jump threshold is a coaching choice that a trial with lifters could test. [Decision and regression cases](../../app/src/models/session-models/adaptive-progression.spec.ts)
 
 ## A training change needs more evidence than a load change
 
-A missed final set can follow a short rest, a hard previous exercise, or a difficult day. Reps alone cannot tell LiftLog which happened. The training review checks whether earlier sets reached the rep floor and the final set fell short on two comparable workouts. It shows those sets and asks how recovery felt. Someone who needed more recovery can preview a one-set reduction in the routine editor. Saving the routine is a separate choice. [Training review](../Progress.md)
+A missed final set can follow a short rest, a hard previous exercise, or a difficult day. Reps alone cannot tell Forza which happened. The training review checks whether earlier sets reached the rep floor and the final set fell short on two comparable workouts. It shows those sets and asks how recovery felt. Someone who needed more recovery can preview a one-set reduction in the routine editor. Saving the routine is a separate choice. [Training review](../Progress.md)
 
-RP and MacroFactor make different tradeoffs. RP adjusts set counts using feedback about pump, soreness, and workload. MacroFactor uses logged performance, rep ranges, and reps in reserve to recommend loads and reps. In LiftLog, ordinary logging covers the usual case. The recovery question appears where its answer can change an actual recommendation. [RP’s progression rules](https://help.rpstrength.com/hc/en-us/articles/43864744488599-Hypertrophy-App-Progressions) · [MacroFactor’s Smart Progression](https://help.macrofactorapp.com/en/articles/305-understanding-and-using-smart-progressions)
+RP and MacroFactor make different tradeoffs. RP adjusts set counts using feedback about pump, soreness, and workload. MacroFactor uses logged performance, rep ranges, and reps in reserve to recommend loads and reps. In Forza, ordinary logging covers the usual case. The recovery question appears where its answer can change an actual recommendation. [RP’s progression rules](https://help.rpstrength.com/hc/en-us/articles/43864744488599-Hypertrophy-App-Progressions) · [MacroFactor’s Smart Progression](https://help.macrofactorapp.com/en/articles/305-understanding-and-using-smart-progressions)
 
 ## What the tests can establish
 
 In a ten-week trial, 37 new lifters trained one leg by increasing reps and the other by increasing load. Some gained more muscle with reps, others with load, and others had similar results. That is a reason to track each person's experience. It does not tell us which app rule will work best for their next workout. [Scarpelli and colleagues](https://pubmed.ncbi.nlm.nih.gov/40500534/)
 
-The tests can prove which logs qualify, which weight LiftLog recommends, and whether a saved workout survives reload. They can also catch a rule that leaks Friday’s light sets into Monday’s heavy prescription. [Adaptive training setup and behavior](../Progression.md)
+The tests can prove which logs qualify, which weight Forza recommends, and whether a saved workout survives reload. They can also catch a rule that leaks Friday’s light sets into Monday’s heavy prescription. [Adaptive training setup and behavior](../Progression.md)
 
 Finding which policy produces better training outcomes takes a comparison with lifters over time. One useful outcome is how often people finish the planned sets inside the range after an increase. Pair that with how often they earn an increase, override a target, or have to enter extra data. A system that always holds the load could look excellent on completion alone.

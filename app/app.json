@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Forza",
-    "slug": "liftlog",
+    "slug": "forza",
     "version": "1.0.0",
     "userInterfaceStyle": "automatic",
     "web": {
@@ -20,6 +20,7 @@
         }
       ],
       "expo-health-connect",
+      "./plugins/android-health-connect-rationale.js",
       [
         "@kingstinct/react-native-healthkit",
         {
@@ -28,6 +29,7 @@
           "background": false
         }
       ],
+      "./plugins/ios-healthkit-write-only.js",
       "expo-localization",
       "expo-sharing",
       "./plugins/override-health-connect-min-version.js",
@@ -96,18 +98,13 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "scheme": "liftlog",
+    "scheme": "forza",
     "android": {
       "versionCode": "project.hasProperty('BUILD_NUMBER') ? project.property('BUILD_NUMBER').toInteger() : 1",
       "version": "${project.hasProperty('DISPLAY_VERSION') ? project.property('DISPLAY_VERSION') : \"1.0.0\"}",
-      "package": "com.ajfg297.liftlog",
+      "package": "com.ajfg297.forza",
       "softwareKeyboardLayoutMode": "pan",
-      "permissions": [
-        "com.android.vending.BILLING",
-        "android.permission.health.WRITE_WEIGHT",
-        "android.permission.health.WRITE_EXERCISE",
-        "android.permission.health.WRITE_EXERCISE_ROUTE"
-      ],
+      "permissions": ["android.permission.health.WRITE_WEIGHT", "android.permission.health.WRITE_EXERCISE"],
       "intentFilters": [
         {
           "action": "VIEW",
@@ -125,8 +122,18 @@
           "action": "VIEW",
           "category": ["DEFAULT", "BROWSABLE"],
           "data": [
-            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\.liftlogplan" },
-            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\.liftlogplan" }
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\.forzaplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\.forzaplan" },
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\.forzaplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\.forzaplan" },
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\..*\\\\.forzaplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\..*\\\\.forzaplan" },
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\.liftlogplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\.liftlogplan" },
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\.liftlogplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\.liftlogplan" },
+            { "scheme": "content", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\..*\\\\.liftlogplan" },
+            { "scheme": "file", "host": "*", "mimeType": "*/*", "pathPattern": ".*\\\\..*\\\\..*\\\\.liftlogplan" }
           ]
         }
       ],
@@ -137,7 +144,7 @@
       }
     },
     "ios": {
-      "bundleIdentifier": "com.ajfg297.liftlog",
+      "bundleIdentifier": "com.ajfg297.forza",
       "supportsTablet": true,
       "infoPlist": {
         "UIViewControllerBasedStatusBarAppearance": true,
@@ -147,16 +154,16 @@
           {
             "CFBundleTypeName": "Forza Plan",
             "LSHandlerRank": "Owner",
-            "LSItemContentTypes": ["com.ajfg297.liftlog.plan"]
+            "LSItemContentTypes": ["com.ajfg297.forza.plan"]
           }
         ],
         "UTExportedTypeDeclarations": [
           {
-            "UTTypeIdentifier": "com.ajfg297.liftlog.plan",
+            "UTTypeIdentifier": "com.ajfg297.forza.plan",
             "UTTypeDescription": "Forza Plan",
             "UTTypeConformsTo": ["public.json"],
             "UTTypeTagSpecification": {
-              "public.filename-extension": ["liftlogplan"]
+              "public.filename-extension": ["forzaplan", "liftlogplan"]
             }
           }
         ],

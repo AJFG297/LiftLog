@@ -31,10 +31,11 @@ import { whatsNewEntries } from '@/models/whats-new';
 import { getRoutineExerciseEditorHref } from '@/components/smart/routine-exercise-editor';
 
 export default function ScreenshotCollectionPage() {
+  return __DEV__ ? <ScreenshotCollection /> : <Redirect href={'/(tabs)/(session)'} />;
+}
+
+function ScreenshotCollection() {
   const { type } = useLocalSearchParams<{ type: string }>();
-  if (!__DEV__) {
-    throw new Error('Cannot collect prod screenshots');
-  }
   const dispatch = useDispatch();
   useMountEffect(() => {
     dispatch(setWelcomeWizardCompleted(true));

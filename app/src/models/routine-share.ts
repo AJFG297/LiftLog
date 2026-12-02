@@ -2,6 +2,7 @@ import { LocalDate } from '@js-joda/core';
 import { deflateSync, Inflate, strToU8 } from 'fflate';
 import { ProgramBlueprint, SessionBlueprint } from '@/models/blueprint-models';
 import { PLAN_FILE_MIME, planFileName, serializeProgramBlueprint } from '@/models/plan-file';
+import { APP_SCHEME } from '@/utils/app-links';
 import type {
   CardioExerciseBlueprintJSON,
   CardioExerciseSetBlueprintJSON,
@@ -26,7 +27,7 @@ export type DecodedShare =
   | { ok: false; failure: ShareDecodeFailure; error: string };
 
 export const SHARE_PAYLOAD_VERSION = 1;
-export const SHARE_LINK_PREFIX = 'liftlog://share?d=';
+export const SHARE_LINK_PREFIX = `${APP_SCHEME}://share?d=`;
 export const MAX_QR_LINK_CHARS = 1200;
 export const MAX_SHARE_TOKEN_CHARS = 16_384;
 export const MAX_INFLATED_SHARE_BYTES = 256 * 1024;
@@ -198,7 +199,7 @@ function inflateShare(bytes: Uint8Array): unknown {
 export function decodeShareInput(raw: string): DecodedShare {
   try {
     const trimmed = raw.trim();
-    const embedded = /liftlog:\/\/share\?d=([%\w-]*)/i.exec(trimmed);
+    const embedded = /(?:forza|liftlog):\/\/share\?d=([%\w-]*)/i.exec(trimmed);
     const encoded = embedded?.[1] ?? trimmed;
     // Each URL-encoded ASCII character occupies at most three input characters.
     if (encoded.length > MAX_SHARE_TOKEN_CHARS * (embedded ? 3 : 1)) {

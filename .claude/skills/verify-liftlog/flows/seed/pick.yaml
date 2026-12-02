@@ -1,4 +1,4 @@
-appId: com.ajfg297.liftlog
+appId: com.ajfg297.forza
 ---
 # In the exercise picker: search for NAME and tick its row. NAME must be the catalog's exact name.
 - runFlow:

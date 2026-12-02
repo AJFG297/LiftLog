@@ -1,6 +1,6 @@
 package expo.modules.workoutworker.utils
 
-import com.limajuice.liftlog.CurrentSetKind
+import com.ajfg297.forza.workoutworker.CurrentSetKind
 
 /**
  * The letter the app shows in place of a set's number (SET_KIND_RULES in set-kind.ts). A warm-up's W is

@@ -16,7 +16,7 @@ the plan import) opens in the Routines tab instead of switching to You:
 | You | `settings/` | A profile card, then the settings, then Feed when `showFeed` is on. |
 
 The feed isn't a tab any more. It lives in `app/src/app/feed/`, on the root stack over the tabs, so
-Links such as `liftlog://feed/shared-item/...` open even with the feed switched off. The root layout's `initialRouteName` puts the tabs under a deep link.
+Links such as `forza://feed/shared-item/...` open even with the feed switched off. The root layout's `initialRouteName` puts the tabs under a deep link.
 History and the feed moved out of the tab bar rather than being hidden tabs, because a hidden native tab
 can't be the focused one (expo-router throws in development and shows the first tab in production).
 

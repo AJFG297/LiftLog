@@ -1,4 +1,4 @@
-appId: com.ajfg297.liftlog
+appId: com.ajfg297.forza
 ---
 # In a live workout: logs exercise NAME, the first exercise on the page with sets still to log. Logs its
 # warm-up (WARMUP 'true') and its SETS working sets. D1 D2 are the weight's two digits, typed into Set 1

@@ -14,7 +14,7 @@
         "path": "plugins/liftlog-plan-builder",
         "ref": "plan-builder-skill"
       },
-      "description": "Generate Forza workout plans (.liftlogplan files) from a training goal, validated against the app's own schema."
+      "description": "Generate Forza workout plans (.forzaplan files) from a training goal, validated against the app's own schema."
     }
   ]
 }

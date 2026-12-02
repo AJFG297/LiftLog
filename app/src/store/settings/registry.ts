@@ -72,7 +72,6 @@ export const preferenceRegistry = {
   showFeed: pref({ default: true, codec: boolCodec }),
   restNotifications: pref({ default: true, codec: boolCodec }),
   restTimersEnabled: pref({ default: true, codec: boolCodec }),
-  crashReportsEnabled: pref({ default: true, codec: boolCodec }),
   welcomeWizardCompleted: pref({ default: false, codec: boolCodec }),
   notesExpandedByDefault: pref({ default: true, codec: boolCodec }),
   keepScreenAwakeDuringWorkout: pref({ default: true, codec: boolCodec }),
@@ -106,14 +105,6 @@ export const preferenceRegistry = {
     persist: false,
     hydrate: 'manual',
     sync: true,
-  }),
-
-  // Write-back is a no-op in __DEV__; hydration carries the RevenueCat migration.
-  proToken: pref<string | undefined>({
-    default: undefined,
-    codec: stringCodec,
-    persist: false,
-    hydrate: 'manual',
   }),
 
   // The OS owns it: read from the launcher on start, written back through AppIconService, never stored.

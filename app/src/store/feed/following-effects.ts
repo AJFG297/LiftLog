@@ -18,6 +18,7 @@ import {
   selectFeedFollowers,
   addRevokableFollowSecret,
   revokeFollowSecrets,
+  selectFeedAccountId,
   selectFeedIdentityRemote,
   removeRevokableFollowSecret,
 } from '@/store/feed';
@@ -62,6 +63,7 @@ export function addFollowingEffects(addEffect: AddEffectFn) {
     const identity = identityRemote.data;
     const user = action.payload.user;
     const result = await feedFollowService.requestToFollowAUserAsync(identity, user);
+    if (selectFeedAccountId(getState()) !== identity.id) return;
 
     if (result.isSuccess()) {
       // A follower carries a follow secret granting them *our* feed; following them back is a separate
@@ -171,6 +173,7 @@ export function addFollowingEffects(addEffect: AddEffectFn) {
 
       // Accept the follow request
       const followSecretResponse = await feedFollowService.acceptFollowRequestAsync(identity, request, publicKey);
+      if (selectFeedAccountId(getState()) !== identity.id) return;
 
       if (!followSecretResponse.isSuccess()) {
         dispatch(

@@ -1,7 +1,7 @@
 package expo.modules.workoutworker.utils
 
-import com.limajuice.liftlog.WorkoutMessage
-import com.limajuice.liftlog.WorkoutUpdatedEvent
+import com.ajfg297.forza.workoutworker.WorkoutMessage
+import com.ajfg297.forza.workoutworker.WorkoutUpdatedEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

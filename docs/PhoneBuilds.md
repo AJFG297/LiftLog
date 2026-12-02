@@ -87,18 +87,61 @@ read it. Publish a fix on top instead.
 
 ## Make a build
 
-The Forza rebrand changes the native display name, launcher and splash assets, and link associations.
-Install the signed Forza build over the existing app to keep workouts. Future updates can target the
-Forza build's native runtime.
+Cutting the Android application ID from `com.ajfg297.liftlog` to `com.ajfg297.forza` installs Forza
+side by side with older `com.ajfg297.liftlog` preview builds. Move an existing phone over once
+without losing history:
+
+1. In the older `com.ajfg297.liftlog` app, open **You → Export, backup, and restore** and save a
+   backup file.
+2. Install the signed `com.ajfg297.forza` build side by side.
+3. Open Forza, restore that backup file, and verify your workouts.
+4. Uninstall the older `com.ajfg297.liftlog` app.
 
 ```bash
 npx eas-cli build --platform android --profile preview
 ```
 
-It takes 15 to 45 minutes and ends with an install link. Open it on each phone and install over the
-existing app. Never uninstall first: that deletes the workouts. EAS keeps the signing key, so every
-`preview` build installs over the last one. Builds from the `preview` profile listen on the `preview`
-channel.
+It takes 15 to 45 minutes and ends with an install link. Every subsequent `com.ajfg297.forza` build
+keeps the EAS signing key and installs over the last Forza build. Never uninstall Forza first, because
+that deletes on-device workouts. Builds from the `preview` profile listen on the `preview` channel
+and target `arm64-v8a` only (for modern physical Android phones, keeping the APK much smaller than a
+universal build; `development` builds keep emulator architectures like `x86_64`).
+
+### Google Play Internal Testing
+
+EAS is the sole publisher for routine Google Play releases and owns the remote `versionCode`.
+The GitHub Actions release workflow leaves Play uploads off by default. Use EAS's `production`
+profile to build the signed Android App Bundle (`.aab`) for `com.ajfg297.forza`.
+
+```bash
+npx eas-cli build --platform android --profile production
+```
+
+The `production` profile listens on the `production` channel, builds an `.aab` targeting `arm64-v8a`
+and `armeabi-v7a`, and increments remote `versionCode` values automatically via
+`appVersionSource: "remote"` and `autoIncrement: true` in `app/eas.json`. Upload the first `.aab`
+manually in Google Play Console to create the listing. For later releases, submit directly to the
+`internal` track:
+
+```bash
+npx eas-cli submit --platform android --profile production
+```
+
+### Play Console pre-submission checklist
+
+- Complete the Health apps declaration for workout and body weight export. Verify that Health
+  Connect opens the Forza privacy rationale screen from its permissions UI.
+  [Health apps declaration](https://support.google.com/googleplay/android-developer/answer/14738291)
+- Declare `FOREGROUND_SERVICE_SPECIAL_USE` for the workout worker. Supply a demo video that shows
+  starting a workout, seeing its ongoing notification and rest timer, and ending the workout.
+  [Foreground service declaration](https://support.google.com/googleplay/android-developer/answer/13392821)
+- Complete Data safety and enter the public URL of Forza's `delete-account.html` in the Account
+  Deletion URL field. Check that the page opens without signing in.
+  [Account deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111)
+- Inspect the final `.aab` for merged permissions, the target SDK, and both `arm64-v8a` and
+  `armeabi-v7a` native libraries. Check the bundle config reports `PAGE_ALIGNMENT_16K` and confirm
+  16 KB ELF segment alignment in the shipped native libraries.
+  [16 KB page size checks](https://developer.android.com/guide/practices/page-sizes)
 
 ### Prompt older preview installs in the app
 
@@ -106,10 +149,14 @@ EAS artifact links expire (typically after two weeks). Once a preview build fini
 signed APK and update the public release manifest on the `android-preview` GitHub prerelease:
 
 ```bash
-node scripts/publish-android-preview-release.mjs \
+node ../scripts/publish-android-preview-release.mjs \
   --build-id <eas-build-id> \
   --eligible <older-runtime-1,older-runtime-2>
 ```
+
+List only `com.ajfg297.forza` preview runtimes in `--eligible`. Never list a pre-cutover
+`com.ajfg297.liftlog` runtime. Those installs require the backup, side-by-side installation, and
+restore steps above.
 
 The app checks `https://github.com/AJFG297/LiftLog/releases/download/android-preview/android-preview-release.json`
 only on standalone Android `preview` builds (`Updates.isEnabled && Updates.channel === 'preview'`).

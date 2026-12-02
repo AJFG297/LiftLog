@@ -64,7 +64,7 @@ it('shows a failed file send inside the share sheet and clears the error on retr
   const alert = await sheet.findByRole('alert');
   expect(within(alert).getByText('plan.share.file.failed.message')).toBeTruthy();
   const [fileName, bytes, mimeType] = ui.exportBytes.mock.calls[0]!;
-  expect(fileName).toBe('Leg_day.liftlogplan');
+  expect(fileName).toBe('Leg_day.forzaplan');
   expect(mimeType).toBe('application/json');
   expect(parseProgramBlueprintFile(bytes)).toMatchObject({ ok: true, blueprint: { name: 'Leg day' } });
 

@@ -1,6 +1,6 @@
 # Browser verification prototype
 
-This prototype tests whether Codex cloud agents can verify shared LiftLog behavior without starting an
+This prototype tests whether Codex cloud agents can verify shared Forza behavior without starting an
 Android emulator. It runs headless Chromium against a local page. No hosted website or backend account
 is required. The implementation is isolated in `app/browser-verification/`.
 

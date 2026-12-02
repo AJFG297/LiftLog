@@ -1,13 +1,13 @@
 # Progression - how your numbers move week to week
 
 The routine determines where the next workout gets its targets. With [adaptive training](#adaptive-training-in-a-routine),
-each exercise in a routine progresses from its own assigned load and logged sets. By default, LiftLog carries
+each exercise in a routine progresses from its own assigned load and logged sets. By default, Forza carries
 the latest performance of the movement into the workout. Custom progressive overload rules can adjust those
 targets when you meet their conditions.
 
 ## Carry over
 
-When you start a workout, LiftLog looks for the last time you did the same exercise and loads those
+When you start a workout, Forza looks for the last time you did the same exercise and loads those
 numbers in. Every way an exercise gets into a workout does the same: starting a routine, adding an
 exercise mid-workout, swapping one in (from the workout or the exercise editor), and Do again on a past
 workout, which repeats that workout's exercises and sets but opens them on your latest numbers, not that
@@ -50,7 +50,7 @@ day's. The workout you are in never counts as its own last time.
 
 **Reps carry over too when reps are what you are progressing on** - either the exercise's Resistance is
 set to None (there is nothing else to advance on), or you have given it a rule that increases reps. In
-that case the plan's reps are just the first rung of a ladder, so LiftLog keeps whatever the rule has
+that case the plan's reps are just the first rung of a ladder, so Forza keeps whatever the rule has
 won for you and stops re-reading the plan. Changing the plan's starting reps then will not throw away
 progress you have already made.
 
@@ -84,7 +84,7 @@ The sheet edits the exercise through the same draft as the Load sheet. **Done** 
 
 Miss it and nothing moves; you repeat the same numbers next time.
 
-**Rules run in order, and only one runs per session.** LiftLog takes the first rule that still has room
+**Rules run in order, and only one runs per session.** Forza takes the first rule that still has room
 to move and stops there. This is what lets you chain them. If that rule's session was not successful,
 nothing moves: a weight rule behind a reps rule that is still climbing waits for the reps.
 

@@ -1,22 +1,23 @@
 # Plan Files
 
-Forza plans can be exported to, and imported from, `.liftlogplan` files. A plan file is plain JSON, so you can write one yourself, share one with a friend, keep one in version control - or have an AI write one for you.
+Forza plans can be exported to, and imported from, `.forzaplan` files (legacy `.liftlogplan` files also import). A plan file is plain JSON, so you can write one yourself, share one with a friend, keep one in version control - or have an AI write one for you.
 
-To import a plan, either tap a `.liftlogplan` file on your device (Forza is registered to open them), or open the app and go to `Routines -> Import a plan`. That screen also takes a spreadsheet you already keep your program in; see [Importing a spreadsheet](#importing-a-spreadsheet).
+To import a plan, either tap a `.forzaplan` file on your device (Forza is registered to open both `.forzaplan` and `.liftlogplan`), or open the app and go to `Routines -> Import a plan`. That screen also takes a spreadsheet you already keep your program in; see [Importing a spreadsheet](#importing-a-spreadsheet).
 
-To export one, open **Routines**, tap **⋮** next to the program and choose **Export to file**. Forza opens the system share sheet so you can save or send the `.liftlogplan` file.
+To export one, open **Routines**, tap **⋮** next to the program and choose **Export to file**. Forza opens the system share sheet so you can save or send the `.forzaplan` file.
 
 ## Sharing between phones
 
 The [Share sheet](./Routines.md#share-a-routine-or-program) can send a complete program or an individual
-routine. **Send file** exports a routine as a one-routine `.liftlogplan` program. When importing any
+routine. **Send file** exports a routine as a one-routine `.forzaplan` program. When importing any
 one-routine file, the preview offers **Add to my plans** and, when there is an active program,
 **Add to {program name}**. The second action adds just the routine and offers **Undo**.
 
-You can also scan the QR code, open a `liftlog://share` link, or copy a message containing the link
-and use **Routines → Import a plan → Paste share link**. QR codes and links carry compressed plan data
+You can scan the QR code or tap a `forza://share` link. To open a legacy `liftlog://share` link,
+copy the link and go to **Routines → Import a plan → Paste share link**. You can paste a message
+containing either kind of share link. QR codes and links carry compressed plan data
 on the device. They leave out local routine and exercise IDs, and the receiver resolves exercise names
-against its own library. The `.liftlogplan` option remains available for larger programs.
+against its own library. The `.forzaplan` option remains available for larger programs.
 
 ## Importing a spreadsheet
 
@@ -57,7 +58,7 @@ The authoritative definition of the format is the JSON Schema at [`docs/schemas/
 
 ## Generating a plan with Claude
 
-This repository ships a Claude skill that writes plan files for you. Describe the training you want - "a 4-day upper/lower split for an intermediate lifter, dumbbells only" - and it produces a `.liftlogplan` file, validated against the schema above before you ever see it.
+This repository ships a Claude skill that writes plan files for you. Describe the training you want - "a 4-day upper/lower split for an intermediate lifter, dumbbells only" - and it produces a `.forzaplan` file, validated against the schema above before you ever see it.
 
 ### Claude Code
 
@@ -80,7 +81,7 @@ Get the resulting file onto your phone (AirDrop, email, or save it to Files) and
 
 ### Changing a plan you already run
 
-The skill reads plans as happily as it writes them, so you can send it the one you are training on rather than describing it. Export the plan from `Plans -> ⋮ -> Export to file`, save it somewhere you can get at it from your computer (Drive, or mail it to yourself), then give the `.liftlogplan` to Claude and say what you want changed:
+The skill reads plans as happily as it writes them, so you can send it the one you are training on rather than describing it. Export the plan from `Plans -> ⋮ -> Export to file`, save it somewhere you can get at it from your computer (Drive, or mail it to yourself), then give the `.forzaplan` to Claude and say what you want changed:
 
 > Here's my current plan. Swap all the barbell work for dumbbells, and add a fourth day.
 
@@ -111,7 +112,7 @@ Nothing about the format is Claude-specific. To use ChatGPT, Gemini, or anything
 >
 > [describe the training you want here]
 
-Save the result as `My Plan.liftlogplan`.
+Save the result as `My Plan.forzaplan`.
 
 ## The format
 
@@ -222,13 +223,13 @@ See [Progression](./Progression.md) for how the rules behave in the app.
 The skill ships a validator, and you can run it directly on any file. It needs no dependencies and no network:
 
 ```bash
-node plugins/liftlog-plan-builder/skills/create-liftlog-plan/scripts/validate-plan.mjs "My Plan.liftlogplan"
+node plugins/liftlog-plan-builder/skills/create-liftlog-plan/scripts/validate-plan.mjs "My Plan.forzaplan"
 ```
 
 It lists every problem at once, with the path to the offending field:
 
 ```
-My Plan.liftlogplan is not a valid Forza plan:
+My Plan.forzaplan is not a valid Forza plan:
 
   plan/sessions/0/exercises/0/restBetweenSets/minRest must match format "duration"
   plan/sessions/1/exercises/0/progression/0/step must be string

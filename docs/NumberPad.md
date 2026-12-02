@@ -104,6 +104,6 @@ row.
 
 ## Trying it
 
-In a dev build, open `liftlog://dev/number-pad`. Query parameters pick the starting state:
+In a dev build, open `forza://dev/number-pad`. Query parameters pick the starting state:
 `unit=kilograms|pounds`, `field=weight|reps`, `equipment=barbell|dumbbell|cable|machine|unknown`,
 `theme=light|dark`. The screen also has controls for each.

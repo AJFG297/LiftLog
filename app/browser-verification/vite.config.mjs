@@ -1,6 +1,6 @@
 import { transformAsync } from '@babel/core';
 import { transform } from 'esbuild';
-import { defineConfig, transformWithOxc } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
@@ -31,9 +31,6 @@ export default defineConfig({
         }
         if (id.endsWith('/expo-modules-core/src/ts-declarations/global.ts'))
           return { code: 'export {};', moduleType: 'js' };
-        if (id.includes('/react-native-vector-icons/') && id.endsWith('.js')) {
-          return { ...(await transformWithOxc(code, id, { lang: 'jsx' })), moduleType: 'js' };
-        }
       },
     },
     react(),
