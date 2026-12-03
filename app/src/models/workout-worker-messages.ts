@@ -113,4 +113,14 @@ export interface Translations {
 
 export interface AppConfiguration {
   notificationsEnabled: boolean;
+  /**
+   * The app's accent fill (`#RRGGBB`), which the Android notifications are tinted with. Optional so a
+   * message without it still decodes; the notification then keeps its default colour.
+   */
+  accentColor?: string;
+  /**
+   * True when the user kept the default colour, which follows the wallpaper on Android 12+. The worker reads
+   * the system accent itself there, since it can change while the app is closed.
+   */
+  accentFollowsWallpaper?: boolean;
 }

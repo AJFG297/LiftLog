@@ -3,10 +3,14 @@ package expo.modules.workoutworker.utils
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.graphics.Color
+import android.os.Build
+import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE
 import androidx.core.app.NotificationManagerCompat
+import com.ajfg297.forza.workoutworker.AppConfiguration
 import expo.modules.workoutworker.R
 import expo.modules.workoutworker.WorkoutConstants.getLaunchAppAtWorkoutPagePendingIntent
 import expo.modules.workoutworker.WorkoutConstants.getLiveUpdateDeleteIntent
@@ -62,6 +66,34 @@ class WorkoutNotificationManager(private val context: Context) {
         promotionDismissed = false
     }
 
+    // The user's accent, set on every notification we build so its icon and highlights follow the colour
+    // picked in the app rather than the build-time vermilion. Null until the first message arrives, and
+    // when a message doesn't carry one.
+    @Volatile
+    private var accentColor: Int? = null
+
+    fun applyAppConfiguration(configuration: AppConfiguration) {
+        accentColor = accentColorOf(configuration)
+    }
+
+    private fun accentColorOf(configuration: AppConfiguration): Int? {
+        // The default colour follows the wallpaper on Android 12+, as the app does; system_accent1_600 is
+        // the tone Material You uses for primary in light mode.
+        if (configuration.accentFollowsWallpaper == true && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return context.getColor(android.R.color.system_accent1_600)
+        }
+        val hex = configuration.accentColor ?: return null
+        return try {
+            Color.parseColor(hex)
+        } catch (e: IllegalArgumentException) {
+            Log.w("WorkoutNotificationManager", "Ignoring unparseable accent colour $hex", e)
+            null
+        }
+    }
+
+    private fun NotificationCompat.Builder.withAccent(): NotificationCompat.Builder =
+        apply { accentColor?.let { setColor(it) } }
+
     private fun canPromote(): Boolean =
         !promotionDismissed && NotificationManagerCompat.from(context).canPostPromotedNotifications()
 
@@ -79,6 +111,7 @@ class WorkoutNotificationManager(private val context: Context) {
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setRequestPromotedOngoing(promote && canPromote())
+            .withAccent()
     }
 
     // A promoted progress bar for the active timer. `partialThreshold` splits the bar into a min-rest
@@ -116,6 +149,7 @@ class WorkoutNotificationManager(private val context: Context) {
             .setOngoing(false)
             .setSilent(false)
             .setOnlyAlertOnce(true)
+            .withAccent()
     }
 
 

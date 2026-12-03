@@ -2,7 +2,7 @@ import type { TranslationKey } from '@tolgee/web';
 import { type LetteredSetKind, type SetKind, setKindLetter } from '@/models/session-models/set-kind';
 import type { ThemeTokens } from '@/utils/theme-tokens';
 
-/** Only working sets are numbered (1-based, counting working sets only); every other kind shows a letter. */
+/** Only working sets show a number (1-based, counting working and failure sets); every other kind shows a letter. */
 export type SetBadgeProps = { kind: 'working'; number: number } | { kind: LetteredSetKind };
 
 type TokenName = keyof ThemeTokens;

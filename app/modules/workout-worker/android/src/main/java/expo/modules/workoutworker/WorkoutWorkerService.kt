@@ -110,6 +110,7 @@ class WorkoutWorkerService : Service() {
     }
 
     private suspend fun dispatchToHandlers(event: WorkoutMessage) {
+        notificationManager.applyAppConfiguration(event.appConfiguration)
         for (handler in handlers) {
             if (handler.canHandle(event)) {
                 handler.handle(event, eventDispatch)

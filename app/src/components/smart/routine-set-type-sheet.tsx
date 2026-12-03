@@ -12,7 +12,7 @@ import {
 import { updateRoutineDraft, useRoutineDraft } from '@/components/smart/routine-draft';
 import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { WeightedExerciseBlueprint } from '@/models/blueprint-models';
-import { setLabels, type SetKind } from '@/models/session-models/set-kind';
+import { setKindHas, setLabels, type SetKind } from '@/models/session-models/set-kind';
 import type { TranslationKey } from '@tolgee/web';
 import { useTranslate } from '@tolgee/react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -74,8 +74,8 @@ export function RoutineSetTypeSheet() {
     if (kind !== 'working') {
       return { kind };
     }
-    // The number the set would have as a working set: one more than the working sets before it.
-    const before = rows.slice(0, rowIndex).filter((r) => r.kind === 'working').length;
+    // The number the set would have as a working set: one more than the numbered sets before it.
+    const before = rows.slice(0, rowIndex).filter((r) => setKindHas(r.kind, 'takesSetNumber')).length;
     return { kind, number: before + 1 };
   };
   const current: SetBadgeProps =
