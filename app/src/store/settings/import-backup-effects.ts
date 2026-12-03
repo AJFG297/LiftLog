@@ -18,6 +18,7 @@ import { setStatsIsDirty } from '@/store/stats';
 import { latestWhatsNewId } from '@/models/whats-new';
 import { streamToUint8Array, writeInChunks } from '@/utils/stream';
 import { sleep } from '@/utils/sleep';
+import type { ExerciseMerge } from '@/models/exercise-merge';
 import { ProgramBlueprint } from '@/models/blueprint-models';
 import {
   FeedIdentity,
@@ -209,9 +210,13 @@ export function addImportBackupEffects(addEffect: AddEffectFn) {
       }
     }
 
+    let committedRounds: ExerciseMerge[][] = [];
     const result = await historyImport.apply({
       kind: 'backup',
       data: { programs, activeProgramId, exercises, workouts, feed },
+      onCommittedRounds: (rounds) => {
+        committedRounds = rounds;
+      },
     });
     if (result.kind === 'failed') {
       logger.error('Local restore failed', result);
@@ -220,7 +225,6 @@ export function addImportBackupEffects(addEffect: AddEffectFn) {
       );
       return;
     }
-    const committedRounds = result.committedRounds ?? [];
     const preferencesToApply = preferences.map((entry) =>
       entry.key === 'pinnedLifts' ? { key: entry.key, value: remapPinnedLifts(entry.value, committedRounds) } : entry,
     );
