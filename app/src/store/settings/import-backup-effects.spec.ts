@@ -5,6 +5,9 @@ import {
   importData,
   importDataFromBytes,
   setLastSeenWhatsNewId,
+  setPinnedLifts,
+  setPreferredLanguage,
+  setThemeMode,
   setWelcomeWizardCompleted,
 } from '@/store/settings';
 import { setStatsIsDirty } from '@/store/stats';
@@ -48,6 +51,13 @@ import { linkExerciseIdsDataMigration } from '@/services/data-migrations/link-ex
 import { rekeyProgressionDataMigration } from '@/services/data-migrations/rekey-progression';
 import { initializeStoredSessionsStateSlice } from '@/store/stored-sessions';
 import { setIsHydrated as setSettingsIsHydrated } from '@/store/settings';
+import { BACKUP_PREFERENCE_TABLE } from '@/store/settings/backup-preferences';
+import { applySettingsEffects } from '@/store/settings/effects';
+import { PreferenceService } from '@/services/preference-service';
+import { KeyValueStore } from '@/services/key-value-store';
+import { getTolgee } from '@/services/tolgee';
+
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' }, I18nManager: { forceRTL: vi.fn() } }));
 
 vi.stubEnv('TZ', 'UTC');
 
@@ -201,6 +211,89 @@ describe('import-backup-effects', () => {
 });
 
 describe('export then restore', () => {
+  it.each([
+    ['current backup', 'dark', 'fr', ['backup-lift']],
+    ['older backup', 'light', 'en', ['local-lift']],
+    ['backup with a malformed preferences table', 'light', 'en', ['local-lift']],
+    ['failed history restore', 'light', 'en', ['local-lift']],
+  ] as const)('handles portable preferences on restore from a %s', async (scenario, theme, language, pins) => {
+    const source = await openDatabaseAsync(':memory:', { useNewConnection: true });
+    const destination = await openDatabaseAsync(':memory:', { useNewConnection: true });
+    try {
+      const logger = { ...silentLogger, error: vi.fn(), warn: vi.fn() };
+      const sourceDb = drizzle(source);
+      const db = drizzle(destination);
+      for (const database of [sourceDb, db]) {
+        await new DatabaseMigrationService(database, logger as never, { importOldData: async () => {} }).migrate();
+      }
+
+      const keyValueStore = new KeyValueStore();
+      const preferenceService = new PreferenceService(keyValueStore);
+      await preferenceService.setPreference('themeMode', 'dark');
+      await preferenceService.setPreference('pinnedLifts', ['backup-lift']);
+      await preferenceService.setPreferredLanguage('fr');
+      if (scenario === 'backup with a malformed preferences table') {
+        await source.execAsync(`CREATE TABLE ${BACKUP_PREFERENCE_TABLE} (key TEXT PRIMARY KEY NOT NULL)`);
+      }
+      const bytes = await getBackupBytes({
+        expoDb: source,
+        includeFeed: false,
+        preferenceService:
+          scenario === 'current backup' || scenario === 'failed history restore' ? preferenceService : undefined,
+      });
+
+      const workoutRepository = new WorkoutRepository(db);
+      if (scenario === 'failed history restore') {
+        vi.spyOn(workoutRepository, 'prepareImport').mockImplementationOnce(() => {
+          throw new Error('test history import failure');
+        });
+      }
+      const tolgee = getTolgee(preferenceService);
+      const harness = createEffectStore({
+        db,
+        workoutRepository,
+        keyValueStore,
+        preferenceService,
+        logger: logger as never,
+        tolgee,
+      });
+      applySettingsEffects(harness.addEffect);
+      harness.store.dispatch(setIsHydrated(true));
+      harness.store.dispatch(setProgramHydrated(true));
+      harness.store.dispatch(setSettingsIsHydrated(true));
+      harness.store.dispatch(setThemeMode('light'));
+      harness.store.dispatch(setPinnedLifts(['local-lift']));
+      harness.store.dispatch(setPreferredLanguage('en'));
+      harness.store.dispatch(setWelcomeWizardCompleted(true));
+      await harness.settle();
+
+      harness.store.dispatch(importDataFromBytes({ bytes }));
+      await harness.settle();
+
+      expect(harness.getState().settings).toMatchObject({
+        themeMode: theme,
+        preferredLanguage: language,
+        pinnedLifts: pins,
+      });
+      expect(await preferenceService.getPreference('themeMode')).toBe(theme);
+      expect(await preferenceService.getPreference('pinnedLifts')).toEqual(pins);
+      expect(preferenceService.getPreferredLanguage()).toBe(language);
+      expect(await destination.getAllAsync(`PRAGMA table_info("${BACKUP_PREFERENCE_TABLE}")`)).toEqual([]);
+      expect(logger.warn).not.toHaveBeenCalled();
+      if (scenario === 'failed history restore') {
+        expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+          'Local restore failed',
+          expect.objectContaining({ kind: 'failed' }),
+        );
+      } else {
+        expect(logger.error).not.toHaveBeenCalled();
+      }
+    } finally {
+      await source.closeAsync();
+      await destination.closeAsync();
+    }
+  });
+
   it('round-trips workouts, programs and exercises through a backup file', async () => {
     const expoDb = await openDatabaseAsync(':memory:');
     const db = drizzle(expoDb);

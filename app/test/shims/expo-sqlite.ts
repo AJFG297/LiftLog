@@ -1,4 +1,4 @@
-import { Client, createClient } from '@libsql/client';
+import { Client, createClient, type InValue } from '@libsql/client';
 import { writeFileSync, unlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import type {
@@ -117,6 +117,10 @@ function withSerialize(client: Client): Client & { serializeAsync: () => Promise
     getAllAsync: async <T>(sql: string, params: unknown[] = []): Promise<T[]> => {
       const result = await client.execute({ sql, args: params as never });
       return result.rows as unknown as T[];
+    },
+    runAsync: async (sql: string, ...args: InValue[]) => {
+      const { rowsAffected, lastInsertRowid } = await client.execute({ sql, args });
+      return { changes: rowsAffected, lastInsertRowId: Number(lastInsertRowid ?? 0) };
     },
   });
 }

@@ -39,7 +39,9 @@ export type ImportOutcome =
       committedRounds: ExerciseMerge[][];
       pending: 'repair-and-cache' | 'cache';
     };
-export type ImportRequest = { kind: 'backup'; data: BackupData } | { kind: 'external'; data: BackupData };
+export type ImportRequest =
+  | { kind: 'backup'; data: BackupData; onCommittedRounds?: (rounds: ExerciseMerge[][]) => void }
+  | { kind: 'external'; data: BackupData; onCommittedRounds?: (rounds: ExerciseMerge[][]) => void };
 type StoreAccess = Pick<Store<RootState>, 'getState' | 'dispatch' | 'subscribe'>;
 type Dependencies = {
   db: ExpoSQLiteDatabase;
@@ -164,6 +166,7 @@ export class HistoryImport {
           ) as ProgressionKey[];
           store.dispatch(setLatestExercisesFor({ keys, latest }));
           await refreshAdaptiveCache(store, services.workoutRepository);
+          request.onCommittedRounds?.(committedRounds);
           return workouts.length || request.kind === 'backup'
             ? { kind: 'complete', count: workouts.length }
             : { kind: 'unchanged' };
