@@ -93,6 +93,11 @@ Android generates Kotlin models from `docs/schemas/workout-worker/` through a sy
 hashing skips symlinks. Changes to these schemas affect native code and require a compatible runtime;
 they are not development-tooling exclusions.
 
+`appConfiguration` carries the user's accent (`accentColor`, the app's accent fill) and whether they kept the
+default colour (`accentFollowsWallpaper`). The Android notifications set that colour; with the default on
+Android 12+ they read the system accent (`system_accent1_600`) instead, as the app follows the wallpaper. Both
+fields are optional, so a message without them still decodes and the notification keeps its default tint.
+
 ---
 
 ### Translation boundary

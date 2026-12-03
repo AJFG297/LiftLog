@@ -186,7 +186,8 @@ move it. One that does not carry over starts each session on the plan's reps. It
 from last time as a starting point, since a drop set is usually the same drop each week, but only when that
 slot was the same kind last time. It never takes a working set's weight, and a working set never takes its: a working set that was a drop
 or myo set last time starts over at no weight and the plan's reps, and the rules leave it there for that
-session. In the app only working sets are numbered; the others show D, M or F. Warm-ups are not a
+session. In the app only working sets show a number; the others show D, M or F. A failure set still counts
+towards the numbering, so the working sets after it keep theirs. Warm-ups are not a
 `kind` - they are planned in `warmupSets` - and show W.
 
 `resistance` says where the load comes from. Use `external` for the weight on barbells, dumbbells, or machines, `bodyweight` for added weight on movements such as pull-ups and dips, `assisted` for a non-negative counterweight, or `none` for reps only. On assisted movements, 0 means unassisted bodyweight and a load progression rule reduces the assistance.

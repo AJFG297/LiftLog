@@ -27,7 +27,12 @@ interface SetKindFlags {
    * are progressed. A kind that doesn't still opens on its own weight from last time, but only its own.
    */
   carriesOver: boolean;
-  /** What stands in for the set's number. Only working sets are numbered. */
+  /**
+   * Whether the set takes a place in the set count, so the working sets after it keep their numbers. A
+   * failure set is a working set taken to failure, so it counts; warm-ups, drops and myo-reps are extras.
+   */
+  takesSetNumber: boolean;
+  /** What stands in for the set's number. Only working sets show theirs. */
   letter: string | null;
 }
 
@@ -43,6 +48,7 @@ export const SET_KIND_RULES = {
     countsTowardsPrs: true,
     countsTowardsProgression: true,
     carriesOver: true,
+    takesSetNumber: true,
     letter: null,
   },
   warmup: {
@@ -50,6 +56,7 @@ export const SET_KIND_RULES = {
     countsTowardsPrs: false,
     countsTowardsProgression: false,
     carriesOver: false,
+    takesSetNumber: false,
     letter: 'W',
   },
   failure: {
@@ -57,6 +64,7 @@ export const SET_KIND_RULES = {
     countsTowardsPrs: true,
     countsTowardsProgression: true,
     carriesOver: true,
+    takesSetNumber: true,
     letter: 'F',
   },
   drop: {
@@ -64,6 +72,7 @@ export const SET_KIND_RULES = {
     countsTowardsPrs: false,
     countsTowardsProgression: false,
     carriesOver: false,
+    takesSetNumber: false,
     letter: 'D',
   },
   myo: {
@@ -71,6 +80,7 @@ export const SET_KIND_RULES = {
     countsTowardsPrs: false,
     countsTowardsProgression: false,
     carriesOver: false,
+    takesSetNumber: false,
     letter: 'M',
   },
 } as const satisfies Record<SetKind, SetKindRules>;
@@ -108,8 +118,17 @@ export function setKindLetter(kind: LetteredSetKind): SetKindLetter {
   return SET_KIND_RULES[kind].letter;
 }
 
-/** Each set's label in order: its letter, or its 1-based number among the working sets. */
+/**
+ * Each set's label in order: its letter, or its 1-based number. Failure sets take a number without showing
+ * it, so marking set 1 a failure leaves F, 2, 3 rather than renumbering the rest.
+ */
 export function setLabels(kinds: readonly SetKind[]): string[] {
-  let working = 0;
-  return kinds.map((kind) => SET_KIND_RULES[kind].letter ?? String(++working));
+  let count = 0;
+  return kinds.map((kind) => {
+    const { takesSetNumber, letter } = SET_KIND_RULES[kind];
+    if (takesSetNumber) {
+      count++;
+    }
+    return letter ?? String(count);
+  });
 }

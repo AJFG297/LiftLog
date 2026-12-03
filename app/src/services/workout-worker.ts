@@ -6,6 +6,7 @@ import { selectPendingPlanDiff } from '@/store/program';
 import { selectActiveSessionId } from '@/store/stored-sessions';
 import { Dispatch } from '@reduxjs/toolkit';
 import { TolgeeInstance, TranslationKey } from '@tolgee/react';
+import { accentFill, VERMILION } from '@/utils/theme-tokens';
 
 export class WorkoutWorker {
   private readonly listeners = new Map<WorkoutMessage['payload']['type'], ((e: WorkoutMessage['payload']) => void)[]>();
@@ -36,8 +37,11 @@ export class WorkoutWorker {
   }
 
   private getAppConfigurationMessage(): AppConfiguration {
+    const { restNotifications, colorSchemeSeed } = this.getState().settings;
     return {
-      notificationsEnabled: this.getState().settings.restNotifications,
+      notificationsEnabled: restNotifications,
+      accentColor: accentFill(colorSchemeSeed === 'default' ? VERMILION : colorSchemeSeed),
+      accentFollowsWallpaper: colorSchemeSeed === 'default',
     };
   }
 
