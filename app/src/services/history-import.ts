@@ -28,8 +28,8 @@ export type ImportStage =
   | 'flush'
   | 'cache';
 export type ImportOutcome =
-  | { kind: 'complete'; count: number }
-  | { kind: 'unchanged' }
+  | { kind: 'complete'; count: number; committedRounds?: ExerciseMerge[][] }
+  | { kind: 'unchanged'; committedRounds?: ExerciseMerge[][] }
   | {
       kind: 'failed';
       stage: ImportStage;
@@ -165,8 +165,8 @@ export class HistoryImport {
           store.dispatch(setLatestExercisesFor({ keys, latest }));
           await refreshAdaptiveCache(store, services.workoutRepository);
           return workouts.length || request.kind === 'backup'
-            ? { kind: 'complete', count: workouts.length }
-            : { kind: 'unchanged' };
+            ? { kind: 'complete', count: workouts.length, committedRounds }
+            : { kind: 'unchanged', committedRounds };
         }),
       );
     } catch (error) {

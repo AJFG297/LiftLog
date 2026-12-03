@@ -28,7 +28,11 @@ vi.mock('expo-file-system', () => {
     }
 
     text(): Promise<string> {
-      return Promise.resolve(fileStore.get(this.path) ?? '');
+      return Promise.resolve(this.textSync());
+    }
+
+    textSync(): string {
+      return fileStore.get(this.path) ?? '';
     }
 
     create(): void {}

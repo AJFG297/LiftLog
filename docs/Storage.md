@@ -47,6 +47,11 @@ restTimersEnabled: pref({ default: true, codec: boolCodec }), // 'True' / 'False
 read and write via the codec, and a few bespoke methods remain for keys with special storage
 (`getPreferredLanguage`, the remote-backup cluster).
 
+SQLite backups carry portable settings in a snapshot-only `backup_preference` table. The explicit allowlist in
+`store/settings/backup-preferences.ts` controls both export and restore. After history import succeeds, the
+settings effects apply the restored values through Redux and write them to `PreferenceService`. Older backups
+without the table keep the device's portable settings.
+
 ### Adding a preference
 
 The `add-setting-or-preference` skill walks this end to end. In short: add one entry to

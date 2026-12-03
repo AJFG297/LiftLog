@@ -1,8 +1,11 @@
-import { describe, it, expect, vi, MockedObject, beforeAll } from 'vitest';
+import { describe, it, expect, vi, MockedObject, beforeAll, afterAll } from 'vitest';
 import { exportData } from '@/store/settings';
 import { addExportBackupEffects } from '@/store/settings/export-backup-effects';
 import { createAddEffectTestBed } from '@/utils/__test__/add-effect-testbed';
 import { FileExportService } from '@/services/file-export-service';
+import { KeyValueStore } from '@/services/key-value-store';
+import { PreferenceService } from '@/services/preference-service';
+import { BACKUP_PREFERENCE_TABLE } from '@/store/settings/backup-preferences';
 import { deserializeDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { readFile } from 'fs/promises';
 import { resolve } from 'node:path';
@@ -21,6 +24,9 @@ describe('addExportBackupEffects', () => {
 
     expoDb = await deserializeDatabaseAsync(gunzipSync(bytes));
   });
+  afterAll(async () => {
+    await expoDb.closeAsync();
+  });
   it('calls exportBytes with a .sqlite.gz filename and application/octet-stream content type', async () => {
     const fileExportService = makeFileExportService();
     const testBed = createAddEffectTestBed({
@@ -36,18 +42,26 @@ describe('addExportBackupEffects', () => {
     expect(contentType).toBe('application/octet-stream');
   });
 
-  it('exports a non-empty gzip payload', async () => {
+  it('exports saved portable preferences in the gzip payload', async () => {
     const fileExportService = makeFileExportService();
+    const preferenceService = new PreferenceService(new KeyValueStore());
+    await preferenceService.setPreference('logRpe', true);
     const testBed = createAddEffectTestBed({
-      services: { fileExportService, expoDb },
+      services: { fileExportService, expoDb, preferenceService },
     });
     addExportBackupEffects(testBed.addEffect);
 
     await testBed.dispatchHandled(exportData({ includeFeed: true }));
 
     const [, bytes] = fileExportService.exportBytes.mock.calls[0]!;
-    expect(bytes).toBeInstanceOf(Uint8Array);
-    expect(bytes.length).toBeGreaterThan(0);
+    const snapshot = await deserializeDatabaseAsync(gunzipSync(bytes));
+    try {
+      expect(await snapshot.getAllAsync(`SELECT * FROM ${BACKUP_PREFERENCE_TABLE} WHERE key = 'logRpe'`)).toEqual([
+        { key: 'logRpe', value: 'True' },
+      ]);
+    } finally {
+      await snapshot.closeAsync();
+    }
   });
 
   it('does not dispatch any actions', async () => {

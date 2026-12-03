@@ -216,10 +216,9 @@ hold no history.
   user asked for, the most-trained ones make room instead. A pinned row has a pin after its name, and the subtitle
   says the list starts with pinned lifts. `strengthLifts(history, since, unit, pinned)` is in `progress-strength.ts`,
   and `togglePinned` beside the preference in `store/settings/pinned-lifts.ts`.
-  Pins are a preference, so like every preference they are not in backups and a restore doesn't carry them: restoring
-  onto a new install starts with none. The stored ids are never rewritten, so one that no longer resolves to a
-  history (never logged, merged away into another exercise, or missing from a restored history) is skipped rather
-  than shown.
+  Backups carry pinned lift ids. Restoring an older backup without preference data keeps the device's current pins.
+  Restore keeps the ids as stored. The list skips ids with no matching history, including exercises merged into
+  another exercise during restore.
 - **Recent records**: the newest 3 records, whatever the range: the first three rows of the Records list, built
   by the same `recordListRowOf`, with the gain over what each beat. A heaviest record shows its set; an
   estimated-1RM one shows the set the estimate comes from.

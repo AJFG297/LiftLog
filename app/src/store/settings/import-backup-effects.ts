@@ -9,8 +9,11 @@ import {
   importData,
   importDataFromBytes,
   setLastSeenWhatsNewId,
+  setPreferredLanguage,
   setWelcomeWizardCompleted,
 } from '@/store/settings';
+import { BACKUP_PREFERENCE_TABLE, parseBackupPreferences, remapPinnedLifts } from '@/store/settings/backup-preferences';
+import { buildPreferenceAction } from '@/store/settings/registry';
 import { setStatsIsDirty } from '@/store/stats';
 import { latestWhatsNewId } from '@/models/whats-new';
 import { streamToUint8Array, writeInChunks } from '@/utils/stream';
@@ -116,7 +119,7 @@ export function addImportBackupEffects(addEffect: AddEffectFn) {
 
   async function restoreDatabase(
     backupDb: SQLiteDatabase,
-    { dispatch, getState, extra: { logger, tolgee, historyImport } }: RestoreApi,
+    { dispatch, getState, extra: { logger, tolgee, historyImport, preferenceService } }: RestoreApi,
   ) {
     const tables = await backupDb.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'");
     const tableNames = new Set(tables.map(({ name }) => name));
@@ -193,12 +196,55 @@ export function addImportBackupEffects(addEffect: AddEffectFn) {
       };
     }
 
+    let preferences: ReturnType<typeof parseBackupPreferences> = [];
+    if (tableNames.has(BACKUP_PREFERENCE_TABLE)) {
+      const columns = await backupDb.getAllAsync<{ name: string }>(`PRAGMA table_info("${BACKUP_PREFERENCE_TABLE}")`);
+      const names = new Set(columns.map(({ name }) => name));
+      if (names.has('key') && names.has('value')) {
+        preferences = parseBackupPreferences(
+          await backupDb.getAllAsync<{ key: string; value: string }>(
+            `SELECT key, value FROM ${BACKUP_PREFERENCE_TABLE}`,
+          ),
+        );
+      }
+    }
+
     const result = await historyImport.apply({
       kind: 'backup',
       data: { programs, activeProgramId, exercises, workouts, feed },
     });
     if (result.kind === 'failed') {
       logger.error('Local restore failed', result);
+      dispatch(
+        showSnackbar({ text: 'Restore incomplete. Some data may have been saved. Retry the restore to finish.' }),
+      );
+      return;
+    }
+    const committedRounds = result.committedRounds ?? [];
+    const preferencesToApply = preferences.map((entry) =>
+      entry.key === 'pinnedLifts' ? { key: entry.key, value: remapPinnedLifts(entry.value, committedRounds) } : entry,
+    );
+    if (committedRounds.length && !preferencesToApply.some(({ key }) => key === 'pinnedLifts')) {
+      const existingPins = getState()?.settings?.pinnedLifts;
+      if (existingPins?.length) {
+        const remapped = remapPinnedLifts(existingPins, committedRounds);
+        if (remapped.length !== existingPins.length || remapped.some((id, index) => id !== existingPins[index])) {
+          preferencesToApply.push({ key: 'pinnedLifts', value: remapped });
+        }
+      }
+    }
+    try {
+      for (const entry of preferencesToApply) {
+        if (entry.key === 'preferredLanguage') {
+          await preferenceService?.setPreferredLanguage(entry.value);
+          dispatch(setPreferredLanguage(entry.value));
+        } else {
+          await preferenceService?.setPreference(entry.key, entry.value as never);
+          dispatch(buildPreferenceAction(entry.key, entry.value as never));
+        }
+      }
+    } catch (error) {
+      logger.error('Failed to persist restored preferences', error);
       dispatch(
         showSnackbar({ text: 'Restore incomplete. Some data may have been saved. Retry the restore to finish.' }),
       );

@@ -1,3 +1,5 @@
+import type { PreferenceService } from '@/services/preference-service';
+import { BACKUP_PREFERENCE_TABLE, collectBackupPreferences } from '@/store/settings/backup-preferences';
 import { streamToUint8Array, writeInChunks } from '@/utils/stream';
 import { backupDatabaseAsync, openDatabaseAsync, SQLiteDatabase } from 'expo-sqlite';
 
@@ -14,8 +16,12 @@ async function clearTables(db: SQLiteDatabase, tables: string[]) {
   await db.execAsync(present.map(({ name }) => `DELETE FROM "${name}";`).join('\n'));
 }
 
-export async function getBackupBytes(options: { includeFeed: boolean; expoDb: SQLiteDatabase }) {
-  const { expoDb, includeFeed } = options;
+export async function getBackupBytes(options: {
+  includeFeed: boolean;
+  expoDb: SQLiteDatabase;
+  preferenceService?: PreferenceService;
+}) {
+  const { expoDb, includeFeed, preferenceService } = options;
 
   const backupDatabase = await openDatabaseAsync(':memory:', { useNewConnection: true });
   try {
@@ -32,11 +38,24 @@ export async function getBackupBytes(options: { includeFeed: boolean; expoDb: SQ
         'feed_identity',
         'feed_followed_user',
         'feed_follower_user',
+        'feed_pending_user',
         'feed_follow_request',
+        'feed_reaction',
+        'feed_sent_reaction',
         'feed_revoked_follow_secrets',
         'feed_unpublished_sessions',
       ]);
     }
+    if (preferenceService) {
+      await backupDatabase.execAsync(
+        `CREATE TABLE IF NOT EXISTS ${BACKUP_PREFERENCE_TABLE} (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);`,
+      );
+      for (const { key, value } of await collectBackupPreferences(preferenceService)) {
+        await backupDatabase.runAsync(`INSERT INTO ${BACKUP_PREFERENCE_TABLE} (key, value) VALUES (?, ?)`, key, value);
+      }
+    }
+    // Rebuild the snapshot so deleted backend credentials and excluded feed data are removed from unused pages.
+    await backupDatabase.execAsync('VACUUM');
     const bytes = await backupDatabase.serializeAsync();
     const stream = new CompressionStream('gzip');
     const writer = stream.writable.getWriter();

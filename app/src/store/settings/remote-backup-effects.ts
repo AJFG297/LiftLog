@@ -18,7 +18,7 @@ export function addRemoteBackupEffects(addEffect: AddEffectFn) {
       {
         getState,
         dispatch,
-        extra: { logger, encryptionService, tolgee, expoDb },
+        extra: { logger, encryptionService, tolgee, expoDb, preferenceService },
         cancelActiveListeners,
         throwIfCancelled,
       },
@@ -41,6 +41,7 @@ export function addRemoteBackupEffects(addEffect: AddEffectFn) {
         const daoBytes = await getBackupBytes({
           includeFeed: includeFeedAccount,
           expoDb,
+          preferenceService,
         });
 
         throwIfCancelled();
