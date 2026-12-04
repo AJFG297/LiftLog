@@ -17,7 +17,7 @@ const VALID_RAW_RELEASE = {
   releaseId: '2026-11-23-430c8168',
   targetRuntimeVersion: CURRENT_RUNTIME,
   eligibleRuntimeVersions: [OLD_RUNTIME],
-  installUrl: 'https://github.com/AJFG297/LiftLog/releases/download/android-preview/liftlog-preview-430c8168.apk',
+  installUrl: 'https://github.com/AJFG297/Forza/releases/download/android-preview/liftlog-preview-430c8168.apk',
 };
 
 const previewRuntime = (runtimeVersion: string | null | undefined): AndroidPreviewRuntime => ({
@@ -33,7 +33,7 @@ describe('parseHttpsInstallUrl', () => {
   });
 
   it('rejects non-HTTPS schemes, credentials, whitespace, and malformed values', () => {
-    expect(parseHttpsInstallUrl('http://github.com/AJFG297/LiftLog/releases/download/a/b.apk')).toBeUndefined();
+    expect(parseHttpsInstallUrl('http://github.com/AJFG297/Forza/releases/download/a/b.apk')).toBeUndefined();
     expect(parseHttpsInstallUrl('javascript:alert(1)')).toBeUndefined();
     expect(parseHttpsInstallUrl('intent://scan/#Intent;end')).toBeUndefined();
     expect(parseHttpsInstallUrl('https://user:pass@example.com/app.apk')).toBeUndefined();

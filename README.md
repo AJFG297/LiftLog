@@ -11,7 +11,7 @@ Liam Morrow and, like it, is licensed under [AGPL-3.0](./LICENSE).
 
 ## Get Forza
 
-- [Android preview](https://github.com/AJFG297/LiftLog/releases/tag/android-preview)
+- [Android preview](https://github.com/AJFG297/Forza/releases/tag/android-preview)
 - [Local builds for Android and iOS](./docs/PhoneBuilds.md)
 
 ## Run from source
