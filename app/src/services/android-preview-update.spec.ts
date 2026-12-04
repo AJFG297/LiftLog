@@ -17,7 +17,7 @@ const VALID_PAYLOAD = {
   releaseId: '2026-11-23-430c8168',
   targetRuntimeVersion: 'e19c4e7168192918239da4742146625c20ea01a8',
   eligibleRuntimeVersions: ['018d2892babff82f6f860a7ad49f3c0c497ac12a'],
-  installUrl: 'https://github.com/AJFG297/LiftLog/releases/download/android-preview/liftlog-preview-430c8168.apk',
+  installUrl: 'https://github.com/AJFG297/Forza/releases/download/android-preview/liftlog-preview-430c8168.apk',
 };
 
 describe('fetchAndroidPreviewRelease', () => {

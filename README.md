@@ -6,11 +6,12 @@ Forza is an open-source workout tracker for Android and iOS. Log sets, build rou
 progress with data stored on your device. A configured backend can provide AI workout planning,
 end-to-end encrypted feeds, and remote backups.
 
-Forza is an independently maintained fork of LiamMorrow/LiftLog, licensed under AGPL-3.0.
+Forza is its own independent project. It started from [LiftLog](https://github.com/LiamMorrow/LiftLog) by
+Liam Morrow and, like it, is licensed under [AGPL-3.0](./LICENSE).
 
 ## Get Forza
 
-- [Android preview](https://github.com/AJFG297/LiftLog/releases/tag/android-preview)
+- [Android preview](https://github.com/AJFG297/Forza/releases/tag/android-preview)
 - [Local builds for Android and iOS](./docs/PhoneBuilds.md)
 
 ## Run from source
@@ -41,4 +42,3 @@ See the [self-hosting guide](./docs/SelfHosting.md) to run a server and connect 
 
 See the [contributing guide](./CONTRIBUTING.md) for code and AI usage guidelines.
 App translations are kept in [`app/src/i18n/`](./app/src/i18n/).
-Report [issues](https://github.com/AJFG297/LiftLog/issues) or use [discussions](https://github.com/AJFG297/LiftLog/discussions) for feature requests.

@@ -9,13 +9,13 @@ The plan is validated against Forza's own schema before you get it, so it will i
 ### Claude Code
 
 ```
-/plugin marketplace add AJFG297/LiftLog
+/plugin marketplace add AJFG297/Forza
 /plugin install liftlog-plan-builder@liftlog
 ```
 
 ### Claude chat (claude.ai)
 
-Download [`create-liftlog-plan.zip`](https://github.com/AJFG297/LiftLog/releases/download/plan-builder-skill/create-liftlog-plan.zip), then go to **Customize → Skills → + → Upload a skill** and pick it.
+Download [`create-liftlog-plan.zip`](https://github.com/AJFG297/Forza/releases/download/plan-builder-skill/create-liftlog-plan.zip), then go to **Customize → Skills → + → Upload a skill** and pick it.
 
 The zip is rebuilt by CI on every change to this folder, so it always matches `main`.
 

@@ -12,7 +12,7 @@
  *     --build-id <eas-build-id> \
  *     --eligible <runtime1,runtime2> \
  *     [--release-id <id>] \
- *     [--repo AJFG297/LiftLog] \
+ *     [--repo AJFG297/Forza] \
  *     [--tag android-preview] \
  *     [--dry-run]
  */
@@ -23,7 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 function parseArgs(argv) {
-  const args = { repo: 'AJFG297/LiftLog', tag: 'android-preview', dryRun: false };
+  const args = { repo: 'AJFG297/Forza', tag: 'android-preview', dryRun: false };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     if (flag === '--dry-run') {

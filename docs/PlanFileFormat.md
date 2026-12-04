@@ -63,13 +63,13 @@ This repository ships a Claude skill that writes plan files for you. Describe th
 ### Claude Code
 
 ```
-/plugin marketplace add AJFG297/LiftLog
+/plugin marketplace add AJFG297/Forza
 /plugin install liftlog-plan-builder@liftlog
 ```
 
 ### Claude chat (claude.ai)
 
-Download [`create-liftlog-plan.zip`](https://github.com/AJFG297/LiftLog/releases/download/plan-builder-skill/create-liftlog-plan.zip), then in Claude go to `Customize -> Skills -> + -> Upload a skill` and select it.
+Download [`create-liftlog-plan.zip`](https://github.com/AJFG297/Forza/releases/download/plan-builder-skill/create-liftlog-plan.zip), then in Claude go to `Customize -> Skills -> + -> Upload a skill` and select it.
 
 That zip is rebuilt whenever the skill is released, so it always matches the newest released format rather than whatever is on `main`.
 
@@ -98,7 +98,7 @@ Importing the result **adds a new plan**; it does not overwrite the original. De
 Nothing about the format is Claude-specific. To use ChatGPT, Gemini, or anything else, give it the schema and the rules below:
 
 > Write me a Forza workout plan as a single JSON object matching the schema at
-> https://github.com/AJFG297/LiftLog/blob/main/docs/schemas/program-blueprint/ProgramBlueprint.json
+> https://github.com/AJFG297/Forza/blob/main/docs/schemas/program-blueprint/ProgramBlueprint.json
 >
 > Rules that are easy to get wrong:
 >

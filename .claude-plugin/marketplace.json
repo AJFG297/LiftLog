@@ -10,7 +10,7 @@
       "name": "liftlog-plan-builder",
       "source": {
         "source": "git-subdir",
-        "url": "https://github.com/AJFG297/LiftLog",
+        "url": "https://github.com/AJFG297/Forza",
         "path": "plugins/liftlog-plan-builder",
         "ref": "plan-builder-skill"
       },

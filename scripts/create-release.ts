@@ -172,7 +172,7 @@ for (const { name, inputs } of workflows) {
   }
 }
 
-const releaseUrl = `https://github.com/AJFG297/LiftLog/releases/tag/${version}`;
+const releaseUrl = `https://github.com/AJFG297/Forza/releases/tag/${version}`;
 
 console.log(
   `Release v${version} created.${prereleaseFlag ? " (prerelease)" : ""}`,

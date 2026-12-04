@@ -59,4 +59,4 @@ for ways to request deletion.
 
 For access, correction, deletion, or other privacy questions, ask the maintainers for a private way
 to contact them. Keep personal information out of public posts.
-[Forza discussions](https://github.com/AJFG297/LiftLog/discussions)
+[Forza discussions](https://github.com/AJFG297/Forza/discussions)

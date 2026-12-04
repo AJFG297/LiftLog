@@ -111,7 +111,7 @@ Every PR that changes what users see embeds screenshots in its description.
   change touches colour, also include a non-default accent.
 - Downscale them (for example `sips -Z 800`) and commit them to the `pr-assets` branch under a folder named
   for the issue (`pm-18/`). Never commit them to the PR branch.
-- Embed them with `<img src="https://raw.githubusercontent.com/AJFG297/LiftLog/<pr-assets commit>/<folder>/<file>.png" width="200">`
+- Embed them with `<img src="https://raw.githubusercontent.com/AJFG297/Forza/<pr-assets commit>/<folder>/<file>.png" width="200">`
   in tables. Pin the URL to the commit SHA so the images don't change later.
 - The order a change is verified in (review before the emulator, slots, fixtures, replayable flows) is in
   [`.claude/skills/verify-liftlog/PROCESS.md`](.claude/skills/verify-liftlog/PROCESS.md).
