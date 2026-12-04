@@ -1,8 +1,7 @@
 # Contributing to Forza
 
-This repository is an independently maintained fork of [LiamMorrow/LiftLog](https://github.com/LiamMorrow/LiftLog).
-Work happens here and is not submitted back upstream, so upstream's contribution process (issues and
-discussions on the upstream repo, PR size limits) does not apply.
+Forza is an independent project. It started from [LiftLog](https://github.com/LiamMorrow/LiftLog), but
+it does not track or contribute back to it, and LiftLog's contribution process does not apply here.
 
 ## Code Style & Guidelines
 
@@ -45,4 +44,5 @@ Issues and specs are tracked in Linear (project LiftLog), not GitHub Issues. See
 
 ## License
 
-LiftLog is licensed under the [AGPL v3 license](LICENSE), and so are contributions to this fork.
+Forza is licensed under the [AGPL v3 license](LICENSE), and so are contributions to it. Code that came
+from LiftLog keeps its original copyright.
