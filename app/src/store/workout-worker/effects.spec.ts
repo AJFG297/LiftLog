@@ -12,7 +12,7 @@ import { RootState } from '@/store/store';
 import { createAddEffectTestBed } from '@/utils/__test__/add-effect-testbed';
 import { EmptySession, RestTimer, Session } from '@/models/session-models';
 import { putStoredSession, setActiveSessionId } from '@/store/stored-sessions';
-import { setRestTimersEnabled } from '@/store/settings';
+import { setRestNotifications, setRestTimersEnabled } from '@/store/settings';
 import { WorkoutUpdatedEvent } from '@/models/workout-worker-messages';
 import { SessionBlueprint } from '@/models/blueprint-models';
 import { RecordedWeightedExercise } from '@/models/session-models/recorded-weighted-exercise';
@@ -198,6 +198,71 @@ describe('workout-worker effects', () => {
       await testBed.dispatchHandled(broadcastWorkoutEvent({ type: 'WorkoutEndedEvent' }));
 
       expect(broadcast).toHaveBeenCalledWith({ type: 'WorkoutEndedEvent' });
+    });
+
+    function permissionTestBed(restNotifications: boolean, ensurePermission = vi.fn(async () => {})) {
+      const logger = { error: vi.fn() };
+      const testBed = createAddEffectTestBed({
+        initialState: { settings: { restNotifications } } as Partial<RootState>,
+        services: { workoutWorkerService: { broadcast: vi.fn() }, notificationService: { ensurePermission }, logger },
+      });
+      applyWorkoutWorkerEffects(testBed.addEffect);
+      return { testBed, ensurePermission, logger };
+    }
+
+    it('asks for the notification permission when a workout starts with rest notifications on', async () => {
+      const { testBed, ensurePermission } = permissionTestBed(true);
+
+      await testBed.dispatchHandled(activeSessionUpdated({ before: undefined, after: EmptySession }));
+
+      expect(ensurePermission).toHaveBeenCalledOnce();
+    });
+
+    it('does not ask for the notification permission when rest notifications are off', async () => {
+      const { testBed, ensurePermission } = permissionTestBed(false);
+
+      await testBed.dispatchHandled(activeSessionUpdated({ before: undefined, after: EmptySession }));
+
+      expect(ensurePermission).not.toHaveBeenCalled();
+    });
+
+    it('does not ask for the notification permission on later updates to the same workout', async () => {
+      const { testBed, ensurePermission } = permissionTestBed(true);
+
+      await testBed.dispatchHandled(
+        activeSessionUpdated({ before: EmptySession, after: EmptySession.with({ id: EmptySession.id }) }),
+      );
+
+      expect(ensurePermission).not.toHaveBeenCalled();
+    });
+
+    it('asks for the notification permission when rest notifications are switched on', async () => {
+      const { testBed, ensurePermission } = permissionTestBed(false);
+
+      await testBed.dispatchHandled(setRestNotifications(true));
+
+      expect(ensurePermission).toHaveBeenCalledOnce();
+    });
+
+    it('does not ask for the notification permission when rest notifications are switched off', async () => {
+      const { testBed, ensurePermission } = permissionTestBed(true);
+
+      await testBed.dispatchHandled(setRestNotifications(false));
+
+      expect(ensurePermission).not.toHaveBeenCalled();
+    });
+
+    it('logs rather than throws when the permission request fails', async () => {
+      const { testBed, logger } = permissionTestBed(
+        true,
+        vi.fn(async () => {
+          throw new Error('boom');
+        }),
+      );
+
+      await testBed.dispatchHandled(setRestNotifications(true));
+
+      expect(logger.error).toHaveBeenCalled();
     });
 
     it('clearSetTimerNotification calls the notification service', async () => {

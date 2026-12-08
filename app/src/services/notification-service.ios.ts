@@ -3,6 +3,7 @@ import { convert, OffsetDateTime } from '@js-joda/core';
 import { Dispatch } from '@reduxjs/toolkit';
 import {
   cancelScheduledNotificationAsync,
+  getPermissionsAsync,
   requestPermissionsAsync,
   SchedulableTriggerInputTypes,
   scheduleNotificationAsync,
@@ -30,6 +31,14 @@ export class NotificationService {
     readonly getState: () => RootState,
     readonly dispatch: Dispatch,
   ) {}
+
+  /** Asks for the notification permission when it hasn't been decided yet. */
+  async ensurePermission() {
+    const { granted, canAskAgain } = await getPermissionsAsync();
+    if (!granted && canAskAgain) {
+      await requestPermissionsAsync();
+    }
+  }
 
   scheduleNextSetNotification(time: OffsetDateTime) {
     return this.enqueue(async () => {
