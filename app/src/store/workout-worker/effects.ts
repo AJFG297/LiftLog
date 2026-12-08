@@ -1,4 +1,4 @@
-import { setRestTimersEnabled } from '@/store/settings';
+import { setRestNotifications, setRestTimersEnabled } from '@/store/settings';
 import {
   deleteStoredSession,
   putStoredSession,
@@ -9,6 +9,7 @@ import {
   updateStoredSession,
 } from '@/store/stored-sessions';
 import { AddEffectFn } from '@/store/store';
+import type { Services } from '@/services';
 import {
   activeSessionUpdated,
   broadcastWorkoutEvent,
@@ -58,6 +59,22 @@ export function applyWorkoutWorkerEffects(addEffect: AddEffectFn) {
     if (previousValue && !currentValue) {
       dispatch(clearSetTimerNotification());
       dispatch(broadcastWorkoutEvent({ type: 'WorkoutEndedEvent' }));
+    }
+  });
+
+  // The rest timer notification needs the notification permission, which only the welcome wizard used to
+  // ask for. Ask when a workout starts or the setting is switched on, so installs that skipped the wizard
+  // (a backup restore marks it done) still get the prompt once.
+  addEffect(activeSessionUpdated, async (action, { getState, extra: { notificationService, logger } }) => {
+    if (action.payload.before || !action.payload.after || !getState().settings.restNotifications) {
+      return;
+    }
+    await ensureNotificationPermission(notificationService, logger);
+  });
+
+  addEffect(setRestNotifications, async (action, { extra: { notificationService, logger } }) => {
+    if (action.payload) {
+      await ensureNotificationPermission(notificationService, logger);
     }
   });
 
@@ -123,4 +140,15 @@ export function applyWorkoutWorkerEffects(addEffect: AddEffectFn) {
       await notificationService.scheduleNextSetNotification(restTimerEndTime);
     }
   });
+}
+
+async function ensureNotificationPermission(
+  notificationService: Services['notificationService'],
+  logger: Services['logger'],
+) {
+  try {
+    await notificationService.ensurePermission();
+  } catch (error) {
+    logger.error('Failed to request the notification permission', error);
+  }
 }

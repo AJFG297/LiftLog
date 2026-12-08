@@ -4,6 +4,8 @@ import { Dispatch } from '@reduxjs/toolkit';
 import {
   AndroidImportance,
   AndroidNotificationVisibility,
+  getPermissionsAsync,
+  requestPermissionsAsync,
   setNotificationChannelAsync,
   setNotificationHandler,
 } from 'expo-notifications';
@@ -47,6 +49,18 @@ export class NotificationService {
     readonly getState: () => RootState,
     readonly dispatch: Dispatch,
   ) {}
+
+  /**
+   * Asks for the notification permission when it hasn't been decided yet. Android 13+ drops every
+   * notification without it, including the worker's rest timer, and the welcome wizard isn't the only way
+   * into the app: restoring a backup on a fresh install skips it.
+   */
+  async ensurePermission() {
+    const { granted, canAskAgain } = await getPermissionsAsync();
+    if (!granted && canAskAgain) {
+      await requestPermissionsAsync();
+    }
+  }
 
   async scheduleNextSetNotification(_time: OffsetDateTime) {}
 
