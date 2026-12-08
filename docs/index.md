@@ -87,6 +87,10 @@ work to find the docs relevant to your area, and update it whenever you add, rem
 - [RemoteBackup.md](./RemoteBackup.md) — the automatic remote backup: the app-side settings, the HTTPS
   requirement, and the contract a self-hosted backup endpoint must satisfy.
 
+- [Feedback.md](./Feedback.md) - the Send feedback sheet: what each report carries (the screen and the screens
+  before it, version, platform), the relay that turns it into a GitHub issue, and the prefilled GitHub page used
+  when no relay is set.
+
 - [PrivacyPolicy.md](./PrivacyPolicy.md) - local workout storage, Health Connect and Apple Health write-only
   export, data sent by optional features, and how to contact the maintainers about privacy.
 - [delete-account.html](../site/delete-account.html) - the public feed account deletion instructions

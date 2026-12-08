@@ -1685,5 +1685,22 @@
   "android_preview_update.title": "New Forza version",
   "android_preview_update.body": "A newer Android build is ready. Install it over Forza to keep your workouts.",
   "android_preview_update.download.button": "Download update",
-  "android_preview_update.dismiss.button": "Dismiss update notice"
+  "android_preview_update.dismiss.button": "Dismiss update notice",
+  "feedback.title": "Send feedback",
+  "feedback.subtitle": "Goes straight to the developer",
+  "feedback.kind.label": "Kind of feedback",
+  "feedback.kind.bug": "Bug",
+  "feedback.kind.idea": "Idea",
+  "feedback.kind.other": "Other",
+  "feedback.message.label": "Your feedback",
+  "feedback.message.bug.placeholder": "What went wrong, and what did you expect?",
+  "feedback.message.idea.placeholder": "What would make Forza better for you?",
+  "feedback.message.other.placeholder": "Tell us anything",
+  "feedback.context.caption": "Sent with: {context}",
+  "feedback.send.button": "Send",
+  "feedback.sending.button": "Sending…",
+  "feedback.continue_on_github.button": "Continue on GitHub",
+  "feedback.failed.message": "Couldn't send your feedback. Check your connection and try again, or send it on GitHub.",
+  "feedback.sent.message": "Thanks! Your feedback was sent.",
+  "feedback.sent.view.button": "View"
 }

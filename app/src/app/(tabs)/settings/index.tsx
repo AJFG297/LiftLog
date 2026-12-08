@@ -1,4 +1,4 @@
-import { buildBugReportUrl, FORZA_DISCUSSIONS_URL, FORZA_PRIVACY_POLICY_URL, FORZA_REPO_URL } from '@/utils/app-links';
+import { FORZA_PRIVACY_POLICY_URL, FORZA_REPO_URL } from '@/utils/app-links';
 import { SettingsPage } from '@/components/layout/settings-page';
 import { SegmentedGroup, SegmentListFormElement } from '@/components/presentation/foundation/segmented-list';
 import { SegmentedListLink } from '@/components/presentation/foundation/segmented-list-link';
@@ -7,7 +7,7 @@ import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { T, useTranslate } from '@tolgee/react';
 import { Link, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { Text, Badge, Dialog, Icon, Portal } from 'react-native-paper';
 import Button from '@/components/presentation/foundation/button';
 import * as Application from 'expo-application';
@@ -45,12 +45,6 @@ export default function SettingsPageIndex() {
           id: Updates.updateId.slice(0, 8),
           date: Updates.createdAt?.toLocaleString() ?? '',
         });
-
-  const bugReportUrl = buildBugReportUrl({
-    appVersion,
-    platformOs: Platform.OS,
-    platformVersion: Platform.Version,
-  });
 
   const externalLink = <AppIcon source="openInBrowser" size={20} />;
 
@@ -115,17 +109,11 @@ export default function SettingsPageIndex() {
       ) : undefined}
 
       <SegmentedGroup>
-        <SegmentListFormElement
-          label={t('settings.feature_request.title')}
-          icon={'star'}
-          onPress={() => openUrl(FORZA_DISCUSSIONS_URL)}
-          right={externalLink}
-        />
-        <SegmentListFormElement
-          label={t('settings.bug_report.title')}
-          icon={'bugReport'}
-          onPress={() => openUrl(bugReportUrl)}
-          right={externalLink}
+        <SegmentedListLink
+          testID="send-feedback"
+          label={t('feedback.title')}
+          icon={'feedback'}
+          onPress={() => push('/feedback')}
         />
         <SegmentListFormElement label={t('settings.copy_logs.title')} icon={'terminal'} onPress={doCopyLogs} />
       </SegmentedGroup>

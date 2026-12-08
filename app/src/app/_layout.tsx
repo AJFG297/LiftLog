@@ -10,9 +10,11 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import ServicesProvider from '@/components/smart/services-provider';
 import { install } from 'react-native-quick-crypto';
 import StackWithHeader from '@/components/layout/stack-with-header';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
+import { recordScreen } from '@/services/screen-trail';
 import { StatusBar } from 'expo-status-bar';
 import { requireOptionalNativeModule } from 'expo';
+import { useEffect } from 'react';
 import { ToastProvider } from '@/components/presentation/foundation/toast';
 import { formSheetOptions } from '@/components/presentation/foundation/form-sheet-options';
 
@@ -62,6 +64,9 @@ export default function RootLayout() {
 }
 
 function Layout() {
+  // Feedback reports the screen the person was on, so note each one as it shows.
+  const pathname = usePathname();
+  useEffect(() => recordScreen(pathname), [pathname]);
   return (
     <StackWithHeader>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -90,6 +95,8 @@ function Layout() {
       <Stack.Screen name="session/post-workout" options={{ headerShown: false }} />
       <Stack.Screen name="diff-save" options={formSheetOptions([0.75, 0.95])} />
       <Stack.Screen name="routine-set-type" options={formSheetOptions([0.8, 0.95])} />
+      {/* One detent: the message field takes the keyboard straight away. */}
+      <Stack.Screen name="feedback" options={formSheetOptions([0.9])} />
       <Stack.Screen name="dev/components-sheet" options={formSheetOptions([0.5, 0.9])} />
     </StackWithHeader>
   );
