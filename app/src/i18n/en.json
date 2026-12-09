@@ -586,6 +586,8 @@
   "home.duration.minutes": "{minutes}m",
   "home.duration.hours_minutes": "{hours}h {minutes}m",
   "home.day.workout.label": "{date}, {name}",
+  "home.day.workouts.label": "{date}, {count} workouts",
+  "home.day.workouts.hint": "Opens this day in History",
   "home.day.none.label": "{date}, no workout",
   "home.history.title": "History",
   "home.history.count.one": "1 workout",

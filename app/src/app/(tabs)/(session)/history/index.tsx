@@ -40,8 +40,9 @@ export default function History() {
   const dispatch = useDispatch();
   const formatDate = useFormatDate();
   // Home's calendar opens history on a day with several workouts, listing just that day's.
+  // Read once: Home always pushes a new History, so the param never changes under a mounted screen.
   const { date } = useLocalSearchParams<{ date?: string }>();
-  const initialDate = parseDateParam(date);
+  const [initialDate] = useState(() => parseDateParam(date));
   const [currentYearMonth, setCurrentYearMonth] = useState(() =>
     initialDate ? YearMonth.from(initialDate) : YearMonth.now(),
   );

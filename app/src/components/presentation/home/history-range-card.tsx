@@ -26,6 +26,8 @@ export interface RangeDay {
   accessibilityLabel: string;
   /** Opens the day's workout, or the day in history when it has several; none on a day without one. */
   onPress?: () => void;
+  /** Where a tap goes: "Opens the workout". */
+  accessibilityHint?: string;
 }
 
 export type RangeView =
@@ -215,6 +217,7 @@ function DayTarget({ day, style, children }: { day: RangeDay; style: StyleProp<V
       onPress={day.onPress}
       accessibilityRole="button"
       accessibilityLabel={day.accessibilityLabel}
+      accessibilityHint={day.accessibilityHint}
       style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}
     >
       {children}

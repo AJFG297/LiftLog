@@ -126,6 +126,9 @@ export function Home() {
   const dayLabel = (day: HistoryDay): string => {
     const date = formatDate(day.date, { weekday: 'long', day: 'numeric', month: 'long' });
     const latest = day.sessions[0];
+    if (day.sessions.length > 1) {
+      return t('home.day.workouts.label', { date, count: day.sessions.length.toString() });
+    }
     return latest
       ? t('home.day.workout.label', { date, name: latest.blueprint.name })
       : t('home.day.none.label', { date });
@@ -145,6 +148,12 @@ export function Home() {
     isToday: day.isToday,
     accessibilityLabel: dayLabel(day),
     onPress: dayPressOf(day),
+    accessibilityHint:
+      day.sessions.length > 1
+        ? t('home.day.workouts.hint')
+        : day.sessions.length
+          ? t('workout_detail.open.hint')
+          : undefined,
   });
   const weekdayLetter = (date: LocalDate) => formatDate(date, { weekday: 'narrow' });
 
