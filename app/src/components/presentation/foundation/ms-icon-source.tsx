@@ -12,6 +12,7 @@ import { msAssignment } from '@material-symbols-react-native/outlined-400/msAssi
 import { msAssignmentFill } from '@material-symbols-react-native/outlined-400/msAssignmentFill';
 import { msBackspace } from '@material-symbols-react-native/outlined-400/msBackspace';
 import { msBugReport } from '@material-symbols-react-native/outlined-400/msBugReport';
+import { msFeedback } from '@material-symbols-react-native/outlined-400/msFeedback';
 import { msClose } from '@material-symbols-react-native/outlined-400/msClose';
 import { msContentCopy } from '@material-symbols-react-native/outlined-400/msContentCopy';
 import { msDelete } from '@material-symbols-react-native/outlined-400/msDelete';
@@ -159,6 +160,7 @@ const MaterialSymbols = {
   backspace: msBackspace,
   bugReport: msBugReport,
   campaign: msCampaign,
+  feedback: msFeedback,
   close: msClose,
   contentCopy: msContentCopy,
   copyAll: msCopyAll,

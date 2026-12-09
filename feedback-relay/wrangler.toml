@@ -1,0 +1,8 @@
+name = "forza-feedback"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GITHUB_REPO = "AJFG297/LiftLog"
+
+# The token is a secret, never a var: `npx wrangler secret put GITHUB_TOKEN`.
