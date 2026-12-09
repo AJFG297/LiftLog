@@ -7,7 +7,7 @@ import { HistoryRestRow, HistoryWorkoutCard } from '@/components/presentation/ho
 import { HomeHeader } from '@/components/presentation/home/home-header';
 import { UpNextCard } from '@/components/presentation/home/up-next-card';
 import { AndroidPreviewUpdateBanner } from '@/components/smart/android-preview-update-banner';
-import { homeWorkoutHref } from '@/components/smart/home-workout-href';
+import { historyDayHref, homeWorkoutHref } from '@/components/smart/home-workout-href';
 import { namesText, UP_NEXT_PAST_WORKOUTS, upNextDetailText } from '@/components/smart/up-next-text';
 import { WelcomeWizard } from '@/components/smart/welcome-wizard';
 import { WhatsNewBanner } from '@/components/smart/whats-new-banner';
@@ -126,9 +126,20 @@ export function Home() {
   const dayLabel = (day: HistoryDay): string => {
     const date = formatDate(day.date, { weekday: 'long', day: 'numeric', month: 'long' });
     const latest = day.sessions[0];
+    if (day.sessions.length > 1) {
+      return t('home.day.workouts.label', { date, count: day.sessions.length.toString() });
+    }
     return latest
       ? t('home.day.workout.label', { date, name: latest.blueprint.name })
       : t('home.day.none.label', { date });
+  };
+  // One workout opens it; a day with several opens history on that day, which lists them all.
+  const dayPressOf = (day: HistoryDay): (() => void) | undefined => {
+    const [only, ...others] = day.sessions;
+    if (!only) {
+      return undefined;
+    }
+    return others.length ? () => push(historyDayHref(day.date)) : () => push(homeWorkoutHref(only.id));
   };
   const rangeDayOf = (day: HistoryDay): RangeDay => ({
     key: day.date.toString(),
@@ -136,6 +147,13 @@ export function Home() {
     color: day.sessions[0] ? colorOf(day.sessions[0]) : undefined,
     isToday: day.isToday,
     accessibilityLabel: dayLabel(day),
+    onPress: dayPressOf(day),
+    accessibilityHint:
+      day.sessions.length > 1
+        ? t('home.day.workouts.hint')
+        : day.sessions.length
+          ? t('workout_detail.open.hint')
+          : undefined,
   });
   const weekdayLetter = (date: LocalDate) => formatDate(date, { weekday: 'narrow' });
 
