@@ -23,7 +23,7 @@ import { deleteStoredSession, putStoredSession, selectActiveSession } from '@/st
 import { useRepeatWorkout } from '@/hooks/useRepeatWorkout';
 import { LocalDate, YearMonth } from '@js-joda/core';
 import { T, useTranslate } from '@tolgee/react';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { LegendList } from '@legendapp/list';
@@ -39,13 +39,18 @@ export default function History() {
   const { t } = useTranslate();
   const dispatch = useDispatch();
   const formatDate = useFormatDate();
-  const [currentYearMonth, setCurrentYearMonth] = useState(YearMonth.now());
+  // Home's calendar opens history on a day with several workouts, listing just that day's.
+  const { date } = useLocalSearchParams<{ date?: string }>();
+  const initialDate = parseDateParam(date);
+  const [currentYearMonth, setCurrentYearMonth] = useState(() =>
+    initialDate ? YearMonth.from(initialDate) : YearMonth.now(),
+  );
   const { handleScroll } = useScroll();
   const insets = useSafeAreaInsets();
   const latesBodyweight = useAppSelector((x) =>
     x.program.upcomingSessions.map((x) => x.at(0)?.bodyweight).unwrapOr(undefined),
   );
-  const [selectedDate, setSelectedDate] = useState<LocalDate>();
+  const [selectedDate, setSelectedDate] = useState<LocalDate | undefined>(initialDate);
   // Queried from the workout tables, and re-queried after a write once this screen is focused again, so
   // an edit on /history/edit shows here on the way back without costing anything while it happens.
   const sessionsInMonth = useWorkoutQuery(
@@ -262,4 +267,15 @@ export default function History() {
       />
     </>
   );
+}
+
+function parseDateParam(date: string | undefined): LocalDate | undefined {
+  if (!date) {
+    return undefined;
+  }
+  try {
+    return LocalDate.parse(date);
+  } catch {
+    return undefined;
+  }
 }

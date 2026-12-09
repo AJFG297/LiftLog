@@ -38,6 +38,8 @@ can't be the focused one (expo-router throws in development and shows the first 
   imperial) and time. Under it, 7 days is a strip of day circles and 30 days a five-by-seven calendar with
   a legend. Each column of the calendar is one weekday and its last row is the strip, so both views end on
   today, which is ringed with a dashed accent line. A day with a workout is filled in its routine colour.
+  Tapping a filled day opens its workout (`homeWorkoutHref`); a day with several opens History on that
+  day (`historyDayHref`, `/history?date=`), which lists just that day's workouts.
 - **History.** A card per workout in the range, newest first: date, routine colour, name, a PR badge when
   it set a personal record (`usePersonalRecords`), length, volume, sets and its first three
   exercises. The 7-day view adds a thin row for each day without one. A card opens

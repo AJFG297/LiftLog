@@ -2,7 +2,8 @@ import { Card } from '@/components/presentation/foundation/card';
 import { SurfaceText } from '@/components/presentation/foundation/surface-text';
 import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import type { HexColor } from '@/utils/color';
-import { View } from 'react-native';
+import { ReactNode } from 'react';
+import { Pressable, StyleProp, View, ViewStyle } from 'react-native';
 
 const DAY_CIRCLE = 38;
 const GRID_CELL_HEIGHT = 34;
@@ -23,6 +24,8 @@ export interface RangeDay {
   isToday: boolean;
   /** "Tuesday 8 April, Push". */
   accessibilityLabel: string;
+  /** Opens the day's workout, or the day in history when it has several; none on a day without one. */
+  onPress?: () => void;
 }
 
 export type RangeView =
@@ -79,12 +82,7 @@ function WeekStrip({ weekdays, days }: { weekdays: string[]; days: RangeDay[] })
   return (
     <View testID="history-week-strip" style={{ flexDirection: 'row', gap: 6 }}>
       {days.map((day, index) => (
-        <View
-          key={day.key}
-          style={{ flex: 1, alignItems: 'center', gap: 6 }}
-          accessible
-          accessibilityLabel={day.accessibilityLabel}
-        >
+        <DayTarget key={day.key} day={day} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
           <SurfaceText font="text-xs" weight="500" style={{ color: tokens.muted }}>
             {weekdays[index]}
           </SurfaceText>
@@ -108,7 +106,7 @@ function WeekStrip({ weekdays, days }: { weekdays: string[]; days: RangeDay[] })
               {day.dayOfMonth}
             </SurfaceText>
           </View>
-        </View>
+        </DayTarget>
       ))}
     </View>
   );
@@ -150,12 +148,7 @@ function MonthGrid({
               cell ? (
                 // Yoga grows a flex item from its border, so today's ring would widen its column. The ring
                 // goes on an inner view instead, and every column shares the row evenly.
-                <View
-                  key={cell.key}
-                  accessible
-                  accessibilityLabel={cell.accessibilityLabel}
-                  style={{ flex: 1, height: GRID_CELL_HEIGHT }}
-                >
+                <DayTarget key={cell.key} day={cell} style={{ flex: 1, height: GRID_CELL_HEIGHT }}>
                   <View
                     style={{
                       flex: 1,
@@ -175,7 +168,7 @@ function MonthGrid({
                       {cell.dayOfMonth}
                     </SurfaceText>
                   </View>
-                </View>
+                </DayTarget>
               ) : (
                 <View key={`blank-${index}`} style={{ flex: 1, height: GRID_CELL_HEIGHT }} />
               ),
@@ -204,6 +197,28 @@ function MonthGrid({
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** A day read out as one item, and a button when it has a workout to open. */
+function DayTarget({ day, style, children }: { day: RangeDay; style: StyleProp<ViewStyle>; children: ReactNode }) {
+  if (!day.onPress) {
+    return (
+      <View accessible accessibilityLabel={day.accessibilityLabel} style={style}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      testID={`history-day-${day.key}`}
+      onPress={day.onPress}
+      accessibilityRole="button"
+      accessibilityLabel={day.accessibilityLabel}
+      style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}
+    >
+      {children}
+    </Pressable>
   );
 }
 
