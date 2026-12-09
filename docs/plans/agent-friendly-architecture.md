@@ -1,9 +1,9 @@
 # Agent-friendly architecture
 
 Approved on 2026-10-12 and implemented as a stack the operator lands:
-[transaction boundary](https://github.com/AJFG297/LiftLog/pull/56),
-[import completion](https://github.com/AJFG297/LiftLog/pull/57), then
-[workout entry](https://github.com/AJFG297/LiftLog/pull/58).
+[transaction boundary](https://github.com/AJFG297/Forza/pull/56),
+[import completion](https://github.com/AJFG297/Forza/pull/57), then
+[workout entry](https://github.com/AJFG297/Forza/pull/58).
 Each PR body records its exact verifier head, checks and any unverified scenario.
 
 Keep the repository, Redux and domain-model boundaries. The changes move temporal coordination into

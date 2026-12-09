@@ -213,7 +213,7 @@ Finish with verify.sh down from this worktree, always, after a failure too.`
 
 function screenshotsLine(l, suffix) {
   if (!l.ui) return 'This lane changes nothing users see, so take no PR screenshots; keep the evidence on disk.'
-  return `Screenshots: downscale them (sips -Z 800), add them to the pr-assets branch under ${l.folder}/${suffix ? ` with the suffix ${suffix}` : ''} from a temporary worktree (git worktree add /tmp/pr-assets-${l.folder} origin/pr-assets; fetch and rebase before you push, since other lanes push there too; never force-push; remove the temporary worktree after). Embed them in the PR body with <img src="https://raw.githubusercontent.com/AJFG297/LiftLog/<pr-assets commit SHA>/${l.folder}/<file>.png" width="200"> in before and after tables, light and dark.`
+  return `Screenshots: downscale them (sips -Z 800), add them to the pr-assets branch under ${l.folder}/${suffix ? ` with the suffix ${suffix}` : ''} from a temporary worktree (git worktree add /tmp/pr-assets-${l.folder} origin/pr-assets; fetch and rebase before you push, since other lanes push there too; never force-push; remove the temporary worktree after). Embed them in the PR body with <img src="https://raw.githubusercontent.com/AJFG297/Forza/<pr-assets commit SHA>/${l.folder}/<file>.png" width="200"> in before and after tables, light and dark.`
 }
 
 function livePrompt(l, b, head, apkPath) {

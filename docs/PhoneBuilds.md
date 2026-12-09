@@ -158,7 +158,7 @@ List only `com.ajfg297.forza` preview runtimes in `--eligible`. Never list a pre
 `com.ajfg297.liftlog` runtime. Those installs require the backup, side-by-side installation, and
 restore steps above.
 
-The app checks `https://github.com/AJFG297/LiftLog/releases/download/android-preview/android-preview-release.json`
+The app checks `https://github.com/AJFG297/Forza/releases/download/android-preview/android-preview-release.json`
 only on standalone Android `preview` builds (`Updates.isEnabled && Updates.channel === 'preview'`).
 When the installed `Updates.runtimeVersion` is listed in `eligibleRuntimeVersions` (and does not
 match `targetRuntimeVersion`), Home shows a dismissible **New Forza version** banner with a

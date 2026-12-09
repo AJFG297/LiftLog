@@ -95,13 +95,13 @@ const RELEASE_V1: AndroidPreviewRelease = {
   releaseId: '2026-11-23-430c8168',
   targetRuntimeVersion: CURRENT_RUNTIME,
   eligibleRuntimeVersions: [OLD_RUNTIME],
-  installUrl: 'https://github.com/AJFG297/LiftLog/releases/download/android-preview/liftlog-preview-430c8168.apk',
+  installUrl: 'https://github.com/AJFG297/Forza/releases/download/android-preview/liftlog-preview-430c8168.apk',
 };
 
 const RELEASE_V2: AndroidPreviewRelease = {
   ...RELEASE_V1,
   releaseId: '2026-12-01-nextbuild',
-  installUrl: 'https://github.com/AJFG297/LiftLog/releases/download/android-preview/liftlog-preview-nextbuild.apk',
+  installUrl: 'https://github.com/AJFG297/Forza/releases/download/android-preview/liftlog-preview-nextbuild.apk',
 };
 
 function makeRuntime(
